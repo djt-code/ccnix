@@ -932,6 +932,9 @@ check("(ADR-0024) ...and what each did: the return code with what it printed and
 local sys20b = HTTP.requests[1] and HTTP.requests[1].body.system[1].text or ""
 check("the prompt: the web tools' code execution runs on Anthropic's side and can't see the turtle; the turtle is lua's",
     sys20b:find("The code execution that comes with them runs on Anthropic's side: it can't see the turtle, its files or the world; anything about the turtle goes through lua.", 1, true))
+-- (ADR-0025 Phase 2) the v9 pass's code put the chat box on by hand while the listener had it on, which took it off
+check("the prompt: the chat box and the pickaxe aren't swapped by hand for the listener",
+    sys20b:find("Don't equip the chat box or the pickaxe by hand for this: the listener puts back what it took the place of", 1, true))
 -- 20c. #461: the v9 pass's dynamic filtering logged no stdout and cut the traceback at its head: stdout under another
 --      name (encrypted: said so), a block with none (its fields named), and stderr's tail kept
 fresh({ "" })
