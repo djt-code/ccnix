@@ -676,6 +676,8 @@ end
 -- makes }; or false, a sentence ("short of oak_planks: need 6, have 4") and the list of { item, need, have, short }.
 -- It does the one recipe asked for: an ingredient that is itself crafted, planks from logs, counts as short.
 function T.canCraft(name, n, opts)
+    local badOpts = T.checkOpts("canCraft", opts, { "chest" })
+    if badOpts then return false, badOpts end
     opts = opts or {}
     if type(name) ~= "string" then return false, "T.canCraft wants an item name, like minecraft:chest" end
     n = n == nil and 1 or n
@@ -949,6 +951,8 @@ end
 -- As T.fetch, only chests within opts.maxDistance (48) of the turtle (or opts.near) count; opts.far = true counts them
 -- all.  A short plan's far ({ name = n }) is what the chests beyond would give it, and the why says where they are.
 function T.craftPlan(targets, opts)
+    local badOpts = T.checkOpts("craftPlan", opts, { "chest", "far", "maxDistance", "near", "stock" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(targets) ~= "table" then return nil, "T.craftPlan wants the items to make: { [name] = n } or { { name, n }, ... }" end
     local want, order = {}, {}
@@ -1224,6 +1228,8 @@ end
 -- crafting table.  What it made is marked as crafted, so T.isJunk never says it is junk.  A chest T.addChest knows is
 -- read again after (T.recount), so the chests' list says what the craft took and left.
 function T.craft(name, n, opts)
+    local badOpts = T.checkOpts("craft", opts, { "chest", "move", "partial" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(name) ~= "string" then return nil, "T.craft wants an item name, like minecraft:chest" end
     n = n == nil and 1 or n
@@ -1354,6 +1360,8 @@ end
 -- like the planks and sticks a plan made more of than it used) }.  A chest T.addChest knows is read again after
 -- (T.recount).
 function T.craftBatch(list, opts)
+    local badOpts = T.checkOpts("craftBatch", opts, { "chest", "move", "partial", "take" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local entries, why = entriesOf(list)
     if not entries then return nil, why end
@@ -1479,6 +1487,8 @@ end
 -- Returns true, got; false, why, got (it did not all come out in time); or nil, why (nothing started): not smeltable,
 -- short of the item or the fuel, not a fuel, no furnace on board.
 function T.smelt(item, n, fuel, opts)
+    local badOpts = T.checkOpts("smelt", opts, { "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(item) ~= "string" then return nil, "T.smelt wants an item name, like minecraft:cobblestone" end
     item = full(item)
@@ -1641,6 +1651,8 @@ end
 -- them later.  opts: fuel (a name, as T.smelt's; false: put none in, it has some), stay (don't go back to where it
 -- began), move (for T.moveTo; default { path = true, scan = false }).  What comes out is marked as crafted.
 function T.smeltAt(cell, item, n, opts)
+    local badOpts = T.checkOpts("smeltAt", opts, { "fuel", "move", "stay", "wait" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local at = cellOf(cell)
     if not at then return nil, "T.smeltAt wants the furnace's cell: { x, y, z }, whole numbers" end

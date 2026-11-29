@@ -1467,12 +1467,9 @@ end
 -- the target, and the map has minecraft:air at 0,2,3"; "...: the map has minecraft:stone there": the stand is taken).
 -- An option it doesn't take is refused, named.
 function T.placeAt(x, y, z, item, opts)
+    local badOpts = T.checkOpts("placeAt", opts, tables.sortedKeys(PLACE_OPTS))
+    if badOpts then return nil, badOpts end
     opts = opts or {}
-    for _, key in ipairs(tables.sortedKeys(opts)) do
-        if not PLACE_OPTS[key] then
-            return nil, "placeAt has no option " .. tostring(key) .. " (it takes " .. table.concat(tables.sortedKeys(PLACE_OPTS), ", ") .. ")"
-        end
-    end
     for _, n in ipairs({ x, y, z }) do
         if type(n) ~= "number" or n ~= math.floor(n) then return nil, "placeAt wants a cell of whole numbers: x, y, z" end
     end
@@ -1704,6 +1701,13 @@ end
 -- sign is opts.item, else the first on board.  Needs the world origin.  Other opts go to T.placeAt (move, inside,
 -- tries).  A refusal names each cell and why it wouldn't do.
 function T.signFor(reader, said, opts)
+    -- (#439) its own options, and T.placeAt's, which it passes on (but text and toward, which it sets)
+    local signOpts = { "item", "look" }
+    for _, name in ipairs(tables.sortedKeys(PLACE_OPTS)) do
+        if name ~= "text" and name ~= "toward" then signOpts[#signOpts + 1] = name end
+    end
+    local badOpts = T.checkOpts("signFor", opts, signOpts)
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local rx, ry, rz = cellOf(reader)
     if not rx then return nil, "signFor wants the reader's cell: { x, y, z }, whole numbers" end
@@ -1759,6 +1763,8 @@ local BURNING = { ["minecraft:fire"] = true, ["minecraft:soul_fire"] = true, ["m
 -- T.placeAt.  Returns the name of what burns there (minecraft:fire, soul_fire or nether_portal), and true if it was
 -- already burning.
 function T.ignite(x, y, z, opts)
+    local badOpts = T.checkOpts("ignite", opts, { "inside", "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if type(n) ~= "number" or n ~= math.floor(n) then return nil, "ignite wants a cell of whole numbers: x, y, z" end

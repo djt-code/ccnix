@@ -522,6 +522,10 @@ end
 --   limit      cells to search before giving up (default 20000)
 --   margin     how far outside the box of the two cells it may look (default 24)
 function T.path(x, y, z, opts)
+    local badOpts = T.checkOpts("path", opts,
+        { "avoid", "avoidCells", "dig", "digOnly", "from", "hops", "inside", "limit", "liquid", "margin", "maxFuel",
+          "move", "order", "path", "replans", "scan", "span" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if not whole(n) then return nil, "path wants a cell of whole numbers: x, y, z" end
@@ -685,6 +689,10 @@ end
 -- no fuel) at each, the second result saying it hopped; opts.maxFuel caps what the legs spend, opts.hops = false
 -- doesn't hop.
 function T.travel(x, y, z, opts)
+    local badOpts = T.checkOpts("travel", opts,
+        { "avoid", "avoidCells", "dig", "digOnly", "from", "hops", "inside", "limit", "liquid", "margin", "maxFuel",
+          "move", "order", "path", "replans", "scan", "span" })
+    if badOpts then return false, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if not whole(n) then return false, "travel wants a cell of whole numbers: x, y, z" end

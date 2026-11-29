@@ -222,6 +222,9 @@ end
 -- stopped }, the lists of { x, y, z, name, why }, spent the fuel it used.  opts: scan, limit (cells at most, default 1000), move (for T.moveTo, default
 -- { path = true, scan = false }), inside, liquid, item, exclude, maxFuel, timeout.
 function T.harvest(pattern, where, target, opts)
+    local badOpts = T.checkOpts("harvest", opts,
+        { "exclude", "inside", "item", "lava", "limit", "liquid", "maxFuel", "move", "scan", "timeout" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if opts.inside then
         local inner = tables.copy(opts)
@@ -551,6 +554,8 @@ end
 -- "flowing", "out of reach", "not lava (minecraft:air)", ...); when it comes back short, the why says what the tries
 -- that came to nothing found, and where, and when it took some but fell short, what it took and how short it is.
 function T.refuelFromLava(target, opts)
+    local badOpts = T.checkOpts("refuelFromLava", opts, { "depth", "exclude", "liquid", "move", "tries", "within" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local skip, badExclude = excluded(opts.exclude)
     if not skip then return nil, badExclude end
@@ -754,6 +759,8 @@ end
 -- extra, margin, need, tank, board, have, enough, short }, the costs in fuel and `board` the fuel value of the T.fuel
 -- items aboard.
 function T.fuelFor(plan, opts)
+    local badOpts = T.checkOpts("fuelFor", opts, { "detour" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(plan) ~= "table" then return nil, "fuelFor wants a plan: { route = ..., build = ..., scans = ..., back = true }" end
     if plan.layers or plan.legend then plan = { build = plan }

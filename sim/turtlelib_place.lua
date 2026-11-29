@@ -296,7 +296,7 @@ do
         and why:find("needs a block to hang it on under the target", 1, true) and W.get(0, 0, 3) == nil, tostring(why))
     name, why = T.placeAt(0, 0, 3, LANTERN, { hang = true })
     check("an option placeAt doesn't take is refused, named, with the ones it does (not ignored)", name == nil
-        and why:find("placeAt has no option hang (it takes ", 1, true) and why:find("hanging", 1, true) and W.get(0, 0, 3) == nil,
+        and why:find("placeAt has no option hang (it takes: ", 1, true) and why:find("hanging", 1, true) and W.get(0, 0, 3) == nil,
         tostring(why))
     local info = T.placeInfo(LANTERN)
     check("T.placeInfo: a lantern hangs, by opts.hanging; a chain has an axis", info.family == "lantern" and info.hang == true

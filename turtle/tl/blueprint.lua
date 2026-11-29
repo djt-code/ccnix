@@ -1014,6 +1014,10 @@ end
 -- those round it (terrain, other buildings) as one count ("4 more round it").  Only how many is printed, for the
 -- player's chat ("lint: 24 warnings, in the result (info.lintSummary, info.warnings)"); they never change the result.
 function T.build(plan, opts)
+    local badOpts = T.checkOpts("build", opts,
+        { "at", "digBelow", "exit", "fuelWatch", "inside", "limit", "look", "move", "name", "order", "partial",
+          "player", "protect", "refuseSeal", "restart", "retry", "temp" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local saved = loadSaved()
     -- a build saved before a re-zero is in the old frame: its cells would go in the wrong place, so it is marked stale
@@ -1228,6 +1232,8 @@ end
 -- (for the walking), inside, player (true: T.lint the plan's box of the map as well, after the look, for what stops a
 -- two-tall player: its warnings are info.warnings, and why it couldn't info.playerWhy).
 function T.verify(plan, opts)
+    local badOpts = T.checkOpts("verify", opts, { "at", "inside", "inspect", "move", "player", "scan" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local p, why = planToUse(plan, opts)
     if not p then return nil, why end
@@ -1348,6 +1354,8 @@ end
 -- name, why }.  opts: scan, limit (cells at most, default 1000), move (for T.moveTo), inside (a protected area the
 -- job owns, to swap blocks in it), partial, digBelow.
 function T.replace(box, pattern, item, opts)
+    local badOpts = T.checkOpts("replace", opts, { "digBelow", "inside", "limit", "move", "partial", "scan" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local name, state = parseItem(item)
     if not name then return nil, state end

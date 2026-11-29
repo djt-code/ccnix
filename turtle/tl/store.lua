@@ -400,6 +400,8 @@ end
 -- which glob wins, the more specific.  opts may come in bulk's place, with opts.bulk.
 function T.addChest(x, y, z, side, bulk, opts)
     if type(bulk) == "table" then bulk, opts = bulk.bulk, bulk end
+    local badOpts = T.checkOpts("addChest", opts, { "bulk", "holds" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if not whole(n) then return nil, "a chest's place is x, y, z: whole numbers" end
@@ -487,6 +489,8 @@ end
 -- near, far, as T.fetch takes them) two lists: the chests within reach, and those beyond it, nearest first, each with
 -- distance (blocks from where the reach is measured) and cell (the chest's own); nil and why for a bad opts.
 function T.chests(opts)
+    local badOpts = T.checkOpts("chests", opts, { "far", "maxDistance", "near" })
+    if badOpts then return nil, badOpts end
     local list = load()
     for i, c in ipairs(list) do
         list[i] = copyOf(c)
@@ -708,6 +712,8 @@ end
 -- (default { path = true, scan = false }).  The nearest comes next and the turtle ends where it began, facing as
 -- before.  Info is { chests, kinds, items, failed = { { x, y, z, side, why } } }.
 function T.catalogue(spots, opts)
+    local badOpts = T.checkOpts("catalogue", opts, { "find", "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local move = opts.move or MOVE
     -- the chests asked for (spots, the box's), as T.addChest's places: only they are read; none asked for, all are
@@ -837,6 +843,8 @@ end
 -- enchantments...).
 -- opts.move is T.moveTo's; opts.stay saves the walk back when another chest is next.
 function T.fetch(name, n, opts)
+    local badOpts = T.checkOpts("fetch", opts, { "far", "maxDistance", "move", "near", "pick", "stay" })
+    if badOpts then return 0, badOpts end
     opts = opts or {}
     n = n or 1
     if not (whole(n) and n >= 1) then return 0, "fetch wants a whole number of items" end
@@ -928,6 +936,8 @@ local REPORT_ORDER = {
 -- info.text is the report as lines ("cobblestone 164: turtle 20, 2 chests, read 5m ago").  opts.match (a name, a glob,
 -- a list or set of them) reports only those; opts.sort = "count" puts the most first.
 function T.inventoryReport(opts)
+    local badOpts = T.checkOpts("inventoryReport", opts, { "match", "sort" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local order = REPORT_ORDER[opts.sort or "name"]
     if not order then return nil, "opts.sort is \"name\" or \"count\", not " .. tostring(opts.sort) end
@@ -1155,6 +1165,9 @@ end
 -- go; of them, what the job keeps stays aboard as above, and the why names each and what keeps it), move (T.moveTo's),
 -- keep (names that stay aboard whatever), stay (stay at the last chest), maxDistance, far, near, box.
 function T.stow(opts)
+    local badOpts = T.checkOpts("stow", opts,
+        { "all", "box", "far", "keep", "maxDistance", "move", "near", "only", "stay" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local move = opts.move or MOVE
     local list = load()
@@ -1285,6 +1298,8 @@ end
 -- with the chest it is in and why; the why returned says them all; summary says how many stacks of how many kinds
 -- moved (every misplaced stack, the player's too).  opts: limit, move (T.moveTo's), stay, near, box.
 function T.sortChests(opts)
+    local badOpts = T.checkOpts("sortChests", opts, { "box", "limit", "move", "near", "stay" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local move, limit = opts.move or MOVE, opts.limit or SORT_LIMIT
     if not (whole(limit) and limit >= 1) then return nil, "opts.limit is a whole number of stacks, 1 or more" end

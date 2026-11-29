@@ -80,3 +80,48 @@ T.savePos()
 local saved = T.loadPos()
 check("the position, saved and read back", saved and saved.x == 4 and saved.y == -2 and saved.z == 17 and saved.dir == 3
     and saved.mode == "terrain", S.files["ccnix/turtle/.turtlepos"])
+
+local tables = require("tables")
+local text = require("text")
+
+-- 3. (ADR-0024 D1, #439) every T function with an opts table refuses an option it doesn't take, naming it and what
+--    it takes, before it does anything (v7: T.stow{only = ...} on 0.55.0 did nothing and said nothing)
+local OPTS_AT = {
+    ["equipPeripheral"] = 2, ["moveTo"] = 4, ["digCell"] = 4, ["retrace"] = 2, ["goHome"] = 1,
+    ["restockFrom"] = 4, ["takeInto"] = 5, ["pull"] = 4, ["pave"] = 3, ["clearBox"] = 2, ["sweep"] = 2,
+    ["build"] = 2, ["verify"] = 2, ["replace"] = 4, ["canCraft"] = 3, ["craftPlan"] = 2, ["craft"] = 3,
+    ["craftBatch"] = 2, ["smelt"] = 4, ["smeltAt"] = 4, ["harvest"] = 4, ["refuelFromLava"] = 2, ["fuelFor"] = 2,
+    ["report.now"] = 2, ["report.try"] = 2, ["report.ask"] = 2, ["undo"] = 2, ["light"] = 2, ["darkCells"] = 2,
+    ["planLights"] = 3, ["lint"] = 2, ["walkable"] = 3, ["path"] = 4, ["travel"] = 4, ["placeAt"] = 5,
+    ["signFor"] = 3, ["ignite"] = 4, ["addChest"] = 6, ["chests"] = 1, ["catalogue"] = 2, ["fetch"] = 3,
+    ["inventoryReport"] = 1, ["stow"] = 1, ["sortChests"] = 1, ["dimension"] = 1, ["scan"] = 2, ["mergeScan"] = 3,
+    ["scanBox"] = 2, ["inspectAt"] = 4, ["inspectAll"] = 2,
+}
+-- (passes on what it's given: the refusal is the function it passes them to)
+local REFUSER = { ["report.try"] = "report.now" }
+local wrong = {}
+for _, name in ipairs(tables.sortedKeys(OPTS_AT)) do
+    local f = T
+    for _, part in ipairs(text.split(name, ".")) do f = f and f[part] end
+    local args = {}
+    args[OPTS_AT[name]] = { zzzTypo = true }
+    local res = table.pack(pcall(f, table.unpack(args, 1, OPTS_AT[name])))
+    local why
+    for i = 2, res.n do
+        if type(res[i]) == "string" then why = res[i] end
+    end
+    local says = (REFUSER[name] or name) .. " has no option zzzTypo (it takes: "
+    if not (res[1] and not (res[2] and res[2] ~= 0) and why and why:find(says, 1, true)) then
+        wrong[#wrong + 1] = name .. ": " .. tostring(res[2]) .. ", " .. tostring(why)
+    end
+end
+check("(#439) every T function with opts refuses one it doesn't take, naming it and what it takes (" .. #tables.sortedKeys(OPTS_AT)
+    .. " functions)", #wrong == 0, table.concat(wrong, "\n"))
+local stowed, stowWhy = T.stow({ onyl = { "minecraft:cobblestone" } })
+check("(#439) ...T.stow{ onyl = ... }: nil, and the why names it and the options it takes",
+    stowed == nil and stowWhy == "stow has no option onyl (it takes: all, box, far, keep, maxDistance, move, near, only, stay)",
+    tostring(stowWhy))
+local okChecked = T.checkOpts("myHelper", { depth = 3 }, { "depth", "width" })
+local notChecked = T.checkOpts("myHelper", { dpeth = 3 }, { "depth", "width" })
+check("(#439) T.checkOpts: nil for known options, why for another (a helper's own opts)",
+    okChecked == nil and notChecked == "myHelper has no option dpeth (it takes: depth, width)", tostring(notChecked))

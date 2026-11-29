@@ -306,6 +306,8 @@ end
 -- opts.from names a side ("top", "bottom" or "front") whose container may hold the chat box: with none aboard or attached, one is
 -- taken out of it for the telling and put back after (a program that keeps its chat box in the chest at home).
 function T.report.now(said, opts)
+    local badOpts = T.checkOpts("report.now", opts, { "from", "plain", "player", "tries", "wait" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(said) ~= "string" or said == "" then return nil, "nothing to say: give the text" end
     local who = opts.player or playerName()
@@ -392,6 +394,8 @@ end
 -- says the question again every so many seconds (default never).  Ctrl+T stops the wait.  The other chat messages it
 -- reads go to T.hooks.heard, when it is set (claude passes the player's on to the model).
 function T.report.ask(question, opts)
+    local badOpts = T.checkOpts("report.ask", opts, { "player", "prefix", "remind", "timeout" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(question) ~= "string" or question == "" then return nil, "nothing to ask: give the question" end
     local who = opts.player or playerName()
@@ -646,6 +650,8 @@ end
 -- and stays marked stale.  info.undone is how many went.  It does nothing to what the turtle did since to those cells
 -- except as said, and it writes nothing to the journal itself.  An entry is one dig or one place: a cell paved over is two.
 function T.undo(n, opts)
+    local badOpts = T.checkOpts("undo", opts, { "inside", "move", "since" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if n ~= nil and (type(n) ~= "number" or n < 1 or n ~= math.floor(n)) then return nil, "n is a whole number of entries, from 1" end
     if opts.since ~= nil and type(opts.since) ~= "number" then return nil, "opts.since is a mark from T.undoMark()" end
