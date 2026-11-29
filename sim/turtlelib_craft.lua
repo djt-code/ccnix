@@ -436,7 +436,7 @@ do
         "minecraft:coal_block", "minecraft:coal", "minecraft:iron_block", "minecraft:iron_ingot", "minecraft:iron_nugget",
         "minecraft:bone_block", "minecraft:bone_meal", "minecraft:gold_nugget", "minecraft:lapis_block",
         "minecraft:barrel", "minecraft:redstone_torch", "minecraft:repeater", "minecraft:lever", "minecraft:stone_button",
-        "minecraft:iron_door", "minecraft:respawn_anchor", "minecraft:soul_campfire",
+        "minecraft:iron_door", "minecraft:respawn_anchor", "minecraft:soul_campfire", "minecraft:composter",
     }
     local compared, wrong, notKnown = 0, {}, {}
     for _, out in ipairs(outs) do
@@ -769,6 +769,14 @@ do
     local ok, made = T.craft("minecraft:barrel", 1)
     check("a barrel from spruce and oak planks and a birch and a crimson slab", ok == true and made == 1 and carrying("minecraft:barrel") == 1
         and W.crafted and W.crafted["minecraft:barrel"] == 1, tostring(ok) .. " " .. tostring(made) .. " / " .. chestLine())
+    -- (#477) a composter from crimson and warped slabs, mixed, with no T.addRecipe (the model wrote its own)
+    fresh()
+    fill(0, 0, 1, { [1] = { "minecraft:crimson_slab", 4 }, [2] = { "minecraft:warped_slab", 3 } })
+    W.give(1, TABLE, 1)
+    ok, made = T.craft("minecraft:composter", 1)
+    check("(#477) a composter from crimson and warped slabs, built in", ok == true and made == 1 and carrying("minecraft:composter") == 1,
+        tostring(ok) .. " " .. tostring(made) .. " / " .. chestLine())
+    check("(#477) a bone makes 3 bone meal", T.recipe("minecraft:bone_meal") and T.recipe("minecraft:bone_meal").count == 3)
     -- a soul campfire from the nether's stems on soul soil
     fresh()
     fill(0, 0, 1, { [1] = { "minecraft:crimson_stem", 2 }, [2] = { "minecraft:warped_hyphae", 1 }, [3] = { "minecraft:stick", 3 },

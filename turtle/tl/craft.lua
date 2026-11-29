@@ -365,6 +365,7 @@ define { out = "stick", count = 4, shape = { "P", "P" }, key = { P = "*_planks" 
 define { out = "crafting_table", shape = { "PP", "PP" }, key = { P = "*_planks" }, mixed = true }
 define { out = "chest", shape = { "PPP", "P.P", "PPP" }, key = { P = "*_planks" }, mixed = true }
 define { out = "barrel", shape = { "PSP", "P.P", "PSP" }, key = { P = "*_planks", S = WOODEN_SLABS }, mixed = true }
+define { out = "composter", shape = { "S.S", "S.S", "SSS" }, key = { S = WOODEN_SLABS }, mixed = true }
 define { out = "ladder", count = 3, shape = { "S.S", "SSS", "S.S" }, key = { S = "stick" } }
 define { out = "{}_door", count = 3, shape = { "XX", "XX", "XX" }, of = "X", from = PLANKS }
 define { out = "{}_trapdoor", count = 2, shape = { "XXX", "XXX" }, of = "X", from = PLANKS }
@@ -392,6 +393,7 @@ do
 end
 -- Light and metal
 define { out = "torch", count = 4, shape = { "C", "S" }, key = { C = { "coal", "charcoal" }, S = "stick" } }
+define { out = "bone_meal", count = 3, shape = { "B" }, key = { B = "bone" } }
 define { out = "soul_torch", count = 4, shape = { "C", "S", "X" },
          key = { C = { "coal", "charcoal" }, S = "stick", X = { "soul_sand", "soul_soil" } } }
 define { out = "lantern", shape = { "NNN", "NTN", "NNN" }, key = { N = "iron_nugget", T = "torch" } }
@@ -1165,7 +1167,8 @@ local function craftAt(side, name, n, cands, opts)
     if made > 0 then T.markCrafted(name) end
     if why then return false, why .. " (made " .. made .. " of " .. need * count .. ")", made end
     if left > 0 then
-        return false, left .. " of the " .. made .. " are in the chest: no room for them in the turtle", made
+        return false, left .. " of the " .. made .. " are in the chest: no room for them in the turtle (free a slot, then T.pull(\"" ..
+            side .. "\", \"" .. name .. "\", " .. left .. "))", made
     end
     if done < need then
         return false, "made " .. made .. ", short of the " .. need * count .. " asked: " ..
