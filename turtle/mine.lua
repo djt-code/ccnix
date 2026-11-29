@@ -2033,6 +2033,7 @@ function unload(only)
     end
     T.tidyInventory()
     if home.val ~= "front" or home.face == T.dir then T.compactContainer(home.val) end
+    if home.bulk ~= home.val and (home.bulk ~= "front" or home.face == T.dir) then T.compactContainer(home.bulk) end
     if only == nil then restockKit() end
     if only ~= "everything" then keepRoom() end
     return fits, "full"
