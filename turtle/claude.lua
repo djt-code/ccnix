@@ -816,12 +816,13 @@ local function log(line)
     if f then f.writeLine(os.date("!%Y-%m-%d %H:%M:%S ", now()) .. text.replace(line, "\n", "\n\t")); f.close() end
 end
 
--- A tool's output cut to MAX_OUTPUT: its start and its end, and how much went between.  (A little over is sent as it
--- is: the note would cost about what it saves.)
+-- A tool's output cut to MAX_OUTPUT: its start and its end, and which characters went between, so a part can be read
+-- again (ADR-0024).  (A little over is sent as it is: the note would cost about what it saves.)
 local function clip(s)
     if #s <= MAX_OUTPUT + 200 then return s end
     local half = math.floor(MAX_OUTPUT / 2)
-    return s:sub(1, half) .. "\n... (" .. (#s - MAX_OUTPUT) .. " characters left out) ...\n" .. s:sub(-half)
+    return s:sub(1, half) .. "\n... (characters " .. (half + 1) .. " to " .. (#s - half) .. " of " .. #s
+        .. " left out: print less, or a part at a time) ...\n" .. s:sub(-half)
 end
 
 -- A run of three or more alike lines side by side (a loop printing the same why) kept once, with how many times:
@@ -2323,6 +2324,21 @@ local SERVER_TOOL = { web_search = { "web search", "query" }, web_fetch = { "web
                       code_execution = { "code execution", "code" }, bash_code_execution = { "bash code execution", "command" },
                       text_editor_code_execution = { "code execution's file editor", "path" } }
 
+-- A code execution's result (the content of a *_code_execution_tool_result block) as a log entry: its return code,
+-- then what it printed and its errors, each cut to 600 characters; or the error that stopped it.
+local function codeResultWords(r)
+    if r.error_code then return "code execution result: error " .. tostring(r.error_code) end
+    local function cut(s)
+        s = tostring(s or "")
+        if #s > 600 then s = s:sub(1, 600) .. " ... (" .. (#s - 600) .. " more)" end
+        return s
+    end
+    local out = "code execution result: return code " .. tostring(r.return_code)
+    if (r.stdout or "") ~= "" then out = out .. "\nstdout: " .. cut(r.stdout) end
+    if (r.stderr or "") ~= "" then out = out .. "\nstderr: " .. cut(r.stderr) end
+    return out
+end
+
 -- Which field of a content block each kind of delta adds to
 local DELTA_FIELD = { text_delta = "text", thinking_delta = "thinking", signature_delta = "signature",
                       input_json_delta = "input" }
@@ -2778,6 +2794,10 @@ local function converse(goal)
                     or (tostring(b.name):gsub("_", " "))
                 say("lightBlue", "--- " .. convert.fromUTF8(what))
                 log(what)
+            end
+            -- what the API's code execution printed, or its error, for the log (ADR-0024: a failed run left no trace)
+            if type(b.type) == "string" and b.type:find("code_execution_tool_result", 1, true) and type(b.content) == "table" then
+                log(codeResultWords(b.content))
             end
         end
         replyLog.add(reply, started)

@@ -495,6 +495,8 @@ do
     check("a target beyond what the lava gives: both sources, then false and why", ok == false and gained > 1800 and gained < 2100 and not has(3, -1, 3) and not has(-6, -1, 5)
         and why:find("no more lava sources", 1, true) ~= nil, tostring(ok) .. " " .. tostring(gained) .. " " .. tostring(why))
     check("...and it came home", here())
+    check("(ADR-0024) ...the why says first what it took and how short it is", why:find("^took 2 sources %(%+" .. gained .. " fuel%), "
+        .. (2400 - FUEL) .. " short of the target") ~= nil, tostring(why))
 end
 
 do

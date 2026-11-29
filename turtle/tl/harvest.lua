@@ -533,7 +533,7 @@ local function downToTheSea(target, fits, opts)
 end
 
 -- Fill the tank from lava the map knows: go to the nearest source, take it up with an empty bucket, burn it, and
--- come back, facing as before.  Returns true, fuel gained, info; false, why, fuel gained, info; nil, why.
+-- come back, facing as before.  Returns true, fuel gained, info; or false, why, fuel gained, info (info 4th); nil, why.
 --
 -- `target` is the fuel level to reach (default the tank's limit); it stops there, or when another bucket would not fit
 -- the tank (1000 each), or when no lava source is left to reach.  It needs an empty bucket aboard (a lava bucket aboard
@@ -549,7 +549,7 @@ end
 -- Info, once it has gone looking, is { tries = { { x, y, z, found } }, beyond (sources past opts.within), columns
 -- (cells passed over in a flowing column), down }: each cell tried, in order, and what it found there ("taken",
 -- "flowing", "out of reach", "not lava (minecraft:air)", ...); when it comes back short, the why says what the tries
--- that came to nothing found, and where.
+-- that came to nothing found, and where, and when it took some but fell short, what it took and how short it is.
 function T.refuelFromLava(target, opts)
     opts = opts or {}
     local skip, badExclude = excluded(opts.exclude)
@@ -678,7 +678,18 @@ function T.refuelFromLava(target, opts)
     if said then whyNot = whyNot .. ": " .. said end
     if not stopWhy and info.columns > 0 then whyNot = whyNot .. "; " .. info.columns .. " passed over in columns found flowing" end
     if not stopWhy and farText then whyNot = whyNot .. "; " .. farText end
-    return false, whyNot, gained(), info
+    -- (lava taken, and still short: say so first, so a short take doesn't read as nothing found: ADR-0024)
+    local got = gained()
+    if got > 0 then
+        local taken = 0
+        for _, t in ipairs(info.tries) do
+            if t.found == "taken" then taken = taken + 1 end
+        end
+        whyNot = "took " .. taken .. " source" .. (taken == 1 and "" or "s") .. " (+" .. got .. " fuel), "
+            .. (target - turtle.getFuelLevel()) .. " short of the target (the moves to the lava and back cost fuel too); then "
+            .. whyNot
+    end
+    return false, whyNot, got, info
 end
 
 --------------------------------------------------------------------------
