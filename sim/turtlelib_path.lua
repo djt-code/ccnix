@@ -408,6 +408,9 @@ check("lava over the whole wall: no route, and the reason says the liquid is why
     and why:find("blocks beside lava or water, which no route digs (opts.liquid = true digs them)", 1, true), tostring(why))
 route, why = T.path(0, 0, 3, { dig = true, margin = 0 })
 check("...a goal that is such a block says so", route == nil and why:find("goal 0,0,3 is minecraft:stone with minecraft:lava beside it", 1, true), tostring(why))
+route, why = T.path(2, 0, 3)
+check("(#477) a goal in the rock names the nearest open cell the map knows", route == nil
+    and why:sub(-#"; the nearest open cell the map knows is 2,0,2") == "; the nearest open cell the map knows is 2,0,2", tostring(why))
 -- travel: lava in the wall beside the straight way's dig (a moat's edge); the dig beside it is planned round
 T = fresh()
 box(-6, -1, -2, 6, -1, 8, STONE); box(-6, 3, -2, 6, 3, 8, STONE)        -- a floor and a roof

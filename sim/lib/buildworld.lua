@@ -632,7 +632,7 @@ local WOODS = { oak = true, spruce = true, birch = true, jungle = true, acacia =
 TAGS.wooden_slab = function(n) return endsWith(n, "_slab") and WOODS[n:sub(1, #n - 5)] == true end
 TAGS.any_log = function(n) return TAGS.log(n) or endsWith(n, "_stem") or endsWith(n, "_hyphae") end
 TAGS.soul_base = function(n) return n == "soul_sand" or n == "soul_soil" end
-for _, item in ipairs({ "redstone", "redstone_torch", "cobblestone", "crying_obsidian", "glowstone" }) do
+for _, item in ipairs({ "redstone", "redstone_torch", "cobblestone", "crying_obsidian", "glowstone", "bone" }) do
     TAGS[item] = function(n) return n == item end
 end
 for _, rec in ipairs({
@@ -643,6 +643,9 @@ for _, rec in ipairs({
     { name = "stone button", shape = { "S" }, key = { S = "plain_stone" }, out = function() return "minecraft:stone_button", 1 end },
     { name = "iron door", shape = { "II", "II", "II" }, key = { I = "iron_ingot" }, out = function() return "minecraft:iron_door", 3 end },
     { name = "respawn anchor", shape = { "OOO", "GGG", "OOO" }, key = { O = "crying_obsidian", G = "glowstone" }, out = function() return "minecraft:respawn_anchor", 1 end },
+    -- (#477: the model wrote these with T.addRecipe; the game's composter takes #wooden_slabs, a bone makes 3 bone meal)
+    { name = "composter", shape = { "S.S", "S.S", "SSS" }, key = { S = "wooden_slab" }, mixed = true, out = function() return "minecraft:composter", 1 end },
+    { name = "bone meal", shape = { "B" }, key = { B = "bone" }, out = function() return "minecraft:bone_meal", 3 end },
     { name = "soul campfire", shape = { ".S.", "S#S", "LLL" }, key = { S = "stick", ["#"] = "soul_base", L = "any_log" }, mixed = true,
       out = function() return "minecraft:soul_campfire", 1 end },
 }) do B.RECIPES[#B.RECIPES + 1] = rec end

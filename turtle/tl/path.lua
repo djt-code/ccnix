@@ -484,6 +484,29 @@ local function wayThrough(w, opts, sx, sy, sz, gx, gy, gz, goalText)
         .. ((#named == 1 and more <= 0) and " (lift it and put it back)" or " (lift them and put them back)")
 end
 
+-- The open cell (air, not water or lava) the map knows nearest the cell `to`, within OPEN_NEAR, the lower one first
+-- among the nearest (a cell to stand in); nil if none.
+local OPEN_NEAR = 4
+local function openNear(to)
+    local map = rawget(T, "map")
+    if not map then return nil end
+    local best, bestD
+    for dy = -OPEN_NEAR, OPEN_NEAR do
+        for dx = -OPEN_NEAR, OPEN_NEAR do
+            for dz = -OPEN_NEAR, OPEN_NEAR do
+                local d = math.abs(dx) + math.abs(dy) + math.abs(dz)
+                if d > 0 and (not bestD or d < bestD) then
+                    local ok, name = pcall(map.get, to.x + dx, to.y + dy, to.z + dz)
+                    if ok and (name == AIR or name == "minecraft:cave_air") then
+                        best, bestD = { x = to.x + dx, y = to.y + dy, z = to.z + dz }, d
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
 -- The route from `from` to `to` (turtle frame cells), planned: list, info | nil, why.  `from` is where the turtle is
 -- unless opts.from says otherwise.
 local function plan(from, to, opts)
@@ -491,7 +514,13 @@ local function plan(from, to, opts)
     local sx, sy, sz = w.toS(from.x, from.y, from.z)
     local gx, gy, gz = w.toS(to.x, to.y, to.z)
     if w.cls(gx, gy, gz) == WALL then
-        return nil, "no route: the goal " .. to.x .. "," .. to.y .. "," .. to.z .. " is " .. w.why(gx, gy, gz)
+        local why = w.why(gx, gy, gz)
+        -- (#477) a goal in the rock: the nearest open cell the map knows, so the next try can go there
+        if not why:find("inside the protected area", 1, true) then
+            local near = openNear(to)
+            if near then why = why .. "; the nearest open cell the map knows is " .. T.posKey(near) end
+        end
+        return nil, "no route: the goal " .. to.x .. "," .. to.y .. "," .. to.z .. " is " .. why
     end
     local goalText = to.x .. "," .. to.y .. "," .. to.z
     local route, info = astar(w, sx, sy, sz, gx, gy, gz, opts.limit or LIMIT, opts.margin or MARGIN, goalText)

@@ -48,4 +48,5 @@ ours for its world; the shipped one stays in the ROM, untouched.
 | `redstone-and-doors` | doors, buttons, levers, dust, repeaters and locks |
 | `big-jobs` | scope, estimates, batches and caps for long digs, harvests and builds |
 | `storage` | chest categories, sorting, stowing and fresh counts |
+| `grow-and-compost` | bone meal, a composter's in and out, and huge nether fungi for stems, wart and shroomlights |
 | `field-report` | keeping `/claude/report_harness_v<N>.md` for the next pass |

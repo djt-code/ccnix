@@ -177,12 +177,14 @@ do
     local list = T.map.find("stone", { -4, 0, 0, 0, 0, 5 })
     ok, info = T.harvest("*stone", list)
     check("a list of cells, as T.map.find gives: dug, and the glob may leave out the namespace", ok == true and info.got == 2 and not has(-3, 0, 2), tostring(info and info.got))
-    ok, info = T.harvest("stone", {})
-    check("an empty list: nothing to do, and that is fine", ok == true and info.got == 0)
+    local why
+    ok, why, info = T.harvest("stone", {})
+    check("(#477) an empty list: nothing dug, and false says so", ok == false and info.got == 0
+        and why:find("no stone there, as the map has it", 1, true), tostring(why))
     fresh()
-    ok, info = T.harvest("stone", { { x = 1, y = 2, z = 3 } })
-    check("a cell the map has never seen is looked at when it is reached, and found empty", ok == true and info.gone == 1 and info.got == 0,
-        tostring(ok) .. " " .. tostring(info.gone) .. " " .. tostring(info.got) .. " " .. tostring(info.failed[1] and info.failed[1].why))
+    ok, why, info = T.harvest("stone", { { x = 1, y = 2, z = 3 } })
+    check("a cell the map has never seen is looked at when it is reached, and found empty: false, dug none", ok == false and info.gone == 1
+        and info.got == 0 and why:find("dug none: the 1 it went to held none", 1, true), tostring(ok) .. " " .. tostring(why))
 end
 
 --------------------------------------------------------------------------
@@ -355,8 +357,28 @@ do
     check("a box the map knows is not scanned again", ok == true and info.got == 4 and SCANS == scans)
     sparse()
     W.give(1, SCANNER, 1)
-    ok, info = T.harvest("stone", BOX, nil, { scan = false })
-    check("opts.scan = false never scans: the map knows nothing, so nothing to dig", ok == true and info.got == 0 and SCANS == 0 and has(3, 0, 3))
+    local nowhy
+    ok, nowhy, info = T.harvest("stone", BOX, nil, { scan = false })
+    check("opts.scan = false never scans: the map knows nothing, so nothing to dig, and false says why", ok == false and info.got == 0
+        and SCANS == 0 and has(3, 0, 3) and nowhy:find("opts.scan = true looks again", 1, true), tostring(nowhy))
+    -- (#477) the map saw the box empty; the stone came after (a tree that grew): false says so, and opts.scan = true digs it
+    fresh()
+    know(1, 0, 1, 4, 1, 4)
+    for _, p in ipairs(SPOTS) do W.set(p[1], p[2], p[3], STONE) end
+    W.give(1, SCANNER, 1)
+    ok, nowhy, info = T.harvest("stone", BOX)
+    check("(#477) what grew since the map saw the box: false, and why names opts.scan = true", ok == false and info.got == 0
+        and nowhy == "no stone there, as the map has it; opts.scan = true looks again, for what grew or changed since", tostring(nowhy))
+    ok, info = T.harvest("stone", BOX, nil, { scan = true })
+    check("(#477) ...and opts.scan = true finds and digs it", ok == true and info.got == 4, tostring(ok) .. " " .. tostring(info and info.got))
+    -- the map shows stone that is gone now: false, "dug none", and why
+    fresh()
+    for _, p in ipairs(SPOTS) do W.set(p[1], p[2], p[3], STONE) end
+    know(1, 0, 1, 4, 1, 4)
+    for _, p in ipairs(SPOTS) do W.set(p[1], p[2], p[3], nil) end
+    ok, nowhy, info = T.harvest("stone", BOX)
+    check("(#477) the map showed stone that is gone: false, dug none, and why", ok == false and info.got == 0 and info.gone == #SPOTS
+        and nowhy:find("dug none: the " .. #SPOTS .. " it went to held none (the map was out of date); opts.scan = true", 1, true), tostring(nowhy))
     sparse()
     know(1, 0, 1, 4, 1, 4)
     W.give(1, SCANNER, 1)

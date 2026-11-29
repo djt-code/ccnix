@@ -350,6 +350,27 @@ local function spawnable(f, x, y, z, fireproof)
     return "ok"
 end
 
+-- The most cells T.darkCells reads, a part of MAX_CELLS at a time (#477)
+local MAX_PARTED = 1048576
+
+-- The box x1..z2 cut into parts of MAX_CELLS at most, halving its longest side, appended to out.
+local function partsOf(x1, y1, z1, x2, y2, z2, out)
+    local dx, dy, dz = x2 - x1 + 1, y2 - y1 + 1, z2 - z1 + 1
+    if dx * dy * dz <= MAX_CELLS then
+        out[#out + 1] = { x1, y1, z1, x2, y2, z2 }
+    elseif dx >= dy and dx >= dz then
+        local m = x1 + math.floor(dx / 2) - 1
+        partsOf(x1, y1, z1, m, y2, z2, out); partsOf(m + 1, y1, z1, x2, y2, z2, out)
+    elseif dy >= dz then
+        local m = y1 + math.floor(dy / 2) - 1
+        partsOf(x1, y1, z1, x2, m, z2, out); partsOf(x1, m + 1, z1, x2, y2, z2, out)
+    else
+        local m = z1 + math.floor(dz / 2) - 1
+        partsOf(x1, y1, z1, x2, y2, m, out); partsOf(x1, y1, m + 1, x2, y2, z2, out)
+    end
+    return out
+end
+
 -- Where a mob could spawn in a box: a list of { x, y, z, light } (the feet cell) at or under the dimension's limit,
 -- darkest first, opts.limit at most (50; info.more the rest), and info (info.unsure: cells to inspect); nil and why.
 --
@@ -364,9 +385,10 @@ end
 -- Info is { dimension, max, spawnable (cells), dark (cells at or under the limit), more (past the limit), groups (a
 -- list of { max, mobs, count }), anyLight and anyLightCount (the nether), unsure (a list of the cells, { x, y, z },
 -- over a slab or stair whose half the map lacks, taken as a bottom one: inspect them, since a top one is a floor),
--- unseen (cells of the box the map never saw), sources, guessed, cut (as T.light), summary (a line, which says "listed
--- the darkest N of M" when the list is cut) }.  The list's own dimension field names the dimension too ("nether"), so
--- T.planLights lights it to that dimension's level.  Mods can change spawning: check in game.
+-- unseen (cells of the box the map never saw), sources, guessed, cut (as T.light, added over the parts), parts,
+-- summary (a line, which says "listed the darkest N of M" when the list is cut) }.  The list's own dimension field
+-- names the dimension too ("nether"), so T.planLights lights it to that dimension's level.  A box of up to 1048576
+-- cells is read 65536 at a time (info.parts says how many).  Mods can change spawning: check in game.
 function T.darkCells(box, opts)
     local badOpts = T.checkOpts("darkCells", opts, { "dimension", "limit", "max", "with" })
     if badOpts then return nil, badOpts end
@@ -380,26 +402,38 @@ function T.darkCells(box, opts)
         if not whole(opts.max) then return nil, "opts.max is a light level, 0 to 15" end
         max, groups = opts.max, { { max = opts.max, mobs = "monsters" } }
     end
-    local f, why = flood(box, opts)
-    if not f then return nil, why end
+    -- (#477) a box over what the light model reads is done a part at a time
+    local x1, y1, z1, x2, y2, z2 = boxOf(box)
+    if not x1 then return nil, y1 end
+    local volume = (x2 - x1 + 1) * (y2 - y1 + 1) * (z2 - z1 + 1)
+    if volume > MAX_PARTED then
+        return nil, "the box is " .. volume .. " cells; T.darkCells reads " .. MAX_PARTED .. " at most (a smaller box, or a few)"
+    end
+    local boxes = partsOf(x1, y1, z1, x2, y2, z2, {})
     local limit = opts.limit or LIMIT
     local info = { dimension = dimName, max = max, spawnable = 0, dark = 0, more = 0, groups = {}, unsure = {}, unseen = 0,
-                   sources = f.info.sources, guessed = f.info.guessed, cut = f.info.cut }
+                   sources = 0, guessed = 0, parts = #boxes }
     local dark, lit = {}, {}
-    for y = f.y1, f.y2 do
-        for z = f.z1, f.z2 do
-            for x = f.x1, f.x2 do
-                if f.at(x, y, z).unseen then info.unseen = info.unseen + 1 end
-                local can = spawnable(f, x, y, z, dim.fireproof)
-                if can == "unsure" then
-                    info.unsure[#info.unsure + 1] = { x = x, y = y, z = z }
-                elseif can then
-                    info.spawnable = info.spawnable + 1
-                    local cell = { x = x, y = y, z = z, light = f.level(x, y, z) }
-                    if cell.light <= max then dark[#dark + 1] = cell else lit[#lit + 1] = cell end
+    for _, part in ipairs(boxes) do
+        local f, why = flood(part, opts)
+        if not f then return nil, why end
+        info.sources, info.guessed = info.sources + f.info.sources, info.guessed + f.info.guessed
+        if f.info.cut then info.cut = true end
+        for y = f.y1, f.y2 do
+            for z = f.z1, f.z2 do
+                for x = f.x1, f.x2 do
+                    if f.at(x, y, z).unseen then info.unseen = info.unseen + 1 end
+                    local can = spawnable(f, x, y, z, dim.fireproof)
+                    if can == "unsure" then
+                        info.unsure[#info.unsure + 1] = { x = x, y = y, z = z }
+                    elseif can then
+                        info.spawnable = info.spawnable + 1
+                        local cell = { x = x, y = y, z = z, light = f.level(x, y, z) }
+                        if cell.light <= max then dark[#dark + 1] = cell else lit[#lit + 1] = cell end
+                    end
                 end
+                breathe()
             end
-            breathe()
         end
     end
     local function darkest(a, b)

@@ -214,6 +214,13 @@ do
     check("...info counts the spawnable cells (every floor cell) and says so in a line",
         info.spawnable == 72 and info.summary == "overworld: of 72 spawnable cells, 18 at light 0 or less (monsters); the darkest 7,1,0 at 0",
         info.summary)
+    -- (#477) the same room in a box of 271803 cells, over the light model's 65536: read in parts, the same 18
+    local big = { -150, 1, -150, 150, 3, 150 }
+    local bigCells, bigInfo = T.darkCells(big)
+    check("(#477) a box over 65536 cells is read in parts, with the same dark cells", bigCells and #bigCells == 18 and bigInfo.parts == 8
+        and bigInfo.spawnable == 72, tostring(bigInfo and bigInfo.parts) .. " parts, " .. tostring(bigCells and #bigCells) .. " " .. tostring(bigInfo))
+    local tooBig, tooWhy = T.darkCells({ 0, 0, 0, 200, 30, 200 })
+    check("(#477) ...and one over 1048576 is refused with why", tooBig == nil and tooWhy:find("reads 1048576 at most", 1, true) ~= nil, tostring(tooWhy))
     scene(room(add(add({ { 4, 1, 4, TORCH } }, wall), { { 6, 1, 8, AIR }, { 6, 2, 8, AIR } })))
     cells, info = T.darkCells(ROOM)
     check("...a gap in the wall's far end: the light round it leaves only the 5 cells farthest from the gap dark",

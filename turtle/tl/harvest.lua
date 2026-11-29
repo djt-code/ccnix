@@ -204,11 +204,12 @@ local function tellJob(info, pattern)
     if not ok and err == "Terminated" then error(err, 0) end
 end
 
--- Dig the blocks in a place matching a glob, nearest first, top down, leaving protected areas, ones liquid would flow in
--- by and ones under sand.  True, info; false, why, info when short; nil, why if it couldn't begin.
+-- Dig blocks in a place matching a glob, nearest first, top down, leaving protected areas, ones liquid would flow in
+-- by and ones under sand.  True, info; false, why, info if short or none dug; nil, why if it can't begin.
 --
 -- `pattern` is a glob of block names (the namespace may be left out).  `where` is a box in the turtle's frame (six numbers in a
--- table, or x1 to z2 fields; the map is scanned for it if it does not know it all, unless opts.scan is false), the result of
+-- table, or x1 to z2 fields; the map is scanned for it if it does not know it all, unless opts.scan is false; opts.scan = true
+-- scans it again even when the map knows it all, for what grew or changed since: a tree, a crop), the result of
 -- T.scan, or a list of cells ({ x, y, z }, as T.map.find gives).  `target`, if given, is how many blocks to dig before
 -- stopping (opts.item, a glob of item names, counts the items of that kind that came aboard instead).  Each block is looked
 -- at before it is dug and left if the map was wrong.  Left alone, and listed in info.skipped with why: a block with a
@@ -384,12 +385,21 @@ function T.harvest(pattern, where, target, opts)
     end
     local done = target and have() >= target
     if done and #info.failed == 0 then return true, info end
-    if not target and #info.failed == 0 and not info.stopped then return true, info end
+    -- (#477) it dug none: say why rather than a bare true (a tree that grew since the map last saw the place)
+    local again = info.scanned and info.scanned > 0 and "" or "; opts.scan = true looks again, for what grew or changed since"
+    if not target and info.got == 0 and not info.stopped and #info.failed == 0 then
+        if info.seen == 0 then return false, "no " .. pattern .. " there, as the map has it" .. again, info end
+        if #info.skipped == 0 then
+            return false, "dug none: the " .. info.gone .. " it went to held none (the map was out of date)" .. again, info
+        end
+    end
+    if not target and #info.failed == 0 and not info.stopped and info.got > 0 then return true, info end
     local why
     if info.stopped then why = info.stopped
     elseif #info.failed > 0 then why = info.failed[1].why
     elseif #info.skipped > 0 then why = #info.skipped .. " left alone (" .. info.skipped[1].why .. ")"
-    else why = "no more matching blocks within reach" end
+    elseif info.gone > 0 then why = info.gone .. " more it went to held none (the map was out of date)" .. again
+    else why = "no more matching blocks within reach" .. again end
     if target and not done then why = "got " .. have() .. " of " .. target .. ": " .. why end
     if done then why = "reached the target, but " .. #info.failed .. " could not be dug: " .. why end
     return false, why, info

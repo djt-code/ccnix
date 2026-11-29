@@ -533,6 +533,8 @@ do
     local slab = "name: pad\nanchor: 2 0 3\nB = minecraft:stone\nlayer 1:\nBBBB\nBBBB\n"
     local ok, why, info = build(slab, { limit = 2, protect = "keep" })
     check("an unfinished build is not protected", T.protected(2, 0, 3) == nil)
+    check("(#477) T.protected gives a value (nil) when no area holds the cell, so tostring(T.protected(...)) works",
+        select("#", T.protected(2, 0, 3)) == 1 and pcall(function() return tostring(T.protected(2, 0, 3)) end))
     ok, why, info = build(nil, { protect = "keep" })
     check("opts.protect = \"keep\" protects the finished build under the plan's name, over the cells the plan covers", ok == true and info.protected == "pad"
         and T.protected(2, 0, 3) == "pad" and T.protected(5, 0, 2) == "pad" and T.protected(6, 0, 3) == nil and T.protected(2, 1, 3) == nil, tostring(why))

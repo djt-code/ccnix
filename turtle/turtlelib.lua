@@ -825,6 +825,7 @@ function T.protected(x, y, z, skip)
             return a.name
         end
     end
+    return nil              -- (a value, so tostring(T.protected(...)) and the like work)
 end
 
 -- The protected areas, as a list of tables with named fields: { name =, x1 =, y1 =, z1 =, x2 =, y2 =, z2 = } (p.name,
@@ -1810,7 +1811,7 @@ local function cellWanted(fn, got)
     error(fn .. " wants a cell { x =, y =, z = }, not " .. was .. hint, 3)
 end
 
--- A copy of T.pos: { x, y, z }.
+-- A copy of T.pos, by name: { x = , y = , z = } (p.x, not p[1]).
 function T.here() return { x = T.pos.x, y = T.pos.y, z = T.pos.z } end
 -- Is the turtle at p ({ x, y, z })?
 function T.at(p)
