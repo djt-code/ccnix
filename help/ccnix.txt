@@ -92,6 +92,7 @@ Turtles (turtle/):
   home: send the turtle back to its job's start position
   mine: tunnel-mining turtle for CC:Tweaked
   mow: lawn-mowing turtle for CC:Tweaked
+  tidy: tidy a chest: merge its part stacks and sort it
 
 Computers (pc/):
   diskclone: copy a directory onto as many floppy disks as a dispenser can feed

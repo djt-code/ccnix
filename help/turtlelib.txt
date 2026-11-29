@@ -522,9 +522,9 @@ T.countContainer(side, name)
     How many `name` the container on `side` holds, or nil if it can't be read.
 
 T.compactContainer(side)
-    Tidy the container on `side`: merge part stacks so everything sits in as few slots as it can, then sort it.
+    Tidy the container on `side`: merge part stacks so each item has one at most, then lay it out from the first slot, like with like. True, info; false, why, info when it merged but couldn't sort; nil, why.
 
-    Hoppers and the turtle's own partial takes leave small stacks scattered about; it fills the earliest part stack from the latest, then sorts (sortContainer). Uses the container's pushItems.
+    Hoppers, drops and the turtle's own partial takes leave small stacks scattered about; it fills the earliest part stack from the latest, then sorts (sortContainer): by kind (the last word of the id: all the seeds, all the buckets), then by item, full stacks first, the empty slots after. A stack already where it belongs stays. A full container needs an empty slot in the turtle, to hold a stack meanwhile. Info is { before, after, size }: the slots in use before and after, and how many it has. Uses the container's pushItems (a tick or so a stack moved). The `tidy` program runs it from the shell.
 
 T.restockFrom(side, name, target, opts)
     Pull `name` out of the container on `side` until the turtle holds `target` of it (opts: label for messages, quiet, room: free slots to leave, default 1).

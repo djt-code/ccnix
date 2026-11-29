@@ -1,9 +1,9 @@
 -- sim/farm_chest_tidy.lua
 --
 -- The farm chest is tidied at every chest visit: part stacks scattered
--- through it are merged, then it's sorted against the last slot, each
+-- through it are merged, then it's laid out from the first slot, each
 -- item's stacks together and like items side by side, the empty slots
--- first.  A chest already in order takes no moves; a full one is sorted
+-- after.  A chest already in order takes no moves; a full one is sorted
 -- with the turtle holding a stack meanwhile.
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
@@ -22,16 +22,16 @@ local function slots()
     return table.concat(t, ", ")
 end
 -- Sorted: each item's stacks side by side, items grouped by kind (the last
--- word of the id), packed against the last slot: the empty slots first.
+-- word of the id), packed from the first slot: the empty slots after.
 local function kind(n) return n:match("([^_:]+)$") end
 local function sorted()
-    local last, seen, started = nil, {}, false
+    local last, seen, gap = nil, {}, nil
     for s = 1, F.CHEST_SIZE do
         local c = F.chest[s]
         if not c then
-            if started then return "an empty slot after the first stack (slot " .. s .. ")" end
+            gap = gap or s
         else
-            started = true
+            if gap then return "a stack in slot " .. s .. " after the empty slot " .. gap end
             if c.name ~= last then
                 if seen[c.name] then return c.name .. " split up (slot " .. s .. ")" end
                 if last and (kind(last) > kind(c.name) or (kind(last) == kind(c.name) and last > c.name)) then

@@ -178,7 +178,7 @@
 --                tools equipped, what's attached, the protected areas
 --                near it, a mine job, the network
 --   run_program  runs one of ccnix's turtle programs (mine, farm, mow,
---                home), or ip and ping for the network, with arguments,
+--                home, tidy), or ip and ping for the network, with arguments,
 --                or reads its manual (help/)
 --   ask_user     asks you, at the prompt
 --   chat         says something in the game's chat (through a chat box, to
@@ -387,7 +387,7 @@ local CHAT_REMIND = 120
 -- The programs run_program may run: ccnix's turtle programs, and ip (the
 -- network's settings: it saves them itself) and ping to set up and check
 -- the network
-local PROGRAMS = { mine = "turtle/mine", farm = "turtle/farm", mow = "turtle/mow", home = "turtle/home",
+local PROGRAMS = { mine = "turtle/mine", farm = "turtle/farm", mow = "turtle/mow", home = "turtle/home", tidy = "turtle/tidy",
                    ip = "bin/ip", ping = "bin/ping" }
 -- Those that go on until stopped unless told otherwise: the option letters
 -- that end them, and what's added when none of those is given (a ping
@@ -558,7 +558,7 @@ Libraries: `local text = require("text")` and so on give ccnix's own; use them r
 
 Networking: prefer CC's own `http` (http.get(url [, headers]) -> a handle: h.readAll(), h.getResponseCode(), h.close(); or nil, why and the error response; http.post(url, body, headers); http.request for more): it is real HTTP and HTTPS from the server to the internet, as far as the server's allow-list lets it. Use ccnix's stack (httpc, net) for what only it reaches: addresses on the CC network (10.x.x.x and names there), raw TCP or UDP, or when http is disabled or refuses the host. To set the network up or change it (an interface's address, routes, DNS, bringing it up, starting it at boot), run_program ip, after reading its manual; ping checks the result. The code itself can't change settings. Web pages for research are better fetched with web_fetch (below), which reads them for you.
 
-Programs: run_program runs ccnix's own turtle programs, tested and careful about fuel, chests and getting home: mine (tunnels and branch mines), farm (crops), mow (grass and flowers) and home (back to a job's start); and ip and ping, for the network. Prefer one of them to writing your own loops when the job is theirs. Read its manual first (run_program with help = true); it runs until it finishes (or the person stops it) and its output comes back. They keep the same saved position as T, so T.pos is right afterwards; `--here` makes where the turtle stands their (0,0,0), and so yours.
+Programs: run_program runs ccnix's own turtle programs, tested and careful about fuel, chests and getting home: mine (tunnels and branch mines), farm (crops), mow (grass and flowers), home (back to a job's start) and tidy (merge a chest's part stacks and sort it; T.compactContainer in code); and ip and ping, for the network. Prefer one of them to writing your own loops when the job is theirs. Read its manual first (run_program with help = true); it runs until it finishes (or the person stops it) and its output comes back. They keep the same saved position as T, so T.pos is right afterwards; `--here` makes where the turtle stands their (0,0,0), and so yours.
 
 Memory: the memory tool keeps notes between sessions (where the base, chests and fuel are, what's been mined, what the person likes, jobs half done). Look at it before you start; write down what you'd want next time, briefly, and keep it pruned: what's current first, the old moved to an archive file outside /memories, in /claude/notes-archive/ (a file you view is sent on every call after, so keep notes.md short). When the conversation grows long it is summarized for you, and you go on from the summary. web_search and web_fetch look things up on the internet (recipes, how a mod's block works); they cost a little each, so use them when you need to know, not by habit. The code execution that comes with them runs on Anthropic's side: it can't see the turtle, its files or the world; anything about the turtle goes through lua.
 

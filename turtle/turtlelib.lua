@@ -3045,17 +3045,18 @@ local function itemKind(name)
     return kind ~= "" and kind or name
 end
 
--- Lay the container out in order, packed against its last slot: by kind,
--- then by item, fullest stack first, so every item's stacks sit together
--- and similar items (all the seeds, all the buckets) side by side.  The
--- empty slots come first: slot 1 is where hoppers fill and the turtle
--- sucks from, so it stays a working slot.  Each stack is given a slot
--- (one already on a slot meant for a stack just like it stays there),
+-- Lay the container out in order from its first slot: by kind, then by
+-- item, fullest stack first, so every item's stacks sit together and
+-- similar items (all the seeds, all the buckets) side by side, with the
+-- empty slots after them.  (It packed against the last slot until 0.59: a
+-- drop then landed in slot 1, apart from its kind.)  Each stack is given a
+-- slot (one already on a slot meant for a stack just like it stays there),
 -- then stacks are moved into empty slots meant for them, and when no
 -- empty slot is meant for anything, a stack in another's way goes to an
 -- empty slot to make one.  A full container has no empty slot, so the
 -- turtle holds one of its stacks meanwhile (if it has an empty slot
 -- itself) and drops it back into the slot left for it at the end.
+-- Returns true, or false and why it couldn't.
 local function sortContainer(chest, self, side)
     local size = chest.size()
     local items = chest.list()
@@ -3066,13 +3067,13 @@ local function sortContainer(chest, self, side)
         for s = 1, 16 do
             if turtle.getItemCount(s) == 0 then heldSlot = s; break end
         end
-        if not heldSlot then return end
+        if not heldSlot then return false, "it is full, and the turtle has no empty slot to hold a stack while it sorts" end
         local suck = sideFuncs(side)
         local sel = turtle.getSelectedSlot()
         turtle.select(heldSlot)
         local took = suck()
         turtle.select(sel)
-        if not took then return end
+        if not took then return false, "it is full, and the turtle couldn't take a stack out to make room" end
         local d = turtle.getItemDetail(heldSlot)
         held = { name = d.name, nbt = d.nbt or "", count = d.count }
         items = chest.list()
@@ -3091,17 +3092,16 @@ local function sortContainer(chest, self, side)
         if a.count ~= b.count then return a.count > b.count end
         return (a.slot or 0) < (b.slot or 0)
     end)
-    -- Give each stack its slot: slot base+i gets a stack like stacks[i].
+    -- Give each stack its slot: slot i gets a stack like stacks[i].
     local function like(s) return s.name .. "|" .. s.nbt .. "|" .. s.count end
-    local base = size - #stacks
     local home, wants = {}, {}              -- home[stack] = slot; wants[slot] = stack
     for i, s in ipairs(stacks) do
-        local t = base + i
+        local t = i
         local o = at[t]
         if o and like(o) == like(s) then home[o], wants[t] = t, o end
     end
     for i, s in ipairs(stacks) do
-        local t = base + i
+        local t = i
         if not wants[t] then
             for _, c in ipairs(stacks) do
                 if not home[c] and like(c) == like(s) then home[c], wants[t] = t, c; break end
@@ -3148,18 +3148,31 @@ local function sortContainer(chest, self, side)
         turtle.select(sel)
     end
     if not ok then error(err, 0) end
+    return true
 end
 
--- Tidy the container on `side`: merge part stacks so everything sits in as few slots as it
--- can, then sort it.
+-- Tidy the container on `side`: merge part stacks so each item has one at most, then lay it out from the first slot,
+-- like with like.  True, info; false, why, info when it merged but couldn't sort; nil, why.
 --
--- Hoppers and the turtle's own partial takes leave small stacks scattered about; it fills the
--- earliest part stack from the latest, then sorts (sortContainer).  Uses the container's pushItems.
+-- Hoppers, drops and the turtle's own partial takes leave small stacks scattered about; it fills the earliest part
+-- stack from the latest, then sorts (sortContainer): by kind (the last word of the id: all the seeds, all the
+-- buckets), then by item, full stacks first, the empty slots after.  A stack already where it belongs stays.  A full
+-- container needs an empty slot in the turtle, to hold a stack meanwhile.  Info is { before, after, size }: the slots
+-- in use before and after, and how many it has.  Uses the container's pushItems (a tick or so a stack moved).
+-- The `tidy` program runs it from the shell.
 function T.compactContainer(side)
     local chest = peripheral and peripheral.wrap(side)
-    if not (chest and chest.list and chest.pushItems and chest.getItemDetail) then return end
+    if not (chest and chest.list and chest.pushItems and chest.getItemDetail and chest.size) then
+        return nil, "no container on the " .. tostring(side) .. " side"
+    end
     local self = peripheral.getName(chest)
-    pcall(function()
+    local function used()
+        local n = 0
+        for _ in pairs(chest.list()) do n = n + 1 end
+        return n
+    end
+    local info = { before = used(), size = chest.size() }
+    local ok, sorted, why = pcall(function()
         local groups = {}
         for slot, it in pairs(chest.list()) do
             local key = it.name .. "|" .. (it.nbt or "")
@@ -3185,8 +3198,12 @@ function T.compactContainer(side)
                 end
             end
         end
-        sortContainer(chest, self, side)
+        return sortContainer(chest, self, side)
     end)
+    info.after = used()
+    if not ok then return nil, "couldn't tidy the container on the " .. side .. " side: " .. tostring(sorted) end
+    if not sorted then return false, "couldn't sort it: " .. why, info end
+    return true, info
 end
 
 -- (ADR-0019 D6) Would the stack whose item detail is d go on as a turtle
