@@ -306,7 +306,9 @@ for _, w in ipairs(text.words("the and for with from into onto that this these t
     .. "under about its are was were been has have had not but how why one two each every there here them they their will "
     .. "would should just like need want keep turtle player claude "
     -- (everyday words, ADR-0023: "great work buddy!" fitted three unrelated skills)
-    .. "work thing stuff great good nice cool fun well done thank thanks buddy mate pal yes okay sure lot")) do
+    .. "work thing stuff great good nice cool fun well done thank thanks buddy mate pal yes okay sure lot "
+    -- (a test plan's words, #462: "read it whole first ... to its end" fitted three unrelated skills)
+    .. "test run read first follow whole end")) do
     SKILLS.STOP[w] = true
 end
 local VERSION_FILE = "claude/.version"  -- the ccnix version the model last ran with
@@ -2086,6 +2088,12 @@ end
 -- but letters and digits, STOP's and those under 3 letters left out, a
 -- plural's "s" taken off
 function SKILLS.words(s)
+    -- (a path, a word with a / in it, names a file, not the work: #462's /claude/tests-v9.md matched on "test")
+    local kept = {}
+    for _, w in ipairs(text.words(s)) do
+        if not text.contains(w, "/") then kept[#kept + 1] = w end
+    end
+    s = table.concat(kept, " ")
     local chars, set = {}, {}
     for i = 1, #s do
         local c = s:sub(i, i)
@@ -2328,14 +2336,41 @@ local SERVER_TOOL = { web_search = { "web search", "query" }, web_fetch = { "web
 -- then what it printed and its errors, each cut to 600 characters; or the error that stopped it.
 local function codeResultWords(r)
     if r.error_code then return "code execution result: error " .. tostring(r.error_code) end
-    local function cut(s)
+    local KNOWN = { code_execution_result = true, bash_code_execution_result = true }
+    local CUT = 600
+    -- (stdout's start, stderr's end: a traceback's last line is the exception, #461)
+    local function head(s)
         s = tostring(s or "")
-        if #s > 600 then s = s:sub(1, 600) .. " ... (" .. (#s - 600) .. " more)" end
+        if #s > CUT then s = s:sub(1, CUT) .. " ... (" .. (#s - CUT) .. " more)" end
         return s
     end
-    local out = "code execution result: return code " .. tostring(r.return_code)
-    if (r.stdout or "") ~= "" then out = out .. "\nstdout: " .. cut(r.stdout) end
-    if (r.stderr or "") ~= "" then out = out .. "\nstderr: " .. cut(r.stderr) end
+    local function tail(s)
+        s = tostring(s or "")
+        if #s <= CUT then return s end
+        -- (from the first whole line in the last CUT characters)
+        local from = #s - CUT + 1
+        local nl = s:find("\n", from, true)
+        if nl and nl < #s then from = nl + 1 end
+        return "... (" .. (from - 1) .. " characters before)\n" .. s:sub(from)
+    end
+    local out = "code execution result" .. ((r.type and not KNOWN[r.type]) and (" (" .. tostring(r.type) .. ")") or "")
+        .. ": return code " .. tostring(r.return_code)
+    -- stdout by its documented name, else a field with "stdout" in its name (the v9 pass's blocks had none called
+    -- stdout: an encrypted one is the model's alone); with none at all, the block's fields, to learn its shape
+    local key = r.stdout ~= nil and "stdout" or nil
+    for _, k in ipairs(key and {} or tables.sortedKeys(r)) do
+        if type(k) == "string" and text.contains(k, "stdout") then key = k; break end
+    end
+    if key and text.contains(key, "encrypted") then
+        out = out .. "\nstdout: (encrypted: only the model reads it)"
+    elseif key then
+        if tostring(r[key]) ~= "" then out = out .. "\nstdout: " .. head(r[key]) end
+    else
+        local fields = {}
+        for _, k in ipairs(tables.sortedKeys(r)) do fields[#fields + 1] = tostring(k) end
+        out = out .. "\n(no stdout in the block; its fields: " .. table.concat(fields, ", ") .. ")"
+    end
+    if (r.stderr or "") ~= "" then out = out .. "\nstderr: " .. tail(r.stderr) end
     return out
 end
 
