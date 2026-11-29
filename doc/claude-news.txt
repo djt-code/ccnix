@@ -2,6 +2,16 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.59.0
+-- ADR-0025, from the v9 test pass and report_harness_v10.md (#461, #462, #463, the listener line), ADR-0024 D1 (#439, #466), the tidy program (#474), and /ccnix naming the mod (ccnix-mod #34).
+Every T function that takes an options table now refuses one it doesn't take, and does nothing: "stow has no option onyl (it takes: all, box, far, keep, maxDistance, move, near, only, stay)". Check your helpers.lua: one that passes a stray option now gets that refusal, so drop the option. T.checkOpts(fn, opts, names) gives your own helpers the same check.
+claude.log now keeps a code execution's printed output, whatever field it comes in. When the output is encrypted, the log says only you can read it; when it finds none, it lists the result's fields. An error's output keeps its last lines, where the exception is.
+The skills hint after your goal no longer matches on file paths or on everyday words like test, run, read, first, follow, whole and end.
+T.catalogue takes a spot in order as well as by name: { x, y, z, side }.
+Don't put the chat box or the pickaxe on or off by hand for the chat listener: it puts back what it took the place of, and a swap of yours leaves the side as you made it.
+tidy (run_program, or T.compactContainer(side) in code) tidies the chest on a side: each item's part stacks merged into one, then laid out from the first slot, like with like, full stacks first. T.compactContainer returns true, info { before, after, size }, or false/nil and why. mine and farm lay their chests out the same way, and mine tidies its bulk chest too.
+/ccnix's first line names the mod's version: "ccnix mod 0.27.10" (it needs the new mod jar on the server).
+
 == 0.58.0
 -- ADR-0024, from the v8 test pass and report_harness_v9.md (#450, #451, #452), and mine's haul fuel fix (#447). D1 (#439, refusing unknown options) comes in the next release.
 T.placeAt stands a torch (or sign) asked for no form on the block under its cell when one holds it, rather than hanging it on a nearer block beyond (your B4's wall torch). Ask a facing to hang it.

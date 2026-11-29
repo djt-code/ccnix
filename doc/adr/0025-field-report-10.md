@@ -1,6 +1,6 @@
 # ADR-0025: What the turtle's v9 test pass found: the log's missing stdout, a nudge on everyday words, positional chest spots, the mod's version (tenth pass)
 
-**Status:** Proposed
+**Status:** Accepted (2026-11-29): no decisions were needed. Phase 1 (#465, ccnix-mod #35), Phase 2's prompt line (#467) and news, ADR-0024 D1 (#466) and the tidy program (#474) ship in ccnix 0.59.0 with mod 0.27.10. Phase 2's v10 plan follows the release.
 **Date:** 2026-11-29
 **Deciders:** Dan Theisen
 
