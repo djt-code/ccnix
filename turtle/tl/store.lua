@@ -700,7 +700,7 @@ end
 -- Go round the chests and note what each holds: only the spots given ({ x, y, z, side }: the turtle's stand, the
 -- chest's side), else every chest known.  True, info; false, why, info if some couldn't be read; nil, why.
 --
--- `spots` is a list of chests as { x, y, z, side } (and bulk = true for the bulk chest, holds as T.addChest takes), which are remembered
+-- `spots` is a list of chests as { x, y, z, side }, by name or in that order (and bulk = true for the bulk chest, holds as T.addChest takes), which are remembered
 -- (T.addChest) and read, and only they; nil goes round every chest already known.  The two halves of a double chest
 -- become one chest as they are read (see the top of this module).  opts.find, a box in the map (six numbers, as
 -- T.map.find takes), adds the chests and barrels the map shows in it, each from a free cell beside it, and reads those
@@ -713,9 +713,11 @@ function T.catalogue(spots, opts)
     -- the chests asked for (spots, the box's), as T.addChest's places: only they are read; none asked for, all are
     local asked = (spots ~= nil or opts.find ~= nil) and {} or nil
     for _, s in ipairs(spots or {}) do
-        local ok, why = T.addChest(s.x, s.y, s.z, s.side, { bulk = s.bulk, holds = s.holds })
+        -- (#463) by name, or in order: { x, y, z, side }
+        local x, y, z, side = s.x or s[1], s.y or s[2], s.z or s[3], s.side or s[4]
+        local ok, why = T.addChest(x, y, z, side, { bulk = s.bulk, holds = s.holds })
         if not ok then return nil, why end
-        asked[#asked + 1] = { x = s.x, y = s.y, z = s.z, side = sideOf(s.side) }
+        asked[#asked + 1] = { x = x, y = y, z = z, side = sideOf(side) }
     end
     local info = { chests = 0, kinds = 0, items = 0, failed = {} }
     if opts.find then

@@ -932,6 +932,32 @@ check("(ADR-0024) ...and what each did: the return code with what it printed and
 local sys20b = HTTP.requests[1] and HTTP.requests[1].body.system[1].text or ""
 check("the prompt: the web tools' code execution runs on Anthropic's side and can't see the turtle; the turtle is lua's",
     sys20b:find("The code execution that comes with them runs on Anthropic's side: it can't see the turtle, its files or the world; anything about the turtle goes through lua.", 1, true))
+-- 20c. #461: the v9 pass's dynamic filtering logged no stdout and cut the traceback at its head: stdout under another
+--      name (encrypted: said so), a block with none (its fields named), and stderr's tail kept
+fresh({ "" })
+local trace = "Traceback (most recent call last):\n" .. string.rep("  File \"/usr/lib/x.py\", line 1, in run\n", 20)
+    .. "ValueError: v9 check"
+HTTP.queue = {
+    reply({ { type = "server_tool_use", id = "srvtoolu_5", name = "code_execution", input = { code = "raise ValueError" } },
+            { type = "code_execution_tool_result", tool_use_id = "srvtoolu_5",
+              content = { type = "encrypted_code_execution_result", return_code = 1, encrypted_stdout = "EqQBCkYIBxgC",
+                           stderr = trace } },
+            { type = "server_tool_use", id = "srvtoolu_6", name = "code_execution", input = { code = "print(1)" } },
+            { type = "code_execution_tool_result", tool_use_id = "srvtoolu_6",
+              content = { type = "some_new_result", return_code = 0, content = {} } },
+            text("Filtered.") }, "end_turn"),
+}
+run("look it up again")
+local log20c = Mine.files["claude.log"] or ""
+check("(#461) a code execution's stdout under another name: the block's type, and that only the model reads it",
+    log20c:find(" code execution result (encrypted_code_execution_result): return code 1\n\tstdout: (encrypted: only the model reads it)\n", 1, true) ~= nil,
+    log20c)
+check("(#461) ...stderr's last lines kept, the exception whole",
+    log20c:find("\tstderr: ... (269 characters before)\n\t  File ", 1, true) ~= nil
+        and log20c:find("ValueError: v9 check\n", 1, true) ~= nil, log20c)
+check("(#461) ...a block with no stdout at all: its fields named",
+    log20c:find(" code execution result (some_new_result): return code 0\n\t(no stdout in the block; its fields: content, return_code, type)\n", 1, true) ~= nil,
+    log20c)
 
 -- 21. The log rotates at claude.logSize, keeping one old copy (claude.logKeep 1: scenario 38 has more); the helpers
 --     the model keeps in /claude/helpers.lua are in its code's world; a
@@ -2749,6 +2775,24 @@ run("great", "work", "buddy!", "thanks,", "that", "was", "nice", "and", "good,",
 local praise = HTTP.requests[1] and HTTP.requests[1].body.messages[1].content or ""
 check("praise for the work fits no skill: work, great, buddy, nice, thanks, good, cool, fun aren't matched on",
     praise:find("[Your skills", 1, true) and not praise:find("may fit", 1, true), praise:match("%[Skills that may fit[^%]]*%]"))
+-- (#462) the v9 pass's goals: a test plan's path and its everyday words (test, first, read, follow, whole, end) fitted
+-- big-jobs, field-report and redstone-and-doors
+for _, goal in ipairs({ { "Run", "the", "test", "plan", "/claude/tests-v9.md:", "read", "it", "whole", "first,", "then",
+                          "follow", "it", "to", "its", "end." },
+                        { "Do", "H1", "of", "/claude/tests-v9.md" } }) do
+    fresh({ "" })
+    fs.makeDir("turtle/skills")
+    for _, name in ipairs({ "big-jobs", "build-for-player", "field-report", "light-an-area", "redstone-and-doors", "storage" }) do
+        fs.makeDir("turtle/skills/" .. name)
+        Mine.files["turtle/skills/" .. name .. "/skill.md"] = repoFile("turtle/skills/" .. name .. "/skill.md")
+    end
+    HTTP.queue = { reply({ text("On it.") }, "end_turn") }
+    run(table.unpack(goal))
+    local said = HTTP.requests[1] and HTTP.requests[1].body.messages[1].content or ""
+    check("(#462) a goal about a test plan fits no skill: a path's words and test, first, read aren't matched on ("
+        .. table.concat(goal, " ") .. ")",
+        said:find("[Your skills", 1, true) and not said:find("may fit", 1, true), said:match("%[Skills that may fit[^%]]*%]"))
+end
 fresh({ "" })
 shipped()
 Mine.files["claude/resume.txt"] = "options: --steps 3\nsort the chests\nat 0,0,5; the place is half done, reading memory\n"
