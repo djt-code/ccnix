@@ -508,7 +508,7 @@ T.containerOn(side)
 T.dropInto(side, n)
     Drop the selected slot (or n of it) into the inventory on `side` ("front", "up" or "down"; "top" and "bottom" too), never on the ground: how many went in, and why when fewer than asked.
 
-    It refuses, dropping nothing, when nothing on that side holds items: no block, or a block that isn't a chest or a barrel and isn't an inventory the turtle can read (a hopper, a shulker box, a furnace). turtle.drop and T.dropSide throw the items on the ground there instead; that is what to use to throw junk away, or to feed a composter (not an inventory). A container that fills up takes what fits: the rest stays in the slot, and the why says so.
+    It refuses, dropping nothing, when nothing on that side holds items: no block, or a block that isn't a chest or a barrel and isn't an inventory the turtle can read (a hopper, a shulker box, a furnace). turtle.drop and T.dropSide throw the items on the ground there instead; that is what to use to throw junk away, or to feed a composter (not an inventory). A container that fills up takes what fits: the rest stays in the slot, and the why says so. A chest the list of chests knows is counted again after (T.recount), so T.where sees what went in.
 
 T.containerCounts(side)
     How many of each item the container on `side` holds ({ name = count }), or nil if it can't be read.
@@ -1114,7 +1114,7 @@ T.chests(opts)
 T.recount(side)
     Read the known chest on `side` of the turtle ("front", "top"/"up", "bottom"/"down") again, into the list of chests. The chest as T.chests gives it, or nil and why.
 
-    T.fetch and T.stow do this as they go, and T.craft and T.craftBatch at a chest the list knows; call it after your own drops into a known chest or pulls from it, so T.where, T.inventoryReport and T.craftPlan count what is there now. Nothing moves.
+    T.fetch and T.stow do this as they go, T.craft and T.craftBatch at a chest the list knows, and T.dropInto, T.pull and T.takeInto after they move items: call it after turtle.drop or turtle.suck of your own at a known chest, or to see what a player moved, so T.where, T.inventoryReport and T.craftPlan count what is there now. Nothing moves.
 
 == Cataloguing ==
 

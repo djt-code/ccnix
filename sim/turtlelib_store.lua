@@ -1073,6 +1073,32 @@ do
     CLOCK = 1000
 end
 
+do
+    -- (ADR-0024) the list follows the turtle's own moves: T.dropInto, T.pull and T.takeInto at a known chest count it
+    -- again, so T.where says what is there now (the field: every chest the model took from stayed at its lower count)
+    setUp()
+    T.catalogue()
+    T.moveTo(3, 0, 0)
+    T.face(0)
+    W.give(5, COBBLE, 10)
+    turtle.select(5)
+    local went = T.dropInto("front", 10)
+    check("(ADR-0024) T.dropInto into a known chest: the list counts what went in", went == 10
+        and line(T.chests(), 3, 0, 0).items[COBBLE] == 74, tostring(line(T.chests(), 3, 0, 0).items[COBBLE]))
+    local got = T.pull("front", PLANKS, 15)
+    check("(ADR-0024) ...T.pull: the list counts what came out", got == 15 and line(T.chests(), 3, 0, 0).items[PLANKS] == 25,
+        tostring(line(T.chests(), 3, 0, 0).items[PLANKS]))
+    T.takeInto("front", COBBLE, 4, 9)
+    check("(ADR-0024) ...T.takeInto too", line(T.chests(), 3, 0, 0).items[COBBLE] == 70, tostring(line(T.chests(), 3, 0, 0).items[COBBLE]))
+    -- a chest emptied behind the turtle's back (a player): T.fetch's why says the list had them
+    fill(3, 0, 1, { [1] = { COBBLE, 70 } })
+    T.moveTo(0, 0, 0)
+    T.face(0)
+    local n, why = T.fetch(PLANKS, 30)
+    check("(ADR-0024) T.fetch short where the list said more than was there: the why names the chest and both counts", n == 5
+        and why:find("the list had 25 at the chest at 3,0,1; counted again: 0", 1, true) ~= nil, tostring(n) .. " " .. tostring(why))
+end
+
 --------------------------------------------------------------------------
 -- Staying at the chest; the report of everything; getting ready in one trip
 --------------------------------------------------------------------------

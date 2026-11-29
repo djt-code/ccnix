@@ -2948,13 +2948,20 @@ end
 
 local DROP_SIDES = { front = "front", top = "top", up = "top", bottom = "bottom", down = "bottom" }
 
+-- After the turtle moved items into or out of the container on `side`: a chest the list of chests knows (T.addChest)
+-- is counted again, so T.where and T.fetch see what is there now (ADR-0024).  Nothing happens without a list.
+local function recountKnown(side)
+    if fs.exists(T.dataPath(".chests")) then pcall(T.recount, side) end
+end
+
 -- Drop the selected slot (or n of it) into the inventory on `side` ("front", "up" or "down"; "top" and "bottom" too),
 -- never on the ground: how many went in, and why when fewer than asked.
 --
 -- It refuses, dropping nothing, when nothing on that side holds items: no block, or a block that isn't a chest or a
 -- barrel and isn't an inventory the turtle can read (a hopper, a shulker box, a furnace).  turtle.drop and T.dropSide
 -- throw the items on the ground there instead; that is what to use to throw junk away, or to feed a composter (not an
--- inventory).  A container that fills up takes what fits: the rest stays in the slot, and the why says so.
+-- inventory).  A container that fills up takes what fits: the rest stays in the slot, and the why says so.  A chest
+-- the list of chests knows is counted again after (T.recount), so T.where sees what went in.
 function T.dropInto(side, n)
     local real = DROP_SIDES[side]
     if not real then return 0, "the side is \"front\", \"up\" or \"down\", not " .. tostring(side) end
@@ -2973,6 +2980,7 @@ function T.dropInto(side, n)
     local want = math.min(n or have, have)
     T.dropSide(real, want)
     local went = have - turtle.getItemCount(slot)
+    if went > 0 then recountKnown(real) end
     if went < want then
         return went, "the " .. data.name .. " on the " .. side .. " is full: " .. (want - went) .. " stayed in slot " .. slot
     end
@@ -3319,6 +3327,7 @@ function T.takeInto(side, name, n, slot, opts)
     local suck, drop = sideFuncs(side)
     local chest = peripheral and peripheral.wrap(side)
     if not (chest and chest.list and chest.pushItems and chest.size) then return turtle.getItemCount(slot) end
+    local before = turtle.getItemCount(slot)
     for _ = 1, 64 do
         local have = turtle.getItemCount(slot)
         if have >= n then break end
@@ -3330,6 +3339,7 @@ function T.takeInto(side, name, n, slot, opts)
         if not got then break end
     end
     turtle.select(1)
+    if turtle.getItemCount(slot) ~= before then recountKnown(side) end
     return turtle.getItemCount(slot)
 end
 
@@ -3398,6 +3408,7 @@ function T.pull(side, name, n, opts)
         why = tostring(err)
     end
     local got = T.countItem(name) - start
+    if got > 0 then recountKnown(side) end
     if got >= n then return got end
     return got, (why or "short of " .. name) .. " (got " .. got .. " of " .. n .. ")"
 end
