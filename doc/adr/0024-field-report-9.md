@@ -1,6 +1,6 @@
 # ADR-0024: What the turtle's v8 test pass found: a torch's form, a stale chest list, the log's blind spots and options it ignores (ninth pass)
 
-**Status:** Proposed
+**Status:** Accepted (2026-11-28): the owner took the recommendations, D1 A and D2 A. Phase 1 and Phase 2's index and news ship in ccnix 0.58.0 (#450, #451, #452). D1 A is built after it, for the next release. Phase 2's v9 plan follows the release.
 **Date:** 2026-11-29
 **Deciders:** Dan Theisen
 
@@ -104,14 +104,14 @@ before: #438 (a torch hung on a wall) and #439 (options the T functions don't ta
 
 ### Decisions (the owner's)
 
-- **D1 (#439). Options a T function doesn't take.**
+- **D1 (#439). Options a T function doesn't take.** Answer: **A**.
   - **A (recommended):** refused, named, as `T.placeAt` does: nil (or the function's failure shape) and
     "<fn> has no option <name> (it takes: ...)". There is one shared check in turtlelib, and each function
     gives it its list. The sims run every program in the repo (`mine`, `farm`, `mow`, `build`), so a
     program that passes a stray option fails there first.
   - **B:** warned, not refused: the same words printed once per name, and the call goes on.
   - **C:** as today.
-- **D2 (#217). The wait before hitting, in game.**
+- **D2 (#217). The wait before hitting, in game.** Answer: **A**: #217's in-game half is closed, and turtlelib's comments on `T.cfg.waitBeforeHit` name `turtle.can_push`.
   - **A (recommended):** close its in-game half. With `can_push = true`, the default, nothing waits: the
     turtle pushes. The help says the wait matters only on a server with `turtle.can_push = false`, and the
     sim's check stays.
