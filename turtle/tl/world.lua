@@ -1932,6 +1932,8 @@ end
 -- dimension's own (ADR-0023 D2): when the answer changes, the map changes with it, and it says so.  A build of nether
 -- blocks in the overworld is what auto can get wrong: the setting is there for it.
 function T.dimension(opts)
+    local badOpts = T.checkOpts("dimension", opts, { "again" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     ensure()
     local kept = holderDimension()
@@ -2005,6 +2007,8 @@ end
 -- down.  The cells come from each entry's r, u and f (right, up and forward of the turtle) and the turtle's heading.  A
 -- radius over 8 costs a lot of fuel (16 once cost about 5300; 8 or less is cheap), so it's refused unless forced.
 function T.scan(r, opts)
+    local badOpts = T.checkOpts("scan", opts, { "air", "force", "map" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     r = r or MAX_RADIUS
     if not (whole(r) and r >= 1) then return nil, "the radius of a scan is a whole number from 1" end
@@ -2039,6 +2043,8 @@ end
 -- noted as air unless opts.air is false.  For a program that does its own scanning (mine) and wants the map to know
 -- what it saw; T.scan does the whole job when the entries don't matter.  An unaligned map takes nothing.
 function T.mergeScan(entries, r, opts)
+    local badOpts = T.checkOpts("mergeScan", opts, { "air" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     r = r or MAX_RADIUS
     if type(entries) ~= "table" then return nil, "mergeScan wants the list of entries a scanner gave" end
@@ -2070,6 +2076,8 @@ end
 -- over 27 scans unless opts.force.  failed lists { x, y, z, why } for the scans not made; nil and why if the box is no
 -- good.
 function T.scanBox(box, opts)
+    local badOpts = T.checkOpts("scanBox", opts, { "force", "move", "radius" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local x1, y1, z1, x2, y2, z2 = normBox(box)
     if not x1 then return nil, y1 end
@@ -2143,6 +2151,8 @@ end
 -- The state (a stair's facing, a slab's half) is what a scan can't give.  opts.move is passed to T.moveTo (dig and so on);
 -- without it the turtle goes round what is in the way with the path finder ({ path = true, scan = false }).
 function T.inspectAt(x, y, z, opts)
+    local badOpts = T.checkOpts("inspectAt", opts, { "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local move = opts.move or INSPECT_MOVE
     if not (whole(x) and whole(y) and whole(z)) then return nil, "inspectAt wants a cell of whole numbers" end
@@ -2193,6 +2203,8 @@ end
 --
 -- Each time it goes next to the nearest one (greedy, not the shortest tour), and looks at any other cell beside it from there.
 function T.inspectAll(list, opts)
+    local badOpts = T.checkOpts("inspectAll", opts, { "move" })
+    if badOpts then return nil, badOpts end
     local pending, seen = {}, {}
     for _, item in ipairs(list or {}) do
         local x, y, z = cellOf(item)

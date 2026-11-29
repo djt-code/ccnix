@@ -442,6 +442,8 @@ local function belowTop(w) return w.where == "plan" and not w.top end
 -- Two or more drops on the plan's top (walk cells in the layer over it: the tops of walls, mostly) are one line of the
 -- plan's summary, "N drops on the plan's top", their cells info.topDrops ({ x, y, z } each); the warnings keep them all.
 function T.lint(what, opts)
+    local badOpts = T.checkOpts("lint", opts, { "limit", "rules" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local unseen = {}
     local view, x1, y1, z1, x2, y2, z2, plan = viewOf(what, unseen)
@@ -727,6 +729,8 @@ end
 -- read in place of the map's cells, as T.light takes it: would a player still get through with a lantern here, or
 -- once this wall is gone?).
 function T.walkable(from, to, opts)
+    local badOpts = T.checkOpts("walkable", opts, { "limit", "margin", "maxFall", "with" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local a, b = cellOf(from), cellOf(to)
     if not (a and b) then return nil, "walkable wants two cells of whole numbers: { x, y, z }" end

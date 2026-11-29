@@ -256,6 +256,11 @@ T.toStartHeight()
 T.below()
     What is directly below: a block name (or "air"), plus inspect details.
 
+T.checkOpts(fn, opts, names)
+    Check an opts table against the option names fn takes: nil when each key is one of them, else "<fn> has no option <key> (it takes: a, b, c)". Every T function with opts refuses an unknown one so.
+
+    (ADR-0024 D1, #439) A misspelt option fails loudly rather than doing nothing. opts nil passes; something other than a table doesn't. `names` is a list of option names. A helper of yours can check its own opts with it too.
+
 == Six directions ==
 
 T.sideDir(side)

@@ -332,6 +332,8 @@ end
 -- (lights whose level goes by a state the map lacks, such as a redstone lamp's lit: the game's default taken), cut
 -- (more than 20000 lights: some left out) }.  Block light only, as the game spreads it in Java 1.21.1: check in game.
 function T.light(box, opts)
+    local badOpts = T.checkOpts("light", opts, { "dimension", "limit", "max", "with" })
+    if badOpts then return nil, badOpts end
     local f, why = flood(box, opts or {})
     if not f then return nil, why end
     return f.level, f.info
@@ -366,6 +368,8 @@ end
 -- the darkest N of M" when the list is cut) }.  The list's own dimension field names the dimension too ("nether"), so
 -- T.planLights lights it to that dimension's level.  Mods can change spawning: check in game.
 function T.darkCells(box, opts)
+    local badOpts = T.checkOpts("darkCells", opts, { "dimension", "limit", "max", "with" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local asked = opts.dimension or (T.dimension())
     local dimName = dimensionOf(asked)
@@ -468,6 +472,8 @@ local PLAN_MIN = { overworld = 8, ["end"] = 8, nether = 12 }
 -- summary }.  Nothing is placed: T.placeAt them (a lantern's opts.hanging, a torch on a wall) and
 -- T.darkCells to check.
 function T.planLights(cells, candidates, opts)
+    local badOpts = T.checkOpts("planLights", opts, { "dimension", "item", "min", "with" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if type(cells) ~= "table" or #cells == 0 then return nil, "planLights wants a list of cells { x, y, z } to light" end
     if type(candidates) ~= "table" or #candidates == 0 then return nil, "planLights wants a list of candidate cells { x, y, z } for lights" end

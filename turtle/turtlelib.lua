@@ -1489,6 +1489,8 @@ end
 -- on (of several by that name, the first that equips goes back).  The reasons for nil: not on board,
 -- a tool rather than a peripheral, both sides kept, no free slot for what comes off, or it never showed up.
 function T.equipPeripheral(name, opts)
+    local badOpts = T.checkOpts("equipPeripheral", opts, { "free" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     if T.isTool(name) then return nil, name .. " is a tool, not a peripheral (T.withTool)" end
     local before = { left = T.equipped("left"), right = T.equipped("right") }
@@ -1757,6 +1759,24 @@ function T.below()
     local ok, d = turtle.inspectDown()
     if not ok then return "air" end
     return d.name, d
+end
+
+-- Check an opts table against the option names fn takes: nil when each key is one of them, else "<fn> has no
+-- option <key> (it takes: a, b, c)".  Every T function with opts refuses an unknown one so.
+--
+-- (ADR-0024 D1, #439) A misspelt option fails loudly rather than doing nothing.  opts nil passes; something other
+-- than a table doesn't.  `names` is a list of option names.  A helper of yours can check its own opts with it too.
+function T.checkOpts(fn, opts, names)
+    if opts == nil then return nil end
+    if type(opts) ~= "table" then return fn .. "'s options are a table, not " .. type(opts) end
+    local takes = {}
+    for _, name in ipairs(names) do takes[name] = true end
+    for _, key in ipairs(tables.sortedKeys(opts, function(a, b) return tostring(a) < tostring(b) end)) do
+        if not takes[key] then
+            return fn .. " has no option " .. tostring(key) .. " (it takes: " .. table.concat(tables.sortedKeys(takes), ", ") .. ")"
+        end
+    end
+    return nil
 end
 
 --------------------------------------------------------------------------
@@ -2106,6 +2126,10 @@ end
 -- falling block over it as far as it knows, is "dug 1,0,0 under minecraft:gravel, which may fall into it".  The
 -- turtle stays wherever it got to.  (T.cfg.maxHeight and maxDrop, a program's grid, don't apply.)
 function T.moveTo(x, y, z, opts)
+    local badOpts = T.checkOpts("moveTo", opts,
+        { "avoid", "avoidCells", "dig", "digOnly", "from", "hops", "inside", "limit", "liquid", "margin", "maxFuel",
+          "move", "order", "path", "replans", "scan", "span" })
+    if badOpts then return false, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if not isWhole(n) then return false, "moveTo wants a cell of whole numbers: x, y, z" end
@@ -2193,6 +2217,8 @@ local STANDABLE = { ["minecraft:air"] = true, ["minecraft:cave_air"] = true, ["m
 -- go from the map as air).  A block the dig would destroy (glowstone gives dust; glass, its panes and ice give nothing)
 -- is refused, saying what it gives, unless opts.lossy = true.
 function T.digCell(x, y, z, opts)
+    local badOpts = T.checkOpts("digCell", opts, { "attached", "inside", "liquid", "lossy", "move" })
+    if badOpts then return false, badOpts end
     opts = opts or {}
     for _, n in ipairs({ x, y, z }) do
         if not isWhole(n) then return false, "digCell wants a cell of whole numbers: x, y, z" end
@@ -2298,6 +2324,10 @@ end
 -- where it went before).  A cell the trail passed through twice is a loop: from the later visit it goes straight on from
 -- the earlier one.  The cells walked back are taken off the trail, so a second T.retrace goes further back, not forward.
 function T.retrace(n, opts)
+    local badOpts = T.checkOpts("retrace", opts,
+        { "avoid", "avoidCells", "dig", "digOnly", "from", "hops", "inside", "limit", "liquid", "margin", "maxFuel",
+          "move", "order", "path", "replans", "scan", "span" })
+    if badOpts then return false, badOpts end
     opts = opts or {}
     local cells = trail.cells
     if #cells > TRAIL_MOST then
@@ -2517,6 +2547,8 @@ end
 -- crops.  The routing area is cfg.width/length, stretched to take in the turtle's position.  opts.check, if
 -- given, runs once at travel height before setting off (it may correct T.dir); false from it stops the trip.
 function T.goHome(opts)
+    local badOpts = T.checkOpts("goHome", opts, { "check", "travelY" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local saved, note, far = T.checkedPos()        -- (GPS corrects it, or finds it when it was lost)
     if note then print(note) end
@@ -3242,6 +3274,8 @@ local restockWarned = {}
 -- Otherwise anything else that comes out is set aside and dropped back once
 -- we're done (fuel is kept).
 function T.restockFrom(side, name, target, opts)
+    local badOpts = T.checkOpts("restockFrom", opts, { "label", "quiet", "room" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local room = opts.room or 1
     local label = opts.label or name
@@ -3323,6 +3357,8 @@ end
 -- container's item detail (displayName, damage, enchantments...), as T.pull's does;
 -- one that isn't a function is refused: the count, and why.
 function T.takeInto(side, name, n, slot, opts)
+    local badOpts = T.checkOpts("takeInto", opts, { "pick" })
+    if badOpts then return nil, badOpts end
     local pick = opts and opts.pick
     if pick ~= nil and type(pick) ~= "function" then return turtle.getItemCount(slot), "opts.pick is a function(detail)" end
     local suck, drop = sideFuncs(side)
@@ -3357,6 +3393,8 @@ end
 -- read before (list(), getItemDetail) are stale after.  A clean tool's detail has damage = 0, not nil: a pick for worn
 -- ones tests (d.damage or 0) > 0.
 function T.pull(side, name, n, opts)
+    local badOpts = T.checkOpts("pull", opts, { "pick" })
+    if badOpts then return 0, badOpts end
     n = n or 1
     local pick = opts and opts.pick
     if pick ~= nil and type(pick) ~= "function" then return 0, "opts.pick is a function(detail)" end

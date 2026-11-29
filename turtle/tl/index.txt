@@ -61,6 +61,7 @@ T.settle() - Sink until resting on something solid.
 T.toY(y) - Climb or sink to height y in the current column.
 T.toStartHeight() - Return to y = 0.
 T.below() - What is directly below: a block name (or "air"), plus inspect details.
+T.checkOpts(fn, opts, names) - Check an opts table against the option names fn takes: nil when each key is one of them, else "<fn> has no option <key> (it takes: a, b, c)". Every T function with opts refuses an unknown one so.
 Six directions:
 T.sideDir(side) - The direction a side (CC's "front", "top", "bottom", as for chests) is in from the turtle as it faces now.
 T.here() - A copy of T.pos: { x, y, z }.

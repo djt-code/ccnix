@@ -114,6 +114,8 @@ end
 -- maxFuel, inside, move (T.moveTo's for going between rows and to the start; default { path = true, scan = false }).
 -- Info is { placed, there (already the item), failed, stopped, spent }.
 function T.pave(box, item, opts)
+    local badOpts = T.checkOpts("pave", opts, { "exclude", "inside", "maxFuel", "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local b, why = setUp("pave", box, opts)
     if not b then return nil, why end
@@ -177,6 +179,8 @@ end
 -- the box is still solid), the fuel runs out or opts.maxFuel is spent.  opts: exclude, maxFuel, inside, liquid.  Info
 -- is { dug, failed, stopped, spent }.
 function T.clearBox(box, opts)
+    local badOpts = T.checkOpts("clearBox", opts, { "exclude", "inside", "liquid", "maxFuel" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local b, why = setUp("clearBox", box, opts)
     if not b then return nil, why end
@@ -250,6 +254,8 @@ end
 -- spent.  opts: exclude, maxFuel, inside, move (T.moveTo's; default { path = true, scan = false }).  Info is { picked
 -- (items), failed, stopped, spent }.
 function T.sweep(box, opts)
+    local badOpts = T.checkOpts("sweep", opts, { "exclude", "inside", "maxFuel", "move" })
+    if badOpts then return nil, badOpts end
     opts = opts or {}
     local b, why = setUp("sweep", box, opts)
     if not b then return nil, why end
