@@ -2774,6 +2774,24 @@ run("great", "work", "buddy!", "thanks,", "that", "was", "nice", "and", "good,",
 local praise = HTTP.requests[1] and HTTP.requests[1].body.messages[1].content or ""
 check("praise for the work fits no skill: work, great, buddy, nice, thanks, good, cool, fun aren't matched on",
     praise:find("[Your skills", 1, true) and not praise:find("may fit", 1, true), praise:match("%[Skills that may fit[^%]]*%]"))
+-- (#462) the v9 pass's goals: a test plan's path and its everyday words (test, first, read, follow, whole, end) fitted
+-- big-jobs, field-report and redstone-and-doors
+for _, goal in ipairs({ { "Run", "the", "test", "plan", "/claude/tests-v9.md:", "read", "it", "whole", "first,", "then",
+                          "follow", "it", "to", "its", "end." },
+                        { "Do", "H1", "of", "/claude/tests-v9.md" } }) do
+    fresh({ "" })
+    fs.makeDir("turtle/skills")
+    for _, name in ipairs({ "big-jobs", "build-for-player", "field-report", "light-an-area", "redstone-and-doors", "storage" }) do
+        fs.makeDir("turtle/skills/" .. name)
+        Mine.files["turtle/skills/" .. name .. "/skill.md"] = repoFile("turtle/skills/" .. name .. "/skill.md")
+    end
+    HTTP.queue = { reply({ text("On it.") }, "end_turn") }
+    run(table.unpack(goal))
+    local said = HTTP.requests[1] and HTTP.requests[1].body.messages[1].content or ""
+    check("(#462) a goal about a test plan fits no skill: a path's words and test, first, read aren't matched on ("
+        .. table.concat(goal, " ") .. ")",
+        said:find("[Your skills", 1, true) and not said:find("may fit", 1, true), said:match("%[Skills that may fit[^%]]*%]"))
+end
 fresh({ "" })
 shipped()
 Mine.files["claude/resume.txt"] = "options: --steps 3\nsort the chests\nat 0,0,5; the place is half done, reading memory\n"

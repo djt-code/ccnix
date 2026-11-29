@@ -306,7 +306,9 @@ for _, w in ipairs(text.words("the and for with from into onto that this these t
     .. "under about its are was were been has have had not but how why one two each every there here them they their will "
     .. "would should just like need want keep turtle player claude "
     -- (everyday words, ADR-0023: "great work buddy!" fitted three unrelated skills)
-    .. "work thing stuff great good nice cool fun well done thank thanks buddy mate pal yes okay sure lot")) do
+    .. "work thing stuff great good nice cool fun well done thank thanks buddy mate pal yes okay sure lot "
+    -- (a test plan's words, #462: "read it whole first ... to its end" fitted three unrelated skills)
+    .. "test run read first follow whole end")) do
     SKILLS.STOP[w] = true
 end
 local VERSION_FILE = "claude/.version"  -- the ccnix version the model last ran with
@@ -2086,6 +2088,12 @@ end
 -- but letters and digits, STOP's and those under 3 letters left out, a
 -- plural's "s" taken off
 function SKILLS.words(s)
+    -- (a path, a word with a / in it, names a file, not the work: #462's /claude/tests-v9.md matched on "test")
+    local kept = {}
+    for _, w in ipairs(text.words(s)) do
+        if not text.contains(w, "/") then kept[#kept + 1] = w end
+    end
+    s = table.concat(kept, " ")
     local chars, set = {}, {}
     for i = 1, #s do
         local c = s:sub(i, i)
