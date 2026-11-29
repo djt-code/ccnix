@@ -598,9 +598,9 @@ local RECOUNT_SIDES = {
 -- Read the known chest on `side` of the turtle ("front", "top"/"up", "bottom"/"down") again, into the list of chests.
 -- The chest as T.chests gives it, or nil and why.
 --
--- T.fetch and T.stow do this as they go, and T.craft and T.craftBatch at a chest the list knows; call it after your
--- own drops into a known chest or pulls from it, so T.where, T.inventoryReport and T.craftPlan count what is there now.
--- Nothing moves.
+-- T.fetch and T.stow do this as they go, T.craft and T.craftBatch at a chest the list knows, and T.dropInto, T.pull
+-- and T.takeInto after they move items: call it after turtle.drop or turtle.suck of your own at a known chest, or to
+-- see what a player moved, so T.where, T.inventoryReport and T.craftPlan count what is there now.  Nothing moves.
 function T.recount(side)
     local s = RECOUNT_SIDES[side]
     if not s then return nil, "T.recount wants the side the chest is on: \"front\", \"top\" or \"bottom\", not " .. tostring(side) end
@@ -861,12 +861,19 @@ function T.fetch(name, n, opts)
         return 0, "no chest within opts.maxDistance " .. r.d .. " holds " .. name .. "; " .. farWords(r, farN, farC)
     end
     local got, why = 0, nil
+    local stale = {}                         -- (chests that held less than the list said, for the why)
     local list = load()
     round(move, function()
         for _, c in ipairs(near) do
             if got >= n then return end
             local side, reason = arrive(c, move)
             if side then
+                local there = 0
+                for _, item in ipairs(namesToPull(name, side)) do there = there + ((T.containerCounts(side) or {})[item] or 0) end
+                if there < c.count then
+                    stale[#stale + 1] = "the list had " .. c.count .. " at " .. (c.bulk and "the bulk chest at " or "the chest at ")
+                        .. T.posKey(cellOf(c)) .. "; counted again: " .. there
+                end
                 local noRoomFor
                 for _, item in ipairs(namesToPull(name, side)) do
                     if got >= n then break end
@@ -885,7 +892,7 @@ function T.fetch(name, n, opts)
         end
     end, opts.stay)
     if got >= n then return got end
-    local picked = opts.pick and " that opts.pick takes" or ""
+    local picked = (opts.pick and " that opts.pick takes" or "") .. (#stale > 0 and (" (" .. table.concat(stale, "; ") .. ")") or "")
     if farC then
         return got, (why or "the chests within opts.maxDistance " .. r.d .. " hold no more " .. name .. picked) .. " (got " .. got ..
             " of " .. n .. "); " .. farWords(r, farN, farC, true)
