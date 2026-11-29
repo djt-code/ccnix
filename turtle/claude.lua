@@ -2346,8 +2346,12 @@ local function codeResultWords(r)
     end
     local function tail(s)
         s = tostring(s or "")
-        if #s > CUT then s = "... (" .. (#s - CUT) .. " before) " .. s:sub(-CUT) end
-        return s
+        if #s <= CUT then return s end
+        -- (from the first whole line in the last CUT characters)
+        local from = #s - CUT + 1
+        local nl = s:find("\n", from, true)
+        if nl and nl < #s then from = nl + 1 end
+        return "... (" .. (from - 1) .. " characters before)\n" .. s:sub(from)
     end
     local out = "code execution result" .. ((r.type and not KNOWN[r.type]) and (" (" .. tostring(r.type) .. ")") or "")
         .. ": return code " .. tostring(r.return_code)

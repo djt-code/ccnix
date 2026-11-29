@@ -953,7 +953,8 @@ check("(#461) a code execution's stdout under another name: the block's type, an
     log20c:find(" code execution result (encrypted_code_execution_result): return code 1\n\tstdout: (encrypted: only the model reads it)\n", 1, true) ~= nil,
     log20c)
 check("(#461) ...stderr's last lines kept, the exception whole",
-    log20c:find("\tstderr: ... (", 1, true) ~= nil and log20c:find("ValueError: v9 check\n", 1, true) ~= nil, log20c)
+    log20c:find("\tstderr: ... (269 characters before)\n\t  File ", 1, true) ~= nil
+        and log20c:find("ValueError: v9 check\n", 1, true) ~= nil, log20c)
 check("(#461) ...a block with no stdout at all: its fields named",
     log20c:find(" code execution result (some_new_result): return code 0\n\t(no stdout in the block; its fields: content, return_code, type)\n", 1, true) ~= nil,
     log20c)
