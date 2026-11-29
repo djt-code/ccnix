@@ -251,6 +251,12 @@ do
     check("T.catalogue(spots): only the spots are read, not every chest known", ok == true and info.chests == 1
         and line(T.chests(), 3, 0, 0).items[COBBLE] == 9 and line(T.chests(), -3, 0, 0).items[STONE] == nil and here(),
         tostring(info and info.chests))
+    -- (#463) a spot given in order, { x, y, z, side }, as the index line reads: the v9 pass's "a chest's side is ... not nil"
+    fill(3, 0, 1, { [1] = { COBBLE, 11 } })
+    local why
+    ok, why = T.catalogue({ { 3, 0, 0, 0 } })
+    check("(#463) T.catalogue takes a spot in order too: { x, y, z, side }", ok == true
+        and line(T.chests(), 3, 0, 0).items[COBBLE] == 11 and here(), tostring(ok) .. " " .. tostring(why))
 end
 
 do
