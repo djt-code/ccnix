@@ -270,7 +270,7 @@ check("back at the start", atStart())
 --     more at the start; the stock it took from a home is put back on the
 --     way out from the start's top chest; only a tunnel with none left has
 --     it ask
-local function farHaul(emptyHomes, topUp)
+local function farHaul(emptyHomes, topUp, loot)
     fresh(40, 200, { bigStart = true })
     FUEL, LOWEST = 300, 300
     local hauling = false
@@ -289,6 +289,9 @@ local function farHaul(emptyHomes, topUp)
             end
         end
         if topUp then table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = topUp }) end
+        for k = 1, 16 do
+            for _ = 1, (loot and loot(k) or 0) do table.insert(chestAt(-1, 0, 16 * k), { name = "minecraft:diamond", count = 64 }) end
+        end
     end
     withSettings({ ["mine.haulEvery"] = 16, ["mine.wait"] = false },
         function() run("2", "2", "264", "--spacing", "16") end)
@@ -320,3 +323,17 @@ check("...with coal in the start's top chest, the stock is put back on the way o
 hauled = farHaul(function() return true end)
 check("no fuel left in the tunnel: it asks at the start", hauled
     and logHas("put fuel in the start's top chest") and jobState() == "stopped", tostring(jobState()))
+
+-- (the field, 2026-11-28) a haul every N homes with more valuables in the homes than the turtle carries: it fills
+-- up a few homes into the walk back, and the homes after still give it fuel (a full inventory used to leave it no
+-- slot to take fuel into: it reached the start short and asked for fuel there, with every home stocked); and a haul
+-- every N homes brings one load, the rest left in the homes for the next (it used to walk out again for each load,
+-- twice the tunnel's length a trip)
+hauled = farHaul(function(k) return k == 16 end, nil, function() return 4 end)
+check("(field) a periodic haul, the homes holding more than it carries: fuel from the homes after it filled up, "
+    .. "none asked for at the start", hauled and logHas("Fuel from the homes on the way")
+    and not logHas("put fuel in the start's top chest") and jobState() == "done", tostring(jobState()))
+check("(field) ...one load: no trips out again for the rest, which stays in the homes for the next haul",
+    not logHas("for the rest") and logHas("stay in their homes for the next haul")
+    and count(chestAt(-1, 0, 256), "minecraft:diamond") == 0, count(chestAt(-1, 0, 256), "minecraft:diamond") .. " diamonds left in home 16")
+check("back at the start", atStart())

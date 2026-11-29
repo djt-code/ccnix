@@ -67,7 +67,11 @@
 --    hauls every home's valuables to the start (as many trips as it
 --    takes), goes straight back out and carries on (`sysctl
 --    mine.haul=false` stops instead).  Only the start's chest being full
---    stops it.  `sysctl mine.haulEvery=N` hauls after every N homes too.
+--    stops it.  `sysctl mine.haulEvery=N` hauls after every N homes too:
+--    one load (what doesn't fit on board waits in its home for the next
+--    haul), as each trip is twice the tunnel's length.  On the walk back
+--    it tops up its fuel from each home's stock, a full inventory leaving
+--    its cheapest stack in that home to make room.
 --  * A bulk chest full with nothing to grow it: what doesn't fit is
 --    thrown on the floor behind the home (it despawns), and the run goes
 --    on.
@@ -2088,7 +2092,7 @@ end
 function unloadOrStop(only)
     local ok, why = unload(only)
     if not ok and why == "full" and haulWhenFull and home.k > 0 then
-        viaStart(string.format("The valuables chest at home %d (z=%d) is full", home.k, home.z))
+        viaStart(string.format("The valuables chest at home %d (z=%d) is full", home.k, home.z), { all = true })
         ok, why = unload(only)
     end
     if not ok then
@@ -4611,6 +4615,18 @@ function collect(side)
     return left
 end
 
+-- A slot free for fuel from the chest in front (T.refuelFrom takes it into
+-- one): with the inventory full of valuables, the cheapest stack goes into
+-- that chest (the next haul brings it).
+function roomForFuel()
+    if T.freeSlots() > 0 then return end
+    local s = cheapestSlot(math.huge)
+    if not s then return end
+    turtle.select(s)
+    dropSide("front")
+    turtle.select(1)
+end
+
 -- From the home the turtle is at, walk back to the start collecting the
 -- valuables from every home on the way, and leave them at the start.
 -- `keep`: fuel to have in the tank at the start (for the trip back out):
@@ -4634,6 +4650,7 @@ function walkBackCollecting(keep)
             bulkOutOfValuables(h)
             if keep and was ~= "unlimited" and not T.hasFuel(h.z + T.cfg.fuelMargin + keep) then
                 local before = turtle.getFuelLevel()     -- (before the valuables fill the inventory)
+                roomForFuel()
                 T.refuelFrom("front", h.z + T.cfg.fuelMargin + keep)
                 took = took + turtle.getFuelLevel() - before
                 if drained and fuelIn("front") < FUEL_STOCK then drained[k] = true end
@@ -4755,6 +4772,8 @@ end
 -- fuel, torches, wood), and on.  Starts and ends at the home.
 function viaStart(why, need)
     need = need or {}
+    -- (need.all: every home emptied, as many trips as it takes; else one
+    -- load, the rest left for the next haul)
     local working = home
     local was = { inTrip = inTrip, lowFuel = T.cfg.lowFuel, fuelTrip = T.fuelTrip }
     inTrip, T.fuelTrip = true, nil
@@ -4764,6 +4783,12 @@ function viaStart(why, need)
     local outAndBack = 2 * working.z + T.cfg.fuelMargin + (need.fuel or FUEL_WORK)
     drained = {}
     if not walkBackCollecting(outAndBack) then stop(full) end
+    if not need.all and next(leftBehind) then
+        local n = 0
+        for _ in pairs(leftBehind) do n = n + 1 end
+        print(string.format("No room on board for all of it: %d homes' valuables stay in their homes for the next haul.", n))
+        leftBehind = {}
+    end
     for _ = 1, 20 do                        -- what didn't fit on board: more trips, the furthest first
         local far = 0
         for k in pairs(leftBehind) do far = math.max(far, k) end
