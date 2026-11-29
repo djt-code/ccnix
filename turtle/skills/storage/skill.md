@@ -33,6 +33,9 @@ a job that plans on what the chests hold, and after crafting or dropping by hand
   else the bulk chest. `T.stow{ all = true }` at a job's end. When something stays aboard,
   `info.reasons[name]` says why for each item ("chest at 3,0,1 full, bulk chest ... full");
   don't guess from the first.
+- A messy chest (part stacks here and there, like items apart): `T.compactContainer(side)` at it, or
+  `run_program tidy` with the side, merges each item's part stacks and lays it out from the first
+  slot, like with like. It needs a free turtle slot when the chest is full.
 - Full chests: tell the player, or place a new one (`T.placeAt(x, y, z, "minecraft:chest")`)
   and `T.addChest` it with a category.
 - `T.where(name)` lists the chests with an item and the age of each count; `T.fetch(name, n)`
