@@ -1237,6 +1237,50 @@ end
 
 -- The note for those names, or nil.  A name the code's world has as a global too isn't gone, and isn't named; nor
 -- is one noted before this session (a throwaway helper written again and again: once is enough).
+-- (#477) The code's turtle: the real one, but an action that comes back false (a dig in a protected area, a place
+-- with nowhere to go) is counted, so the result can say so when the code didn't look.  T's own calls go to the real
+-- turtle and aren't counted; "nothing there" answers (an empty dig, suck or attack) aren't either: a loop ends on them.
+local turtleCalls = {}
+do
+local ACTIONS = { "dig", "digUp", "digDown", "place", "placeUp", "placeDown", "drop", "dropUp", "dropDown",
+                  "suck", "suckUp", "suckDown", "attack", "attackUp", "attackDown", "forward", "back", "up", "down",
+                  "equipLeft", "equipRight", "craft", "refuel", "transferTo" }
+local QUIET = { ["Nothing to dig here"] = true, ["Nothing to attack here"] = true, ["No items to take"] = true }
+local counts, order = {}, {}
+local wrapped = {}
+for _, name in ipairs(ACTIONS) do
+    wrapped[name] = function(...)
+        local results = table.pack(turtle[name](...))
+        if results[1] == false and not QUIET[results[2]] then
+            if not counts[name] then counts[name] = { n = 0, why = results[2] }; order[#order + 1] = name end
+            counts[name].n = counts[name].n + 1
+        end
+        return table.unpack(results, 1, results.n)
+    end
+end
+-- (what the code sets in it goes to the real turtle, as before: a function of its own in place of one is counted too)
+API.turtle = setmetatable({}, {
+    __index = function(_, k) return wrapped[k] or turtle[k] end,
+    __newindex = function(_, k, v) turtle[k] = v end,
+})
+function turtleCalls.reset() counts, order = {}, {} end
+-- "note: turtle calls that came back false in this run, unchecked or not: turtle.dig 25 times (first: ...)"
+-- (one whose why the result already shows, printed or returned, isn't named again)
+function turtleCalls.note(shown)
+    local parts = {}
+    for _, name in ipairs(order) do
+        local c = counts[name]
+        local why = c.why ~= nil and tostring(c.why) or nil
+        if not (c.n == 1 and why and shown:find(why, 1, true)) then
+            parts[#parts + 1] = "turtle." .. name .. " " .. c.n .. (c.n == 1 and " time" or " times") ..
+                (why and " (first: " .. why .. ")" or "")
+        end
+    end
+    if #parts == 0 then return nil end
+    return "note: turtle calls that came back false in this run, unchecked or not: " .. table.concat(parts, ", ")
+end
+end
+
 local localsNote
 do
 local noted = {}
@@ -1261,6 +1305,7 @@ local function runLua(code)
     local realPrint = print
     printed = out
     print = capture                    -- what turtlelib says, too
+    turtleCalls.reset()
     local chunk, err = load(code, "=claude", "t", env)
     local ok, results
     if not chunk then
@@ -1285,6 +1330,8 @@ local function runLua(code)
     all = clip(all)
     local note = ok and localsNote(code)
     if note then all = all .. "\n" .. note end
+    local falses = turtleCalls.note(all)
+    if falses then all = all .. "\n" .. falses end
     return all, not ok
 end
 

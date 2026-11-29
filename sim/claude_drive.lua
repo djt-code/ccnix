@@ -2983,3 +2983,26 @@ check("...auto, by the blocks: the overworld, not sure, both places",
         and sysD:find("The turtle is in the overworld? not sure", 1, true) ~= nil, startLine())
 settings = nil
 end
+
+-- #477: the code's own turtle calls that come back false are counted and named after the result (a raw dig in a
+-- protected area went unchecked 25 times in v11), but not "nothing there" answers, and not T's own calls
+do
+fresh({ "" })
+HTTP.queue = {
+    reply({ toolUse("lua", { code = "for i = 1, 3 do turtle.forward() end\nturtle.select(1)\nturtle.placeDown()\nturtle.placeDown()\nreturn 1" }) }, "tool_use"),
+    reply({ toolUse("lua", { code = "turtle.turnLeft()\nturtle.turnRight()\nreturn turtle.getFuelLevel() > 0" }) }, "tool_use"),
+    reply({ toolUse("lua", { code = "turtle.digUp()\nturtle.placeUp = function() return false, 'my own' end\nturtle.placeUp()\nreturn 2" }) }, "tool_use"),
+    reply({ text("Done.") }, "end_turn"),
+}
+local placeUpWas = turtle.placeUp
+run("count the falses")
+turtle.placeUp = placeUpWas
+local f1, f2, f3 = resultsIn(2).toolu_1, resultsIn(3).toolu_2, resultsIn(4).toolu_3
+check("#477: false turtle calls named after the result, how many times each",
+    f1 and f1.content == "-> 1\nnote: turtle calls that came back false in this run, unchecked or not: turtle.forward 3 times, turtle.placeDown 2 times",
+    f1 and f1.content)
+check("#477: ...none when there were none", f2 and f2.content == "-> true", f2 and f2.content)
+check("#477: ...the first why named (T's guard on a raw dig: a chest above), and a function the code set in turtle counts too",
+    f3 and f3.content == "-> 2\nnote: turtle calls that came back false in this run, unchecked or not: turtle.digUp 1 time (first: won't dig " ..
+        "minecraft:chest (set T.cfg.digContainers = true to allow it)), turtle.placeUp 1 time (first: my own)", f3 and f3.content)
+end
