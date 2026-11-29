@@ -912,7 +912,12 @@ check("the API's own code step with nothing in its input: shown by its name", Mi
 fresh({ "" })
 HTTP.queue = {
     reply({ { type = "server_tool_use", id = "srvtoolu_3", name = "code_execution", input = { code = "print(len(results))" } },
+            { type = "code_execution_tool_result", tool_use_id = "srvtoolu_3",
+              content = { type = "code_execution_result", return_code = 1, stdout = "3",
+                           stderr = "AttributeError: 'str' object has no attribute 'get'" } },
             { type = "server_tool_use", id = "srvtoolu_4", name = "bash_code_execution", input = { command = "ls /tmp" } },
+            { type = "bash_code_execution_tool_result", tool_use_id = "srvtoolu_4",
+              content = { type = "bash_code_execution_tool_result_error", error_code = "execution_time_exceeded" } },
             text("Filtered.") }, "end_turn"),
 }
 run("look it up")
@@ -921,6 +926,9 @@ check("code execution and bash code execution logged and shown by name, with the
     log20b:find(" code execution: print(len(results))\n", 1, true) and log20b:find(" bash code execution: ls /tmp\n", 1, true)
         and Mine.logHas("^%-%-%- code execution: print%(len%(results%)%)$") and Mine.logHas("^%-%-%- bash code execution: ls /tmp$"),
     log20b)
+check("(ADR-0024) ...and what each did: the return code with what it printed and its errors, or the error that stopped it",
+    log20b:find(" code execution result: return code 1\n\tstdout: 3\n\tstderr: AttributeError: 'str' object has no attribute 'get'\n", 1, true)
+        and log20b:find(" code execution result: error execution_time_exceeded\n", 1, true), log20b)
 local sys20b = HTTP.requests[1] and HTTP.requests[1].body.system[1].text or ""
 check("the prompt: the web tools' code execution runs on Anthropic's side and can't see the turtle; the turtle is lua's",
     sys20b:find("The code execution that comes with them runs on Anthropic's side: it can't see the turtle, its files or the world; anything about the turtle goes through lua.", 1, true))
@@ -1302,6 +1310,7 @@ HTTP.queue = {
     reply({ toolUse("lua", { code = "print(string.rep('a', 6100))" }) }, "tool_use"),
     reply({ toolUse("lua", { code = "print('if a then\\nx\\nend\\nif b then\\ny\\nend')" }) }, "tool_use"),
     reply({ toolUse("lua", { code = "print('a\\nb\\na')\nprint('#####.\\n......\\n#####.\\n#####.')" }) }, "tool_use"),
+    reply({ toolUse("lua", { code = "io.write(string.rep('b', 20000))" }) }, "tool_use"),
     reply({ text("Done.") }, "end_turn"),
 }
 run("keep things")
@@ -1341,6 +1350,10 @@ check("output a little over the limit is sent whole: no \"(3 characters left out
 local l12, l13 = resultsIn(13).toolu_12, resultsIn(14).toolu_13
 check("...printed code comes back as it was: a short line like `end` never folds",
     l12 and l12.content == "if a then\nx\nend\nif b then\ny\nend", l12 and l12.content)
+local l14 = resultsIn(15).toolu_14
+check("(ADR-0024) output far over the limit: its start and end, and which characters were left out, of how many",
+    l14 and l14.content:find("(characters 3001 to 17000 of 20000 left out: print less, or a part at a time)", 1, true) ~= nil
+        and #l14.content < 6200, l14 and l14.content:sub(2990, 3100))
 check("...nor do lines apart, nor two alike side by side (map rows)",
     l13 and l13.content == "a\nb\na\n#####.\n......\n#####.\n#####.", l13 and l13.content)
 fresh({ "" })
