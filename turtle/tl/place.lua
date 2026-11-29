@@ -583,7 +583,8 @@ local function gives(learned, famName, kind, row, want, h, base)
 end
 
 -- Every approach that can give `want` at the target, nearest first, the sure ones before the guesses.  Each is
--- { kind, h, sx, sy, sz, row, certain, key }.  tried: the keys of the approaches already used.  Nearest is by the
+-- { kind, h, sx, sy, sz, row, certain, key, hung }; hung (the row gives a wall form, not asked for) goes after the
+-- rest, so a torch or sign with a floor that holds it stands rather than hanging on a block beyond.  tried: the keys of the approaches already used.  Nearest is by the
 -- moves to the stand, then the turns: a move costs fuel and a turn doesn't, so a turtle next to the target turns round
 -- to it rather than climb onto it to place it from above.
 local function plan(famName, fam, item, learned, want, tx, ty, tz, base, tried, dig)
@@ -616,6 +617,7 @@ local function plan(famName, fam, item, learned, want, tx, ty, tz, base, tried, 
                             if not tried[key] then
                                 apps[#apps + 1] = { kind = kind, h = h, sx = sx, sy = sy, sz = sz, row = c.row,
                                                     certain = c.certain, key = key,
+                                                    hung = want.block == nil and specOf(learned, famName, kind, c.row).block == "wall",
                                                     cost = T.dist(T.pos, { x = sx, y = sy, z = sz }), turns = T.turnsTo(h) }
                             end
                             break
@@ -625,8 +627,11 @@ local function plan(famName, fam, item, learned, want, tx, ty, tz, base, tried, 
             end
         end
     end
+    -- (an item that can hang or stand, asked for no form: standing before hung, the nearest of each; a wall form
+    -- only when nothing it can stand on is there: #438)
     table.sort(apps, function(a, b)
         if a.certain ~= b.certain then return a.certain end
+        if a.hung ~= b.hung then return not a.hung end
         if a.cost ~= b.cost then return a.cost < b.cost end
         if a.turns ~= b.turns then return a.turns < b.turns end
         return a.key < b.key
@@ -1423,7 +1428,9 @@ end
 --
 -- It works out from the table which approaches (placing sideways, from above or from below, from each side) give the
 -- state wanted and the map says are possible, goes to the nearest with T.moveTo, places, inspects, and if the state is
--- wrong digs the block and tries the next approach, learning what the game actually gave (see the overview).
+-- wrong digs the block and tries the next approach, learning what the game actually gave (see the overview).  An
+-- item that can hang or stand (a torch, a sign) asked for no state stands on a block under the cell when one holds it,
+-- even when a nearer approach would hang it on a block beyond.
 -- opts.facing is a compass name (north, east, south, west) and needs the world origin (up or down too for a piston,
 -- dispenser, dropper or observer, which need none; a repeater or comparator stands on a block); opts.half is bottom or top for a
 -- stair, slab or trapdoor; opts.axis is x, y or z for a log; opts.face is wall, floor or ceiling for a button or lever;

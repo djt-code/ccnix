@@ -381,6 +381,24 @@ do
     check("a torch beside a wall and on top of another: it stands on the one below, not hung on the side",
         name == TORCH and has(0, 0, 3, "torch"), tostring(name) .. " " .. W.show(0, 0, 3))
 end
+do
+    -- (#438) a solid block under the cell and one beyond it on the near side's far end: the nearest approach (sideways,
+    -- the block beyond to click) would hang it there; with no state asked it stands on the block under it instead
+    fresh(nil, { stone(0, -1, 3), stone(0, 0, 4) })
+    knowAll()
+    W.give(1, TORCH, 4)
+    local name, state, how = T.placeAt(0, 0, 3, TORCH)
+    check("(#438) a torch with no state, a floor under it and a block beyond the nearest approach: it stands on the floor, "
+        .. "not hung on the block beyond", name == TORCH and has(0, 0, 3, "torch"),
+        tostring(name) .. " " .. W.show(0, 0, 3) .. " from " .. tostring(how and how.from and T.posKey(how.from)))
+    -- asked for a facing, the wall form is still what it gets (the floor doesn't change that)
+    fresh(nil, { stone(0, -1, 3), stone(0, 0, 4) })
+    knowAll()
+    W.give(1, TORCH, 4)
+    name = T.placeAt(0, 0, 3, TORCH, { facing = "south" })
+    check("(#438) ...asked for a facing there, it hangs on the block beyond as asked", has(0, 0, 3, "wall_torch", { facing = "south" }),
+        tostring(name) .. " " .. W.show(0, 0, 3))
+end
 scene("a ladder on the block beyond, facing back", {
     item = "minecraft:ladder", blocks = { stone(0, 0, 4) }, opts = { facing = "south" },
     expect = { { 0, 0, 3, "ladder", { facing = "south" } } }, approach = "front" })
