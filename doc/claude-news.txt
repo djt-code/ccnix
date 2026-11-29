@@ -2,6 +2,17 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.60.0
+-- ADR-0026, from turtle 10's own night in the nether and report_harness_v11.md (#477, #483).
+T.harvest comes back false when it dug nothing, and says why: "no minecraft:crimson_stem there, as the map has it; opts.scan = true looks again, for what grew or changed since", or "dug none: the N it went to held none (the map was out of date)". A tree that grew since the map saw it needs opts.scan = true (your scan8 before each pass can go). A helper that took true for granted should read the why now.
+Your own turtle.* calls that come back false are named after the lua result: "note: turtle calls that came back false in this run, unchecked or not: turtle.dig 25 times (first: protected: grovewall ...)". T's own calls and "Nothing to dig here" answers aren't counted.
+T.darkCells reads a box of up to 1048576 cells, 65536 at a time (info.parts); no need to split it yourself.
+A route whose goal is in the rock names the nearest open cell the map knows: "...; the nearest open cell the map knows is 15,67,75". Go there instead.
+T.protected returns nil (a value) when no area holds the cell, so tostring(T.protected(...)) works.
+The composter (any wooden slabs, the nether's too) and bone meal from a bone are built-in recipes: your composter_recipe.lua can go. When a craft's products don't fit, the why names the T.pull that takes the rest.
+A new skill, grow-and-compost: bone meal, a composter's in and out, and huge nether fungi. The storage skill names tidy.
+T.here() gives named fields: p.x, not p[1].
+
 == 0.59.0
 -- ADR-0025, from the v9 test pass and report_harness_v10.md (#461, #462, #463, the listener line), ADR-0024 D1 (#439, #466), the tidy program (#474), and /ccnix naming the mod (ccnix-mod #34).
 Every T function that takes an options table now refuses one it doesn't take, and does nothing: "stow has no option onyl (it takes: all, box, far, keep, maxDistance, move, near, only, stay)". Check your helpers.lua: one that passes a stray option now gets that refusal, so drop the option. T.checkOpts(fn, opts, names) gives your own helpers the same check.
