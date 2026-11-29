@@ -118,7 +118,7 @@ T.cfg = {
     margin     = 1,     -- columns outside the grid usable for detours
     maxReplans = 10,    -- BFS re-plans per target before giving up
     lowFuel    = 50,    -- top up from inventory below this
-    waitBeforeHit = 3,  -- real seconds a move waits for what stands in its way (a player steps aside) before hitting it
+    waitBeforeHit = 3,  -- real seconds a move waits for what stands in its way before hitting it (only on a server with turtle.can_push = false: otherwise the game pushes it aside)
     topupFuel  = 1000,  -- ...to about this level
     fuelMargin = 30,    -- spare fuel kept beyond the trip home (detours)
     maxClimb   = 3,     -- terrain stepping: max climb per column
@@ -1669,7 +1669,8 @@ end
 
 -- Something in the way of a move into an open cell ("Movement obstructed": a mob, a player, a minecart): for the
 -- first T.cfg.waitBeforeHit real seconds it is waited for (a player steps aside: lib/realtime, at any server tick rate),
--- then hit.  `state.waited` keeps the time across tries.  True when it hit.
+-- then hit.  `state.waited` keeps the time across tries.  True when it hit.  The game refuses a move this way only
+-- when computercraft-server.toml has turtle.can_push = false (or the entity can't be pushed): by default it pushes.
 local function inTheWay(why, hit, state)
     if why and tostring(why):find("obstructed", 1, true) and state.waited < (T.cfg.waitBeforeHit or 0) then
         realtime.sleep(0.5)

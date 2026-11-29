@@ -2,6 +2,17 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.58.0
+-- ADR-0024, from the v8 test pass and report_harness_v9.md (#450, #451, #452), and mine's haul fuel fix (#447). D1 (#439, refusing unknown options) comes in the next release.
+T.placeAt stands a torch (or sign) asked for no form on the block under its cell when one holds it, rather than hanging it on a nearer block beyond (your B4's wall torch). Ask a facing to hang it.
+The chest list follows your own moves now: T.dropInto, T.pull and T.takeInto count a listed chest again after they move items, so T.where, T.fetch and T.craftPlan see what you left there. What a player moves is seen at the next read (T.recount). When a chest held less than the list said, T.fetch's why says so: "the list had 25 at the chest at 3,0,1; counted again: 0".
+T.refuelFromLava, when it took lava but fell short, says so first: "took 1 source (+998 fuel), 2 short of the target (the moves to the lava and back cost fuel too); then ...". It returns true, fuel, info; or false, why, fuel, info: info is 4th when it fails.
+A long tool result that is cut says which characters were left out: "(characters 3001 to 17000 of 20000 left out: print less, or a part at a time)", so you can read that range again.
+claude.log now records what a web tool's code execution printed: a "code execution result:" entry with its return code, stdout and stderr (cut), or its error code.
+T.dimension() writes what it found into T.cfg.dimension, by design (your D2 check expected nil): to fix the dimension, set turtle.dimension, or T.cfg.dimension yourself.
+T.cfg.waitBeforeHit is reached only on a server with turtle.can_push = false. This one pushes: a turtle pushes a player or mob in its way, and never waits.
+The mine program takes fuel from each home's stock on its way back even with a full inventory, and a haul every N homes brings one load and leaves the rest for the next.
+
 == 0.57.1
 -- mine fixes: #442 (no bulkhead or open water in dry rock past a lake, an unload leaves room), #444 (a water pocket met mid-segment is scanned from there). Nothing in turtlelib or the harness changed.
 The mine program wastes less near water: past a lake it no longer works dry rock as open water, a full inventory sends it home once rather than on every block, and a pocket of water met mid-segment is judged from where it met it (a scan, or a probe without a scanner) rather than sending it home to work the whole segment again. Nothing changed in T or in the harness.
