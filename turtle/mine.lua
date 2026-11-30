@@ -169,11 +169,12 @@
 --  * Supplies move forward: building a home, the turtle carries the spare
 --    chests, the fuel, the torches, all the wood it has mined (logs,
 --    planks, sticks) and the crafting table from the old home to the new
---    one, as many trips as it takes.  Bulk stays in the home it was mined
---    near (bulk only ever goes in bulk chests): walking back, it leaves
---    the bulk it carries at each home it passes, keeping a stack of
---    filler for water on the way until home 1, so none reaches the start;
---    bulk found in a valuables chest goes down into the bulk chest.
+--    one, as many trips as it takes.  Bulk stays near where it was mined
+--    (bulk only ever goes in bulk chests, or is thrown away where there's
+--    none): walking back, it leaves the bulk it carries at each bulk chest
+--    it passes, keeping a stack of filler for water on the way until home
+--    1, so none reaches the start (but in the bulk haul mode); bulk found
+--    in a valuables chest goes down into the bulk chest.
 --    Valuables stay in their home's chest until the end.  It checks
 --    each chest it places is really there: in a mineshaft, a minecart
 --    standing where a chest goes is broken and picked up first.
