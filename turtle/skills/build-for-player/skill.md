@@ -23,7 +23,9 @@ block), so a build the turtle gets round can still stop a player.
      piece; on 1:1 stairs railing posts two high so each meets its neighbour level;
    - a top slab under a stair is ordered for you; other dependencies take a legend hint:
      `t = oak_slab[type=top] after 0,1,0` (built after the cell one above);
-   - lights flush or out of the way (see light-an-area), never a wall torch in a walk cell.
+   - few lights, placed as part of the design (see light-an-area): walkways spawn-proof by their
+     floor (bottom slabs, stairs) where it fits, never a light on every post or a wall torch in a
+     walk cell.
 5. `T.lint(plan)`: act on the warnings with `where == "plan"` (`info.planSummary`); those
    `"around"` are terrain or other buildings: tell the player, don't fix them unasked.
    `info.unchecked` stairs lack states: `T.inspectAll` them.
