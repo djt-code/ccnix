@@ -519,8 +519,13 @@ Mine.chestAt = chestAt
 -- 27 slots (half 1: 1-27, half 2: 28-54): dug, a chest spills its own onto
 -- the ground (CHEST_SPILLED counts them) and the turtle gets the chest.
 local SIZES = setmetatable({}, { __mode = "k" })
--- (CHEST_SLOTS: every chest that big, so none fills: a run that leaves full chests in place and carries on)
-local function sizeOf(c) return CHEST_SLOTS or SIZES[c] or SIZE end
+-- (CHEST_SLOTS: every chest that big, so none fills: a run that leaves full chests in place and carries on; or a
+-- function(inv) giving the size of each, nil for its usual size)
+local function sizeOf(c)
+    local n = CHEST_SLOTS
+    if type(n) == "function" then n = n(c) end
+    return n or SIZES[c] or SIZE
+end
 Mine.sizeOf = sizeOf
 -- A chest of 54 slots, as a double chest a player put there (at the start, say).
 function Mine.bigChest(items)
