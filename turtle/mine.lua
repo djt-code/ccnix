@@ -2294,7 +2294,7 @@ function unload(only)
     if not (containerOn(home.val) and bulkOk(home)) then return false, "missing" end
     fillerDry = false                    -- (what it brings may be filler, or the chest may have some now)
     local fits, kept, torches, fuel, buckets = true, 0, 0, 0, 0
-    local bulkChest = containerOn(home.bulk)
+    local bulkChest = containerOn(home.bulk) or wetStore()
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
         if it and not T.isTool(it.name) then
@@ -2340,6 +2340,37 @@ function unload(only)
     if only == nil then restockKit() else noteChest(home) end
     if only ~= "everything" then keepRoom() end
     return fits, "full"
+end
+
+-- (ADR-0029, the sim of the owner's world: with the stores 128 blocks
+-- apart, open water ran the turtle out of filler for its shell, too far
+-- from a store to fetch more on the fuel it had) Wet ground (it keeps more
+-- filler on board, or it's after some) at a home with no bulk chest: one
+-- is put in under it from the spare chests (two kept for the next home),
+-- a store where the water is, rather than the bulk thrown away.  The
+-- turtle is at the home, facing its valuables chest.  True if it was.
+function wetStore()
+    if home.k == 0 or (fillerKeep <= FILLER_KEEP and not fillerWant) then return false end
+    local function isChest(n) return CHEST_ITEMS[n] end
+    local stock = chestCounts(home.val)
+    local spare = T.countItem(isChest)
+    for name, n in pairs(stock) do if CHEST_ITEMS[name] then spare = spare + n end end
+    if spare < 3 then return false end
+    if T.countItem(isChest) == 0 then
+        for _, name in ipairs(tables.sortedKeys(stock)) do
+            if CHEST_ITEMS[name] then
+                T.restockFrom(home.val, name, 1, { quiet = true, room = 0 })
+                break
+            end
+        end
+    end
+    if not placeChest(T.sideDir(home.bulk)) then return false end
+    if guardHomes then
+        local x, y, z = chestCell(home, home.bulk)
+        T.protect(HOME_AREA .. home.k .. " bulk", x, y, z, x, y, z)
+    end
+    print(string.format("Wet ground: a bulk chest at home %d, a store of filler.", home.k))
+    return true
 end
 
 -- After an unload, UNLOAD_ROOM slots free: else the bulk blocks it keeps
