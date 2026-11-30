@@ -308,7 +308,9 @@ for _, w in ipairs(text.words("the and for with from into onto that this these t
     -- (everyday words, ADR-0023: "great work buddy!" fitted three unrelated skills)
     .. "work thing stuff great good nice cool fun well done thank thanks buddy mate pal yes okay sure lot "
     -- (a test plan's words, #462: "read it whole first ... to its end" fitted three unrelated skills)
-    .. "test run read first follow whole end")) do
+    .. "test run read first follow whole end "
+    -- (a goal's own framing, v10: "Give it this goal: ..." fitted storage, whose description says "give each a category")
+    .. "give goal")) do
     SKILLS.STOP[w] = true
 end
 local VERSION_FILE = "claude/.version"  -- the ccnix version the model last ran with

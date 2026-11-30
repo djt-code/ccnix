@@ -678,9 +678,29 @@ do
     local ok, why, info = replace({ 0, 0, 4, 2, 0, 4 }, "stone", BRICKS)
     check("a protected area refuses the digs: every block fails with the area named, nothing swapped", ok == false and info.replaced == 0 and #info.failed == 3
         and info.failed[1].why:find("protected: keep", 1, true) and has(1, 0, 4, "stone"), tostring(why) .. " " .. tostring(info.failed[1] and info.failed[1].why))
+    check("...and the false return's why ends with the first one's (ADR-0027: v11 saw only \"1 failed\")",
+        type(why) == "string" and why:find("3 failed; the first, ", 1, true) ~= nil and why:find(": protected: keep", 1, true) ~= nil, tostring(why))
     ok, why, info = replace({ 0, 0, 4, 2, 0, 4 }, "stone", BRICKS, { inside = "keep" })
     check("opts.inside names the area the job owns: swapped", ok == true and info.replaced == 3 and has(1, 0, 4, "stone_bricks"), tostring(why))
     check("...and the area still holds for anything else afterwards", T.cfg.inside == nil and T.protected(1, 0, 4) == "keep")
+end
+do
+    -- ADR-0027 D1: a lantern hangs under the middle block of a floor row; swapping that block would drop it
+    local blocks = cube(0, 0, 4, 2, 0, 4, STONE)
+    blocks[#blocks + 1] = { 1, -1, 4, "minecraft:lantern", { hanging = true } }
+    fresh(blocks)
+    know(-3, -3, 1, 5, 5, 9)
+    T.map.set(1, -1, 4, "minecraft:lantern", { hanging = true })
+    W.give(1, BRICKS, 10)
+    local ok, why, info = replace({ 0, 0, 4, 2, 0, 4 }, "stone", BRICKS)
+    check("T.replace leaves a block that holds a lantern, naming it, and swaps the rest",
+        ok == false and info.replaced == 2 and #info.failed == 1 and has(1, 0, 4, "stone") and has(1, -1, 4, "lantern")
+        and info.failed[1].why:find("would drop minecraft:lantern at 1,-1,4 (below", 1, true) ~= nil
+        and info.failed[1].why:find("opts.attached = \"warn\" swaps it anyway", 1, true) ~= nil, tostring(why))
+    ok, why, info = replace({ 0, 0, 4, 2, 0, 4 }, "stone", BRICKS, { attached = "warn" })
+    check("...with opts.attached = \"warn\" it is swapped, and info.dropped names the lantern",
+        ok == true and info.replaced == 1 and #info.dropped == 1 and info.dropped[1].name == "minecraft:lantern", tostring(why))
+    check("...and a bad opts.attached is refused", select(2, replace({ 0, 0, 4, 2, 0, 4 }, "stone", BRICKS, { attached = "yes" })) == "opts.attached is \"refuse\" or \"warn\"")
 end
 do
     fresh(cube(0, 0, 4, 2, 0, 4, STONE))

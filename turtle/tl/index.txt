@@ -173,6 +173,7 @@ Swapping blocks:
 T.replace(box, pattern, item, opts) - Swap every block in a box whose name matches a glob for another block: how many, and what could not be. Returns true, info; false, why, info when some were trapped or failed; nil, why when it couldn't begin.
 Reading and adding recipes, and asking what is short:
 T.addRecipe(spec) - Add a recipe (modded items, say): out (the item made), count, shape, key, mixed, and for a family of, from or map. True, or nil and why not.
+T.forgetRecipe(name) - Take away the recipes T.addRecipe added for an item (all of them), so the built-in one is used again. True and how many went; or false and why (none were added for it).
 T.recipe(name) - The first recipe that makes an item: { out, count, shape, key, mixed } or nil and why.
 T.canCraft(name, n, opts) - Can the item be crafted: true, or false, why and the short list. Counts the inventory and the chest.
 Planning:

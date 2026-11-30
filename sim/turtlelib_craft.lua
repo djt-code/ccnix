@@ -394,9 +394,17 @@ do
     check("a recipe the table refuses: the why names what the grid held", pOk ~= true and tostring(pWhy):find("would not craft", 1, true)
         and tostring(pWhy):find("the grid held block for pillar", 1, true) ~= nil, tostring(pWhy))
     -- the newest recipe is tried first
-    T.addRecipe { out = "minecraft:stick", count = 1, shape = { "P" }, key = { P = "minecraft:coal" } }
+    local _, stickNote = T.addRecipe { out = "minecraft:stick", count = 1, shape = { "P" }, key = { P = "minecraft:coal" } }
     local stick = T.recipe("minecraft:stick")
     check("the newest recipe for an item is the first", stick.shape[1] == "P" and stick.key.P == "minecraft:coal")
+    check("...and one put before a built-in says so (ADR-0027: v10's composter helper hid the built-in unsaid)",
+        stickNote == "tried before the built-in recipe for minecraft:stick (T.forgetRecipe(\"minecraft:stick\") takes yours away)", tostring(stickNote))
+    local fOk, fN = T.forgetRecipe("stick")
+    stick = T.recipe("minecraft:stick")
+    check("T.forgetRecipe takes the added ones away, and the built-in is the first again", fOk == true and fN == 1 and stick.key.P ~= "minecraft:coal",
+        tostring(fOk) .. " " .. tostring(fN))
+    fOk, fN = T.forgetRecipe("minecraft:stick")
+    check("...and with none added it says so", fOk == false and fN == "no recipe added for minecraft:stick (the built-in ones stay)", tostring(fN))
     check("an item with no recipe: nil and why", select(2, T.recipe("minecraft:dirt")):find("no recipe", 1, true) ~= nil)
     -- every built-in row passes the check that addRecipe makes (they are written as a person would add them)
     fresh()
@@ -663,6 +671,14 @@ do
     local inv = inventory()
     local nope, nwhy = T.craftBatch(short)
     check("...and T.craftBatch refuses a short plan before anything moves", nope == nil and nwhy:find("short of coal or charcoal 2", 1, true) and inventory() == inv, tostring(nwhy))
+
+    -- ADR-0027: a plan that counted a chest elsewhere (opts.stock stands in for the catalogue), its base not fetched
+    local away = T.craftPlan({ ["minecraft:torch"] = 4 }, { stock = { stick = 7, coal = 4 } })
+    inv = inventory()
+    nope, nwhy = T.craftBatch(away)
+    check("T.craftBatch refuses a plan whose base isn't at the chest, naming it and T.prepare, before anything moves (v11: \"short of crimson_planks\" a step in)",
+        away and away.ok and nope == nil and nwhy == "the plan's base isn't all here: coal 1 (have 0), stick 1 (have 0); T.prepare{ need = plan.base } brings it from the chests first (opts.partial crafts what it can)"
+        and inventory() == inv, tostring(nwhy))
 end
 
 do

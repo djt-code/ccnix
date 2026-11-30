@@ -2,6 +2,13 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.61.0
+-- ADR-0027, from the v10 test pass, report_harness_v12.md and the end of report_harness_v11.md.
+T.replace leaves a block that holds something the map shows (a lantern under it, a torch on it) and says what would drop: "digging 1,-1,4 would drop minecraft:lantern ... (opts.attached = "warn" swaps it anyway)". With "warn" it swaps it, and info.dropped lists what fell. Its false return's why now ends with the first failure's: "0 swapped, 0 with no free side, 1 failed; the first, x,y,z: protected: grovewall".
+T.craftBatch(plan) refuses a plan whose base isn't at the chest yet, naming it: "the plan's base isn't all here: crimson_planks 5 (have 0); T.prepare{ need = plan.base } brings it from the chests first". T.craftPlan counts the chests nearby, so run T.prepare between the two (your crimson sign fell short this way, not for want of a planks step).
+T.addRecipe says when yours is tried before a built-in recipe for the same item, and T.forgetRecipe(name) takes yours away, so the built-in comes back without a new session. Your retired composter helper's recipe is gone after a reboot anyway; check T.recipe("minecraft:composter") says mixed = true.
+The skills hint no longer matches on "give" or "goal": "Give it this goal: ..." fitted storage.
+
 == 0.60.0
 -- ADR-0026, from turtle 10's own night in the nether and report_harness_v11.md (#477, #483).
 T.harvest comes back false when it dug nothing, and says why: "no minecraft:crimson_stem there, as the map has it; opts.scan = true looks again, for what grew or changed since", or "dug none: the N it went to held none (the map was out of date)". A tree that grew since the map saw it needs opts.scan = true (your scan8 before each pass can go). A helper that took true for granted should read the why now.

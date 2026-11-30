@@ -1349,14 +1349,20 @@ end
 -- with no free side (every neighbour solid in the map) is listed in `trapped` and never dug to, unless opts.digBelow:
 -- then (for a plain block) a neighbour with air over it is dug, stood in, the block swapped from there, and the
 -- neighbour put back from above with the same block (one that digging gives back, T.dropsItself, or one carried).  It
--- refuses if there is less of `item` on board than cells to swap, unless opts.partial.  Info is { replaced, same,
--- trapped, failed, gone, more, via (swapped by way of a neighbour) }, trapped and failed being lists of { x, y, z,
--- name, why }.  opts: scan, limit (cells at most, default 1000), move (for T.moveTo), inside (a protected area the
--- job owns, to swap blocks in it), partial, digBelow.
+-- refuses if there is less of `item` on board than cells to swap, unless opts.partial.  A block that holds something
+-- the map shows (T.attachedTo: a lantern under it, a torch on it) is left, as failed, naming what would drop, unless
+-- opts.attached = "warn": then it is swapped, and what dropped is listed in info.dropped.  The false return's why
+-- ends with the first failed or trapped cell's.  Info is { replaced, same, trapped, failed, gone, more, via (swapped
+-- by way of a neighbour), dropped }, trapped and failed being lists of { x, y, z, name, why }.  opts: scan, limit
+-- (cells at most, default 1000), move (for T.moveTo), inside (a protected area the job owns, to swap blocks in it),
+-- partial, digBelow, attached.
 function T.replace(box, pattern, item, opts)
-    local badOpts = T.checkOpts("replace", opts, { "digBelow", "inside", "limit", "move", "partial", "scan" })
+    local badOpts = T.checkOpts("replace", opts, { "attached", "digBelow", "inside", "limit", "move", "partial", "scan" })
     if badOpts then return nil, badOpts end
     opts = opts or {}
+    if opts.attached ~= nil and opts.attached ~= "refuse" and opts.attached ~= "warn" then
+        return nil, "opts.attached is \"refuse\" or \"warn\""
+    end
     local name, state = parseItem(item)
     if not name then return nil, state end
     if type(pattern) ~= "string" or pattern == "" then return nil, "replace wants a glob of block names to swap" end
@@ -1372,7 +1378,7 @@ function T.replace(box, pattern, item, opts)
     local found, cut = T.map.find(pattern, box, opts.limit or 1000)
     if not found then return nil, cut end
     local test = T.nameTest(pattern)     -- (as T.map.find: a glob with no namespace also matches the short name)
-    local todo, info = {}, { replaced = 0, same = 0, trapped = {}, failed = {}, gone = 0, more = cut == true, via = 0 }
+    local todo, info = {}, { replaced = 0, same = 0, trapped = {}, failed = {}, gone = 0, more = cut == true, via = 0, dropped = {} }
     for _, c in ipairs(found) do
         local _, now = T.map.get(c.x, c.y, c.z)
         if c.name == name and (not state or stateHolds(state, now)) then info.same = info.same + 1 else todo[#todo + 1] = c end
@@ -1445,6 +1451,16 @@ function T.replace(box, pattern, item, opts)
         return false, why
     end
     local function swapOne(c)
+        -- (ADR-0027 D1) what the block holds would drop with it: a lantern under a floor, a torch on it
+        local held, heldInfo = T.attachedTo(c.x, c.y, c.z)
+        if held and #held > 0 then
+            if opts.attached ~= "warn" then
+                info.failed[#info.failed + 1] = { x = c.x, y = c.y, z = c.z, name = c.name,
+                    why = heldInfo.summary .. " (opts.attached = \"warn\" swaps it anyway)" }
+                return
+            end
+            for _, h in ipairs(held) do info.dropped[#info.dropped + 1] = h end
+        end
         local stands = standsFor(c)
         if #stands == 0 then
             if opts.digBelow and plain and T.countItem(name) > 0 then
@@ -1519,7 +1535,10 @@ function T.replace(box, pattern, item, opts)
     end
     if opts.inside then T.inside(opts.inside, loop) else loop() end
     if #info.trapped == 0 and #info.failed == 0 then return true, info end
-    return false, info.replaced .. " swapped, " .. #info.trapped .. " with no free side, " .. #info.failed .. " failed", info
+    -- (ADR-0027: the first's why, so a count isn't all there is to go on)
+    local first = info.failed[1] or info.trapped[1]
+    return false, info.replaced .. " swapped, " .. #info.trapped .. " with no free side, " .. #info.failed .. " failed; the first, "
+        .. T.posKey(first) .. ": " .. first.why, info
 end
 
 return T
