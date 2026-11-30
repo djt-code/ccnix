@@ -56,8 +56,8 @@ end
 -- of their own: more kinds than a single chest has slots, with the
 -- supplies in it too
 local KINDS = 30
-local function oreField(z0)
-    for i = 1, KINDS do
+local function oreField(z0, kinds)
+    for i = 1, kinds or KINDS do
         local z = z0 + (i - 1) % 8
         local x = math.floor((i - 1) / 8) % 2
         local y = math.floor((i - 1) / 16)
@@ -135,6 +135,49 @@ check("nothing spilled from it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILL
 check("the chest back at the start", count(chestAt(0, 1, 0), "minecraft:chest") == chestsBefore + 1,
     chestsBefore .. " before, " .. count(chestAt(0, 1, 0), "minecraft:chest") .. " after")
 check("back at the start", atStart())
+
+-- 3s. (the owner, 2026-11-30: a 6x6's homes kept double chests holding a single chest's worth) 27 kinds of ore in
+--     home 2's segment and the supplies are more than one chest holds: home 2's valuables chest grows.  Once home 3
+--     is built and the supplies have gone on to it, what's left fits in one chest: all of it into the home's own
+--     half, the other half dug and taken on, the wall filled, nothing spilled.  Grown at z=15 (z-1), and with a
+--     torch at z=15 at z=17 (z+1), so the home's half is the second and then the first (the game's left and right).
+local function gems()
+    local n = 0
+    for _, c in ipairs(Mine.chests()) do
+        local _, have = contents(c.inv)
+        for name, k in pairs(have) do if name:find("^modded:gem%d+_ore$") then n = n + k end end
+    end
+    for s = 1, 16 do
+        local it = Mine.inv[s]
+        if it and it.name:find("^modded:gem%d+_ore$") then n = n + it.count end
+    end
+    return n
+end
+for _, torch in ipairs({ false, true }) do
+    local at = torch and 17 or 15
+    fresh(10, 64, { bigStart = true })
+    oreField(17, 27)
+    if torch then set(-1, 0, 15, { name = "minecraft:torch" }) end
+    local halves
+    ONPRINT = function(line)
+        if not halves and line:find("is a double chest now", 1, true) then
+            local ok, d = Mine.inspectAt(-1, 0, 16)
+            halves = ok and d.state.type
+        end
+    end
+    run("2", "2", "32", "--spacing", "8")
+    ONPRINT = nil
+    local tag = string.format("(grown at z=%d, the home's half %s) ", at, tostring(halves))
+    check(tag .. "home 2's valuables chest grew, and shrank again on leaving for home 3",
+        logHas("Home 2's valuables chest is a double chest now %(z=16 and " .. at .. "%)")
+        and logHas("Home 2's valuables chest is a single chest again") and logHas("Made 1 double valuables chests single"),
+        tostring(jobState()))
+    check(tag .. "...the other half dug, the wall filled, a single chest left", chestAt(-1, 0, at) == nil
+        and get(-1, 0, at) ~= nil and Mine.sizeOf(chestAt(-1, 0, 16)) == 27, tostring((get(-1, 0, at) or {}).name))
+    check(tag .. "...nothing spilled, every ore kept", (CHEST_SPILLED or 0) == 0 and gems() == 27,
+        (CHEST_SPILLED or 0) .. " spilled, " .. gems() .. " of 27 ores")
+    check(tag .. "done", jobState() == "done" and atStart(), tostring(jobState()))
+end
 
 -- 4. the same with only the 4 chests the two homes take: home 2's
 --    valuables chest can't grow, so when it's full the turtle hauls
