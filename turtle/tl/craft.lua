@@ -618,7 +618,8 @@ end
 -- of = "X" for the letter that is the block, with from = a list of blocks, or map = { result = block }.  The newest
 -- recipe is tried first.  A recipe added before (by T.addRecipe, not a built-in) for the same item with the same cells
 -- filled is replaced, so a wrong one put right doesn't stay behind to be tried when the right one runs short; then
--- the second value says so.  Kept in memory only: put the calls in /claude/helpers.lua to have them each session.
+-- the second value says so, as it does when a built-in recipe makes the item too (yours is tried first:
+-- T.forgetRecipe takes it away).  Kept in memory only: put the calls in /claude/helpers.lua to have them each session.
 function T.addRecipe(spec)
     local why = checkRow(spec)
     if why then return nil, why end
@@ -632,8 +633,34 @@ function T.addRecipe(spec)
             note = "replaces the recipe for " .. row.out .. " added before, with the same cells filled"
         end
     end
+    -- (ADR-0027) one added for a plain item a built-in makes is tried first: say so, and how to have the built-in back
+    if not row.map and not row.from then
+        for _, cand in ipairs(candidatesFor(row.out)) do
+            if not cand.row.added then
+                note = (note and (note .. "; ") or "") .. "tried before the built-in recipe for " .. row.out ..
+                    " (T.forgetRecipe(\"" .. row.out .. "\") takes yours away)"
+                break
+            end
+        end
+    end
     table.insert(rows, 1, row)
     return true, note
+end
+
+-- Take away the recipes T.addRecipe added for an item (all of them), so the built-in one is used again.  True and how
+-- many went; or false and why (none were added for it).
+function T.forgetRecipe(name)
+    if type(name) ~= "string" then return false, "T.forgetRecipe wants an item name, like minecraft:composter" end
+    name = full(name)
+    local gone = 0
+    for i = #rows, 1, -1 do
+        if rows[i].added and rows[i].out == name then
+            table.remove(rows, i)
+            gone = gone + 1
+        end
+    end
+    if gone == 0 then return false, "no recipe added for " .. name .. " (the built-in ones stay)" end
+    return true, gone
 end
 
 -- The first recipe that makes an item: { out, count, shape, key, mixed } or nil and why.
@@ -1284,6 +1311,19 @@ end
 -- Craft a batch with the chest on `side`: all of it but the walking.  See T.craftBatch.
 local function batchAt(side, list, entries, opts)
     if not readable(side) then return nil, "no container I can read on the " .. side end
+    -- (ADR-0027) a plan counts what the chests nearby hold (its base): crafting before it is fetched here comes up
+    -- short a step in, so say what isn't here, and how to bring it
+    if list.steps and type(list.base) == "table" and not opts.partial then
+        local stock, missing = stockOf(side), {}
+        for _, name in ipairs(tables.sortedKeys(list.base)) do
+            local have = stock[name] or 0
+            if have < list.base[name] then missing[#missing + 1] = shortName(name) .. " " .. list.base[name] .. " (have " .. have .. ")" end
+        end
+        if #missing > 0 then
+            return nil, "the plan's base isn't all here: " .. table.concat(missing, ", ") .. "; T.prepare{ need = plan.base } " ..
+                "brings it from the chests first (opts.partial crafts what it can)"
+        end
+    end
     -- (every product stays in the chest till the end, a stack or more each: all of them need room, not the biggest)
     local products = 0
     for _, e in ipairs(entries) do products = products + math.ceil(e.n / stackOf(e.name)) end
@@ -1351,7 +1391,8 @@ end
 -- the products left in the chest (opts.take: aboard): true, info; false, why, info if some failed; nil, why.
 --
 -- The list is in the order to make them, each as T.craft takes it (n rounded up to whole crafts); a plan is its steps
--- (one that is short is refused unless opts.partial).  It works from a chest as T.craft does (the same opts.chest, and the junk
+-- (one that is short is refused unless opts.partial, as is one whose base isn't at the chest yet, saying what isn't:
+-- T.prepare{ need = plan.base } brings it).  It works from a chest as T.craft does (the same opts.chest, and the junk
 -- chest by default), but stashes the inventory only once: the tools go in too, the crafting table goes on, and each
 -- recipe's ingredients come from the chest into the grid, are crafted, and the product goes back in the chest, where
 -- the next recipe can use it (planks, then sticks, then torches).  At the end the inventory comes back as it was;

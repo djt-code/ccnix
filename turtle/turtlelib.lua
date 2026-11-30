@@ -3694,7 +3694,7 @@ T.registry = {
     -- tl.light: block light over the map, and where mobs could spawn
     light = "tl.light", darkCells = "tl.light", planLights = "tl.light",
     -- tl.craft: recipes, crafting from a chest, and smelting
-    craft = "tl.craft", canCraft = "tl.craft", recipe = "tl.craft", addRecipe = "tl.craft",
+    craft = "tl.craft", canCraft = "tl.craft", recipe = "tl.craft", addRecipe = "tl.craft", forgetRecipe = "tl.craft",
     smelt = "tl.craft", fuelTicks = "tl.craft", smeltsTo = "tl.craft",
     craftBatch = "tl.craft", smeltAt = "tl.craft", craftPlan = "tl.craft",
     -- tl.store: the chests at home, what is in them, putting away and fetching
