@@ -2782,7 +2782,10 @@ check("praise for the work fits no skill: work, great, buddy, nice, thanks, good
 -- big-jobs, field-report and redstone-and-doors
 for _, goal in ipairs({ { "Run", "the", "test", "plan", "/claude/tests-v9.md:", "read", "it", "whole", "first,", "then",
                           "follow", "it", "to", "its", "end." },
-                        { "Do", "H1", "of", "/claude/tests-v9.md" } }) do
+                        { "Do", "H1", "of", "/claude/tests-v9.md" },
+                        -- (ADR-0027) v10's, pasted with its framing: "give" fitted storage ("give each a category")
+                        { "Give", "it", "this", "goal:", "Run", "the", "test", "plan", "/claude/tests-v10.md:", "read", "it",
+                          "whole", "first,", "then", "follow", "it", "to", "its", "end." } }) do
     fresh({ "" })
     fs.makeDir("turtle/skills")
     for _, name in ipairs({ "big-jobs", "build-for-player", "field-report", "light-an-area", "redstone-and-doors", "storage" }) do
