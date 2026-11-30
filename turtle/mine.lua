@@ -260,6 +260,13 @@
 --    only asks for fuel at the start when the tunnel has none left.  The
 --    stock it took is put back on the way out, from the start's top chest.
 --    It only burns coal, charcoal and the like, never wood or chests.
+--  * Coal to spare (ADR-0031, the owner): moving on, it takes at most 9
+--    stacks of coal's worth of fuel forward to the new home; the rest
+--    stays behind.  Every home about every 128 blocks is a fuel stash,
+--    kept at 64 coal's worth: topped up on the way out from the start,
+--    never taken back.  Walking back, it brings the fuel over what each
+--    home keeps (its stock, a stash's 64, the leading home's 9 stacks) to
+--    the start's chest, in the room the valuables leave.
 --  * Mineshafts: rails in the tunnel, its walls or floor are dug out (and
 --    the wall or floor filled), and minecarts in its way broken; both are
 --    valuables, brought back to the start.
@@ -411,6 +418,8 @@ FILLER_KEEP = 64     -- bulk blocks kept on board for sealing...
 FILLER_KEEP_WET = 192 -- ...once it has run out drying out water
 FUEL_KEEP = 32       -- fuel items carried, so it tops up on the way instead of going home
 FUEL_STOCK = 8       -- fuel items left in each home when moving on: a stock along the tunnel
+STASH_FUEL = 64      -- (ADR-0031) fuel items a stash home keeps instead (every bulkEvery()-th home)
+LEAD_FUEL = 9 * 64 * 80  -- (ADR-0031) the most fuel taken forward to the leading home: 9 stacks of coal's worth
 FUEL_WORK = 100      -- fuel for some work after a trip back out
 MAX_SPACING = 64     -- most blocks between homes
 
@@ -867,6 +876,17 @@ end
 -- start has one, and every home in the bulk haul mode (mine.bulkHaul).
 function bulkEvery() return bulkEveryArg > 0 and bulkEveryArg or math.max(1, math.floor(128 / SPACING + 0.5)) end
 function hasBulkStore(k) return k == 0 or bulkHaul or k % bulkEvery() == 0 end
+
+-- (ADR-0031, the owner) Fuel stashes: every bulkEvery()-th home (D1) keeps STASH_FUEL fuel items (D2) in its valuables
+-- chest, to refuel from on the way out and back; the other homes keep FUEL_STOCK, the start none (its chest is the
+-- store).  stockOf(k): the fuel items home k keeps.  (About every 128 blocks, as the bulk chests are by default,
+-- whatever mine.bulkEvery says: a bulk chest at every home doesn't make every home a stash.)
+function stashEvery() return math.max(1, math.floor(128 / SPACING + 0.5)) end
+function isStash(k) return k > 0 and k % stashEvery() == 0 end
+function stockOf(k)
+    if k == 0 then return 0 end
+    return isStash(k) and STASH_FUEL or FUEL_STOCK
+end
 -- Home h's bulk chest is as it should be: there, where the home has one.  (A
 -- home built before ADR-0029 has one anyway; it's used while it's there.  In
 -- the bulk haul mode only a store's is kept: the others are taken back.)
@@ -1065,14 +1085,14 @@ function ledgerHas(k)
     local e = ledger[k]
     if not useLedger or e == nil then return nil end
     if e == "gone" then return { gone = true } end
-    local fuel, has = 0, {}
+    local fuel, worth, has = 0, 0, {}
     for name, n in pairs(e) do
-        if T.fuel[name] then fuel = fuel + n
+        if T.fuel[name] then fuel, worth = fuel + n, worth + n * (T.FUEL_VALUE[name] or 0)
         elseif isSupply(name) then has.supplies = true
         elseif not isBulk({ name = name }) then has.valuables = true end
     end
-    has.fuel = fuel
-    if fuel > FUEL_STOCK then has.supplies = true end
+    has.fuel, has.fuelWorth = fuel, worth           -- (items; and in fuel, ADR-0031)
+    if worth > stockOf(k) * 80 then has.supplies = true end
     return has
 end
 
@@ -2722,9 +2742,10 @@ end
 -- the start, so there's fuel along the tunnel for a resume from any home
 -- (and the next tunnel's turtle).  `room`: slots to leave free (1).
 -- Returns how many it took, and whether any are left to come back for
--- (the stock doesn't count).
-function takeSupplies(room, fuelNeed)
-    local took, stock = 0, home.k > 0 and FUEL_STOCK or 0
+-- (the stock doesn't count).  (ADR-0031) `fuelCap`: fuelNeed is a cap, not a
+-- need: whole items under it, and the fuel over it isn't more to come back for.
+function takeSupplies(room, fuelNeed, fuelCap)
+    local took, stock = 0, home.k > 0 and FUEL_STOCK or 0     -- (ADR-0031: a stash fills from what the cap leaves, not from this)
     local counts = chestCounts(home.val)
     -- (the owner, 2026-11-30) `fuelNeed`: fuel items only up to that much fuel, less what it carries (going back out
     -- from the start, it takes what it needs, not the start's whole stock).  A function is asked once the rest is
@@ -2750,7 +2771,7 @@ function takeSupplies(room, fuelNeed)
             if isSupply(name) and (pass == 2) == (T.fuel[name] and true or false) then
                 local want = n - leaveOf(name, n)
                 local per = T.fuel[name] and T.FUEL_VALUE[name]
-                if per and fuelNeed then want = math.min(want, math.max(0, math.ceil(fuelLeft / per))) end
+                if per and fuelNeed then want = math.min(want, math.max(0, (fuelCap and math.floor or math.ceil)(fuelLeft / per))) end
                 if want > 0 then
                     local before = T.countItem(name)
                     T.restockFrom(home.val, name, before + want, { quiet = true, room = room or 1 })
@@ -2760,9 +2781,13 @@ function takeSupplies(room, fuelNeed)
             end
         end
     end
+    -- (ADR-0031 D3) fuel up to `fuelNeed` taken: what's over it isn't more to come back for
+    local capped = fuelCap or (fuelNeed and fuelLeft <= 0)
     counts, stock = chestCounts(home.val), home.k > 0 and FUEL_STOCK or 0
     for _, name in ipairs(tables.sortedKeys(counts)) do
-        if isSupply(name) and counts[name] > leaveOf(name, counts[name]) then return took, true end
+        if isSupply(name) and not (capped and T.fuel[name]) and counts[name] > leaveOf(name, counts[name]) then
+            return took, true
+        end
     end
     return took, false
 end
@@ -3052,7 +3077,8 @@ function advance(tries)
     inTrip = true                  -- no unloading trips while carrying supplies
     local built = false
     while true do
-        local took, more = takeSupplies()
+        -- (ADR-0031 D3) no more than LEAD_FUEL forward: the rest stays here for the next walk back
+        local took, more = takeSupplies(nil, LEAD_FUEL, true)
         -- leaving this home for good: its valuables chest back to a single chest, if what's in it fits
         if not more and home.k > 0 then shrinkGrown(home) end
         if home.k > 0 and containerOn(home.val) then noteChest(home) end
@@ -5093,13 +5119,51 @@ function cheapestSlot(than)
     local slot, low
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
-        if it and not T.isTool(it.name) and not isSupply(it.name) and not isScanner(it.name)
+        local v
+        if it and T.fuel[it.name] and it.count <= excessAboard then
+            v = -1                       -- (ADR-0031) excess fuel taken on this walk gives way to any valuable
+        elseif it and not T.isTool(it.name) and not isSupply(it.name) and not isScanner(it.name)
             and it.name ~= BUCKET and not isBulk(it) then
-            local v = value(it.name)
-            if v < than and (not low or v < low) then slot, low = s, v end
+            v = value(it.name)
         end
+        if v and v < than and (not low or v < low) then slot, low = s, v end
     end
     return slot
+end
+
+-- (ADR-0031) Fuel items taken from the homes on this walk back, over what they keep: on the way to the start's chest.
+excessAboard = 0
+
+-- The fuel in the chest in front over `keep` (fuel, not items) comes aboard, in what room there is: the turtle is at
+-- home k, its valuables collected.  How many items it took.
+function takeExcessFuel(keep)
+    local counts, have = chestCounts("front"), 0
+    for name, n in pairs(counts) do
+        if T.fuel[name] then have = have + n * (T.FUEL_VALUE[name] or 0) end
+    end
+    local over, took = have - keep, 0
+    for _, name in ipairs(tables.sortedKeys(counts)) do
+        local per = T.fuel[name] and T.FUEL_VALUE[name]
+        if over <= 0 or T.freeSlots() == 0 then break end
+        if per and per > 0 then
+            local want = math.min(counts[name], math.floor(over / per))
+            if want > 0 then
+                local before = T.countItem(name)
+                T.restockFrom("front", name, before + want, { quiet = true, room = 0 })
+                local got = T.countItem(name) - before
+                took, over = took + got, over - got * per
+            end
+        end
+    end
+    turtle.select(1)
+    excessAboard = excessAboard + took
+    return took
+end
+
+-- (ADR-0031) The fuel home k keeps, in fuel: the leading home its cap, the others their stock or stash.
+function fuelKeptAt(k)
+    if k == lastHome then return LEAD_FUEL end
+    return stockOf(k) * 80
 end
 
 -- Leave the bulk the turtle carries in home h's bulk chest: all of it, or
@@ -5182,7 +5246,9 @@ function collect(side)
                 local s = cheapestSlot(value(name))
                 if not s then break end
                 turtle.select(s)
+                local was = turtle.getItemDetail(s)
                 if not dropSide(side) then break end   -- swap it for something better
+                if was and T.fuel[was.name] then excessAboard = math.max(0, excessAboard - was.count) end
             end
             local before = T.countItem(name)
             T.restockFrom(side, name, before + chestCounts(side)[name], { quiet = true, room = 0 })
@@ -5204,6 +5270,7 @@ end
 -- only with room for the chest and the fuel.  True if it was.
 function takeBack(h)
     if grown[h.k] and type(grown[h.k].val) == "number" then return false end
+    if isStash(h.k) then return false end             -- (ADR-0031) a fuel stash stays
     local counts, items = chestCounts("front"), 0
     for name, n in pairs(counts) do
         if not T.fuel[name] then return false end
@@ -5268,6 +5335,7 @@ end
 -- everything.
 function walkBackCollecting(keep)
     leftBehind = {}
+    excessAboard = 0
     print("Walking back to the start, collecting valuables.")
     local was, took = turtle.getFuelLevel(), 0
     local working = home.k
@@ -5281,8 +5349,9 @@ function walkBackCollecting(keep)
         -- not a chest it takes back): passed without turning to the chest
         local has = ledgerHas(k)
         local takeable = takeBackOn and k ~= working and k ~= lastHome
+        local excess = has and has.fuelWorth and has.fuelWorth > fuelKeptAt(k)  -- (ADR-0031) fuel over what it keeps
         if has and (has.gone or not (has.valuables or (needFuel and has.fuel > 0) or (takeable and not has.supplies)
-                or (grown[k] and type(grown[k].val) == "number"))) then
+                or excess or (grown[k] and type(grown[k].val) == "number"))) then
             if not bulkHaul then leaveBulk(h, k > 1) end
         else
             T.face(h.face)
@@ -5298,6 +5367,7 @@ function walkBackCollecting(keep)
                 end
                 local left = collect("front")
                 if left > 0 then leftBehind[k] = left end
+                takeExcessFuel(fuelKeptAt(k))         -- (ADR-0031) in the room the valuables left
                 if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) else shrinkGrown(h) end
                 noteChest(h)
                 if left == 0 and takeable then takeBack(h) end
@@ -5365,6 +5435,15 @@ function takeKit()
     end
 end
 
+-- (ADR-0031) The fuel the fuel items in the container on `side` are worth.
+function fuelWorthIn(side)
+    local n = 0
+    for name, c in pairs(chestCounts(side)) do
+        if T.fuel[name] then n = n + c * (T.FUEL_VALUE[name] or 0) end
+    end
+    return n
+end
+
 -- Fuel items in the container on `side`.
 function fuelIn(side)
     local n = 0
@@ -5384,28 +5463,46 @@ drained = nil
 function refillStocks(upTo)
     local short = 0
     for k = 1, upTo - 1 do
-        if drained and drained[k] then
+        -- (ADR-0031) and every stash, topped up to its STASH_FUEL
+        if (drained and drained[k]) or isStash(k) then
             local h = homeAt(k)
             alongAxis("z", h.z)
             T.face(h.face)
-            local have = containerOn("front") and fuelIn("front") or FUEL_STOCK
+            local stock = stockOf(k) * 80                -- (in fuel: 8 or 64 coal's worth)
+            local have = containerOn("front") and fuelWorthIn("front") or stock
             for s = 1, 16 do
-                if have >= FUEL_STOCK then break end
+                if have >= stock then break end
                 local it = turtle.getItemDetail(s)
-                if it and T.fuel[it.name] then
+                local per = it and T.fuel[it.name] and T.FUEL_VALUE[it.name]
+                if per and per > 0 then
                     turtle.select(s)
-                    turtle.drop(math.min(it.count, FUEL_STOCK - have))
-                    have = have + it.count - turtle.getItemCount(s)
+                    turtle.drop(math.min(it.count, math.ceil((stock - have) / per)))
+                    have = have + (it.count - turtle.getItemCount(s)) * per
                 end
             end
             turtle.select(1)
-            if have < FUEL_STOCK then short = short + 1 end
+            if containerOn("front") then noteChest(h) end
+            if have < stock then short = short + 1 end
         end
     end
     if short > 0 then
-        print(string.format("%d homes are short of their fuel stock (%d each): none left to put back.", short, FUEL_STOCK))
+        print(string.format("%d homes are short of their fuel stock (%d each, %d a stash): none left to put back.", short,
+            FUEL_STOCK, STASH_FUEL))
     end
     drained = nil
+end
+
+-- (ADR-0031) The fuel the stashes before home `upTo` are short of (by the ledger), in fuel: carried out from the start.
+function stashShort(upTo)
+    local short = 0
+    for k = 1, upTo - 1 do
+        if isStash(k) then
+            local has = ledgerHas(k)
+            local worth = has and not has.gone and has.fuelWorth or 0
+            short = short + math.max(0, STASH_FUEL * 80 - worth)
+        end
+    end
+    return short
 end
 
 -- From the home it works from, back to the start hauling every home's
@@ -5455,7 +5552,7 @@ function viaStart(why, need)
     end
     fuelAtStart(outAndBack, why)
     home = homeAt(0)
-    takeSupplies(ROOM + 2, function() return fuelToCarry(working) end)
+    takeSupplies(ROOM + 2, function() return fuelToCarry(working) + stashShort(working.k) end)
     takeKit()
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     refillStocks(working.k)
