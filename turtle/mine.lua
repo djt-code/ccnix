@@ -217,7 +217,7 @@
 --    home, so `mine --resume` can carry on from there (bringing any new
 --    chests from the start's top chest with it, and of its fuel only what
 --    it needs: the tank filled for the trip out and back, and a segment's
---    work carried).  Resumed from an earlier home (after `mine reset --home
+--    work carried for each home the chests on board will build).  Resumed from an earlier home (after `mine reset --home
 --    N`, or a restart on the way out), it walks out the same way; without
 --    the fuel to get out to the last home and back, it goes back to the
 --    start for it first (mine.wait: waiting there if there's none).  On that walk out, in one go, it keeps the valuables it carries
@@ -2468,6 +2468,16 @@ function fuelToGoOn(extra)
     return T.hasFuel(need) or T.totalFuelAvailable() >= need
 end
 
+-- (the field, 2026-11-30) The fuel to carry out from the start for the work past home `at`: a segment's (fuelGoal)
+-- for each home the chests on board will build (two each), at least one, fewer where the tunnel ends sooner.  So a
+-- walk out the tunnel's length pays for itself: one segment's fuel at a time made a tunnel 2,400 long walk back for
+-- fuel after every segment, with the start's top chest full of it.  The tank carries the way out and back.
+function fuelToCarry(at)
+    local homes = math.max(1, math.floor(T.countItem(function(name) return CHEST_ITEMS[name] end) / 2))
+    if LENGTH ~= math.huge then homes = math.min(homes, math.max(1, math.ceil((LENGTH - at.z) / SPACING))) end
+    return homes * fuelGoal
+end
+
 -- Go home, unload and refuel, and come back to this exact spot and
 -- facing (up the vein too, if in one).
 function trip(why)
@@ -2507,32 +2517,36 @@ function takeSupplies(room, fuelNeed)
     local took, stock = 0, home.k > 0 and FUEL_STOCK or 0
     local counts = chestCounts(home.val)
     -- (the owner, 2026-11-30) `fuelNeed`: fuel items only up to that much fuel, less what it carries (going back out
-    -- from the start, it takes what it needs, not the start's whole stock)
+    -- from the start, it takes what it needs, not the start's whole stock).  A function is asked once the rest is
+    -- on board (fuelToCarry counts the chests taken)
     local fuelLeft = math.huge
-    if fuelNeed then
-        fuelLeft = fuelNeed
-        for sl = 1, 16 do
-            local it = turtle.getItemDetail(sl)
-            if it and T.FUEL_VALUE[it.name] then fuelLeft = fuelLeft - it.count * T.FUEL_VALUE[it.name] end
-        end
-    end
     local function leaveOf(name, n)
         if not T.fuel[name] then return 0 end
         local leave = math.min(n, stock)
         stock = stock - leave
         return leave
     end
-    for _, name in ipairs(tables.sortedKeys(counts)) do
-        local n = counts[name]
-        if isSupply(name) then
-            local want = n - leaveOf(name, n)
-            local per = T.fuel[name] and T.FUEL_VALUE[name]
-            if per and fuelNeed then want = math.min(want, math.max(0, math.ceil(fuelLeft / per))) end
-            if want > 0 then
-                local before = T.countItem(name)
-                T.restockFrom(home.val, name, before + want, { quiet = true, room = room or 1 })
-                took = took + T.countItem(name) - before
-                if per and fuelNeed then fuelLeft = fuelLeft - (T.countItem(name) - before) * per end
+    local names = tables.sortedKeys(counts)
+    for pass = 1, 2 do                     -- the rest first, then the fuel
+        if pass == 2 and fuelNeed then
+            fuelLeft = type(fuelNeed) == "function" and fuelNeed() or fuelNeed
+            for sl = 1, 16 do
+                local it = turtle.getItemDetail(sl)
+                if it and T.FUEL_VALUE[it.name] then fuelLeft = fuelLeft - it.count * T.FUEL_VALUE[it.name] end
+            end
+        end
+        for _, name in ipairs(names) do
+            local n = counts[name]
+            if isSupply(name) and (pass == 2) == (T.fuel[name] and true or false) then
+                local want = n - leaveOf(name, n)
+                local per = T.fuel[name] and T.FUEL_VALUE[name]
+                if per and fuelNeed then want = math.min(want, math.max(0, math.ceil(fuelLeft / per))) end
+                if want > 0 then
+                    local before = T.countItem(name)
+                    T.restockFrom(home.val, name, before + want, { quiet = true, room = room or 1 })
+                    took = took + T.countItem(name) - before
+                    if per and fuelNeed then fuelLeft = fuelLeft - (T.countItem(name) - before) * per end
+                end
             end
         end
     end
@@ -5086,7 +5100,7 @@ function viaStart(why, need)
     end
     fuelAtStart(outAndBack, why)
     home = homeAt(0)
-    takeSupplies(ROOM + 2, fuelGoal)
+    takeSupplies(ROOM + 2, function() return fuelToCarry(working) end)
     takeKit()
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     refillStocks(working.k)
@@ -5924,7 +5938,7 @@ T.withTool(pickaxe, function()
             -- followed to where it gets in and sealed, and torches it
             -- washed off put back (room left for what that digs)
             inTrip = true
-            takeSupplies(ROOM + 2, home.k == 0 and fuelGoal or nil)
+            takeSupplies(ROOM + 2, home.k == 0 and function() return fuelToCarry(last) end or nil)
             print(string.format("Out to home %d along the middle of the floor, stopping only where water gets in.", last.k))
             for k = here.k, last.k - 1 do
                 local from = homeAt(k)
