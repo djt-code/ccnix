@@ -215,9 +215,12 @@
 --    the way, the most valuable first when it can't carry them all, and
 --    leaves them in the top chest at the start.  Supplies stay in the last
 --    home, so `mine --resume` can carry on from there (bringing any new
---    chests and fuel from the start's top chest with it).  Resumed from an
---    earlier home (after `mine reset --home N`), it walks out the same
---    way.  On that walk out, in one go, it keeps the valuables it carries
+--    chests from the start's top chest with it, and of its fuel only what
+--    it needs: the tank filled for the trip out and back, and a segment's
+--    work carried).  Resumed from an earlier home (after `mine reset --home
+--    N`, or a restart on the way out), it walks out the same way; without
+--    the fuel to get out to the last home and back, it goes back to the
+--    start for it first (mine.wait: waiting there if there's none).  On that walk out, in one go, it keeps the valuables it carries
 --    on board, takes what's useful from each home it passes (fuel,
 --    torches, chests, wood, the crafting table, as much as fits: the rest
 --    stays there; and bulk blocks, for sealing water and filling holes),
@@ -2500,9 +2503,19 @@ end
 -- (and the next tunnel's turtle).  `room`: slots to leave free (1).
 -- Returns how many it took, and whether any are left to come back for
 -- (the stock doesn't count).
-function takeSupplies(room)
+function takeSupplies(room, fuelNeed)
     local took, stock = 0, home.k > 0 and FUEL_STOCK or 0
     local counts = chestCounts(home.val)
+    -- (the owner, 2026-11-30) `fuelNeed`: fuel items only up to that much fuel, less what it carries (going back out
+    -- from the start, it takes what it needs, not the start's whole stock)
+    local fuelLeft = math.huge
+    if fuelNeed then
+        fuelLeft = fuelNeed
+        for sl = 1, 16 do
+            local it = turtle.getItemDetail(sl)
+            if it and T.FUEL_VALUE[it.name] then fuelLeft = fuelLeft - it.count * T.FUEL_VALUE[it.name] end
+        end
+    end
     local function leaveOf(name, n)
         if not T.fuel[name] then return 0 end
         local leave = math.min(n, stock)
@@ -2513,10 +2526,13 @@ function takeSupplies(room)
         local n = counts[name]
         if isSupply(name) then
             local want = n - leaveOf(name, n)
+            local per = T.fuel[name] and T.FUEL_VALUE[name]
+            if per and fuelNeed then want = math.min(want, math.max(0, math.ceil(fuelLeft / per))) end
             if want > 0 then
                 local before = T.countItem(name)
                 T.restockFrom(home.val, name, before + want, { quiet = true, room = room or 1 })
                 took = took + T.countItem(name) - before
+                if per and fuelNeed then fuelLeft = fuelLeft - (T.countItem(name) - before) * per end
             end
         end
     end
@@ -5064,7 +5080,7 @@ function viaStart(why, need)
     end
     fuelAtStart(outAndBack, why)
     home = homeAt(0)
-    takeSupplies(ROOM + 2)
+    takeSupplies(ROOM + 2, fuelGoal)
     takeKit()
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     refillStocks(working.k)
@@ -5846,7 +5862,10 @@ T.withTool(pickaxe, function()
         local walkOut = resume and job and job.homes > 0 and home.k < job.homes
         unloadOrStop(walkOut and home.k > 0 and "bulk" or nil)   -- (valuables stay on board till then)
         refuel()
-        if not fuelToGoOn() then stop("Not enough fuel to start: put fuel in the top chest.") end
+        -- (resumed at an earlier home: the walk out goes to the start for fuel when it's short, below)
+        if not fuelToGoOn() and not (walkOut and home.k > 0 and waitSupplies) then
+            stop("Not enough fuel to start: put fuel in the start's top chest.")
+        end
         roomAboveChest(home)               -- a home built before chests got room above them
         -- a Geo Scanner in the top chest (or on board): use it
         -- and a bucket (see scoop)
@@ -5873,15 +5892,33 @@ T.withTool(pickaxe, function()
             -- the walk out (and back to the start, should it have to) is
             -- longer than a segment's work: fill the tank for it first
             T.refuelFrom(home.val, 2 * last.z - home.z + T.cfg.fuelMargin + FUEL_WORK)
+            -- (the field, 2026-11-30) resumed at an earlier home (a restart caught it on the walk out) without the fuel
+            -- to get out to the last and back: the fuel is at the start, so it goes there for it first, collecting on
+            -- the way, and walks out from there (it used to stop, asking for fuel in that home, and walk back anyway)
+            local outAndBack = 2 * last.z + T.cfg.fuelMargin + FUEL_WORK
+            if not fuelToGoOn(2 * (last.z - home.z)) and home.k > 0 and waitSupplies then
+                print(string.format("Not enough fuel to get out to home %d from home %d and back: to the start for fuel first.",
+                    last.k, home.k))
+                inTrip = true
+                local lowFuel = T.cfg.lowFuel
+                T.cfg.lowFuel = 1                  -- (the tank keeps enough to get back, as for a haul)
+                if not walkBackCollecting(outAndBack) then stop("The chests at the start are full: no room for what it brings back.") end
+                T.cfg.lowFuel = lowFuel
+                home = homeAt(0)
+                here = home
+                fuelAtStart(outAndBack, "To get back out to home " .. last.k)
+                takeKit()
+                inTrip = false
+            end
             if not fuelToGoOn(2 * (last.z - home.z)) then
-                stop("Not enough fuel to get back out to home " .. last.k .. "."
-                    .. (home.k > 0 and (" Put some in home " .. home.k .. ".") or ""))
+                stop(string.format("Not enough fuel to get back out to home %d: it needs %d and has %s. Put fuel in the start's top chest.",
+                    last.k, home.z + T.cfg.fuelMargin + 2 * (last.z - home.z), tostring(turtle.getFuelLevel())))
             end
             -- on the way, each segment is gone over: water in it is
             -- followed to where it gets in and sealed, and torches it
             -- washed off put back (room left for what that digs)
             inTrip = true
-            takeSupplies(ROOM + 2)
+            takeSupplies(ROOM + 2, home.k == 0 and fuelGoal or nil)
             print(string.format("Out to home %d along the middle of the floor, stopping only where water gets in.", last.k))
             for k = here.k, last.k - 1 do
                 local from = homeAt(k)

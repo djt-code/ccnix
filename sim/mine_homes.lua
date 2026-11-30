@@ -341,3 +341,40 @@ check("(field) ...one load: no trips out again for the rest, which stays in the 
     not logHas("for the rest") and logHas("stay in their homes for the next haul")
     and count(chestAt(-1, 0, 256), "minecraft:diamond") == 0, count(chestAt(-1, 0, 256), "minecraft:diamond") .. " diamonds left in home 16")
 check("back at the start", atStart())
+
+-- 11. (the field, 2026-11-30) a restart caught the turtle on its walk out, at an earlier home, short of the fuel to
+--     get out to the last home and back; the fuel is at the start: it goes back for it (collecting on the way) and
+--     walks out from there.  It used to stop there, asking for fuel in that home, and walk back to the start anyway.
+fresh(8, 128, { bigStart = true })
+withSettings({ ["mine.wait"] = false, ["mine.takeBack"] = false }, function() run("2", "2", "--spacing", "8") end)
+check("four homes, then out of chests", logHas("Built home 4") and logHas("Out of chests"))
+for s = 1, Mine.SIZE do
+    local it = chestAt(-1, 0, 8)[s]
+    if it and it.name == "minecraft:coal" then chestAt(-1, 0, 8)[s] = nil end
+end
+table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = 64 })
+startAt()
+run("reset", "--home", "1")
+FUEL = 58                    -- (enough to walk home from home 1, not to go out to home 4 and back)
+for _, it in ipairs(stock(2, 0)) do table.insert(chestAt(0, 1, 0), it) end
+ONSLEEP = function()           -- (an endless tunnel: out of chests at last, it waits at the start; stopped there)
+    ONSLEEP = nil
+    STOPPED_HERE = true
+    error("Terminated", 0)
+end
+local carried
+ONPRINT = function(line)
+    if carried == nil and line:find("Out to home 4 along", 1, true) then
+        carried = 0
+        for sl = 1, 16 do
+            if Mine.inv[sl] and Mine.inv[sl].name == "minecraft:coal" then carried = carried + Mine.inv[sl].count end
+        end
+    end
+end
+withSettings({ ["mine.takeBack"] = false }, function() run("--resume") end)
+ONPRINT = nil
+check("(the owner) ...from the start it carries only the fuel a segment's work takes, not the start's stock",
+    carried ~= nil and carried <= 8, tostring(carried) .. " coal carried out")
+check("resumed at home 1 short of fuel: back to the start for it, then out to home 4",
+    logHas("to the start for fuel first") and logHas("Back at home 4") and not logHas("Put some in home"),
+    tostring(jobState()))
