@@ -336,11 +336,12 @@
 --    without any.
 --  * Lighting: with torches, it keeps every floor block of the tunnel at
 --    block light 2 or more (mobs spawn at 0, since 1.18), using as few as
---    that takes: one in a niche dug into the wall at floor level every
---    19 blocks or so for a 3-wide tunnel (fewer the narrower), on both
---    walls when it's wider than 9 (wider than about 24, the middle of the
---    floor can't be kept at 2: it says so).  In the niche the torch is out of the
---    tunnel's way; a niche that opens into a cave gets a bulk block under
+--    that takes: one in a niche dug into the wall one row up from the
+--    floor (out of the way of water running along the floor; at floor
+--    level in a tunnel 1 high) every 17 blocks or so for a 3-wide tunnel
+--    (fewer the narrower), on both walls when it's wider than 8 (wider
+--    than about 22, the middle of the floor can't be kept at 2: it says
+--    so).  In the niche the torch is out of the tunnel's way; a niche that opens into a cave gets a bulk block under
 --    it to stand the torch on.  A scan's fetch or a vein can still go
 --    through a niche, or dig the block a torch rests on: it notes that and
 --    puts the torch back afterwards (after the fetch, and at the end of
@@ -663,7 +664,7 @@ segEnd = 0           -- last block of the segment being mined
 -- light 2.
 LIGHT_REACH = 12
 TORCH_KEEP = lights and 64 or 0    -- torches carried (--no-lights: none)
-torchEvery, torchWalls, torchAlong = nil
+torchEvery, torchWalls, torchAlong, TORCH_Y = nil
 
 function setBox()
     X0, X1 = math.min(0, WIDTH - T.sgn(WIDTH)), math.max(0, WIDTH - T.sgn(WIDTH))
@@ -675,17 +676,21 @@ function setBox()
     WALL = WIDTH > 0 and 3 or 1             -- the wall beside the start column
     -- how far along z a torch may be from the darkest floor block: one
     -- wall reaches across the width; two walls meet in the middle
+    -- (the owner, 2026-11-30) the torches one row up from the floor where the tunnel is 2 or more high: out of
+    -- the way of water on the floor, which washes them off; a block further from the floor, so a little closer
     local w = math.abs(WIDTH)
-    local along = LIGHT_REACH - w           -- 1 into the niche, w - 1 across
+    TORCH_Y = math.abs(HEIGHT) >= 2 and Y0 + 1 or Y0
+    local lift = TORCH_Y - Y0
+    local along = LIGHT_REACH - w - lift    -- 1 into the niche, w - 1 across, lift down
     torchWalls = 1
     if along < 3 then
         torchWalls = 2
-        along = math.max(0, LIGHT_REACH - 1 - math.floor((w - 1) / 2))
+        along = math.max(0, LIGHT_REACH - 1 - lift - math.floor((w - 1) / 2))
     end
     torchEvery, torchAlong = 2 * along + 1, along
     -- wider than two walls' torches reach: the middle of the floor stays
     -- dimmer than it aims for (light 2), however close the torches
-    tooWide = torchWalls == 2 and LIGHT_REACH - 1 - math.floor((w - 1) / 2) < 0
+    tooWide = torchWalls == 2 and LIGHT_REACH - 1 - lift - math.floor((w - 1) / 2) < 0
 end
 
 -- Is z where a torch goes?  Every torchEvery blocks, the first lighting
@@ -3055,7 +3060,7 @@ end
 -- (the owner, 2026-11-30: a 6x6 went over each column in 3 lanes, rows 0, 3 and 5, when 2 cover it) With a Geo
 -- Scanner, as few lanes as cover every row, each clearing the row above and below it: rows 1, 4, 7..., and the top
 -- row if the last of those leaves it.  The floor and ceiling, which no lane may run beside, are left to the
--- survey's scans as the walls are; a torch due under a lane is put in from the floor row below it (lightBelow).
+-- survey's scans as the walls are.
 function tightRows(n)
     if n <= 2 then return { n - 1 } end
     local rows = {}
@@ -3157,19 +3162,24 @@ function placeTorch(d)
     return true
 end
 
--- (tightRows) No lane on the floor row: where a torch is due under this lane block, in a torch wall's column, it
--- steps down into the floor row (dug from here), puts it in from there, and steps back up.
-function lightBelow()
-    if not lights or T.pos.y ~= Y0 + 1 or laneAt[T.pos.x .. "," .. Y0] or not torchAt(T.pos.z) then return end
+-- Light from here, or, a row off the torch row (TORCH_Y) in a torch wall's column, from it: a step up or down into
+-- it (dug) and back.  Not where a lane runs along the torch row in this column (it lights from there), unless
+-- `always` (the repair walk, along the floor).
+function lightNear(always)
+    if not lights then return end
+    if T.pos.y == TORCH_Y then return lightHere() end
+    if math.abs(T.pos.y - TORCH_Y) ~= 1 or not torchAt(T.pos.z) then return end
     if not (T.pos.x == 0 or (torchWalls == 2 and T.pos.x == (WIDTH > 0 and X1 or X0))) then return end
-    if not go("down") then return end
+    if not always and laneAt[T.pos.x .. "," .. TORCH_Y] then return end
+    local d = TORCH_Y > T.pos.y and "up" or "down"
+    if not go(d) then return end
     lightHere()
-    go("up")
+    go(d == "up" and "down" or "up")
 end
 
 warnedTorch = false
 function lightHere()
-    if not lights or T.pos.y ~= Y0 or not torchAt(T.pos.z) then return end
+    if not lights or T.pos.y ~= TORCH_Y or not torchAt(T.pos.z) then return end
     local d
     if T.pos.x == 0 then d = WALL
     elseif torchWalls == 2 and T.pos.x == (WIDTH > 0 and X1 or X0) then d = (WALL + 2) % 4
@@ -3773,7 +3783,7 @@ function repair(z1, z2, done, aheadDug)
                             local patch = ok and PATCH[b.name] and not filled[key(neighbour("down"))]
                             if stats.filled > filled0 or patch then marks[#marks + 1] = z end
                         end
-                        lightHere()
+                        lightNear(true)
                         if z ~= to then
                             local wet0 = stats.wet
                             onAlong(dz > 0 and 0 or 2, to)
@@ -4622,8 +4632,7 @@ function digLanes(lanes, z1, z2, opts)
                         return "water", i, z
                     end
                     lightSpawners()        -- (one found above or below)
-                    lightHere()
-                    lightBelow()
+                    lightNear()
                     if opts.save then saveProgress(i, z) end
                     if z ~= to then ok, what = onAlong(ahead and 0 or 2, to) end
                 end

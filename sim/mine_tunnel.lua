@@ -164,7 +164,7 @@ check("an option with no word after it: getopt's message and the usage, nothing 
 setup(stock(8, 128, 64)); features()
 set(-1, 1, 20, ore("minecraft:diamond_ore"))       -- in the wall near home 1
 set(3, 0, 40, ore("minecraft:emerald_ore"))        -- in the wall near home 2
-set(-2, 0, 10, nil); set(-1, -1, 10, nil)          -- a cave behind and under the niche at z=10
+set(-2, 1, 9, nil); set(-1, 0, 9, nil)             -- a cave behind and under the niche at z=9
 remember()
 startAt(); Mine.inv, Mine.files = {}, {}
 FUEL, LOWEST, DRY, SPILLED, TRAVEL_DIGS = 200, 200, 0, 0, 0
@@ -182,13 +182,13 @@ checkHomes(16, 3)
 checkLight(0, 2, -1, 1, 50)
 local niches = {}
 for z = 1, 50 do
-    local b = get(-1, 0, z)
+    local b = get(-1, 1, z)
     if Mine.isTorch(b) then niches[#niches + 1] = z end
 end
-check("torches in wall niches every 19, none on a home", table.concat(niches, ",") == "10,29,49",
+check("torches in wall niches a row up, every 17, none on a home", table.concat(niches, ",") == "9,26,43",
     "at z=" .. table.concat(niches, ","))
-check("the niche over the cave got a block to stand the torch on", get(-1, -1, 10) ~= nil,
-    tostring((get(-1, -1, 10) or {}).name))
+check("the niche over the cave got a block to stand the torch on", get(-1, 0, 9) ~= nil,
+    tostring((get(-1, 0, 9) or {}).name))
 check("back at the start", atStart())
 check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
 check("nothing spilled", (SPILLED or 0) == 0, tostring(SPILLED or 0))
@@ -618,8 +618,8 @@ run("10", "2", "30")
 checkLight(0, 9, -1, 1, 30)
 local left, right = 0, 0
 for z = 1, 30 do
-    if Mine.isTorch(get(-1, 0, z)) then left = left + 1 end
-    if Mine.isTorch(get(10, 0, z)) then right = right + 1 end
+    if Mine.isTorch(get(-1, 1, z)) then left = left + 1 end
+    if Mine.isTorch(get(10, 1, z)) then right = right + 1 end
 end
 check("torches on both walls", left > 0 and left == right, left .. " left, " .. right .. " right")
 check("back at the start", atStart())
@@ -631,9 +631,9 @@ startAt(); Mine.inv, Mine.files = {}, {}
 FUEL, DRY = 1000, 0
 run("3", "3", "20", "--no-lights")
 local placed = 0
-for x = -2, 4 do for z = 1, 20 do
-    if Mine.isTorch(get(x, 0, z)) then placed = placed + 1 end
-end end
+for x = -2, 4 do for y = 0, 1 do for z = 1, 20 do
+    if Mine.isTorch(get(x, y, z)) then placed = placed + 1 end
+end end end
 local _, top = contents(chestAt(0, 1, 0))
 check("no torches placed, all 16 still in the chest", placed == 0 and (top["minecraft:torch"] or 0) == 16,
     placed .. " placed, " .. (top["minecraft:torch"] or 0) .. " in the chest")
@@ -793,13 +793,13 @@ check("mine.map off: nothing is kept in the map", files == 0, files .. " files "
 
 -- 11e. torches knocked off after they're placed: a scan's fetch going
 --      through a niche lit before the scan (gold 4 out level with the
---      z=48 niche, fetched by the scan at z=53), and a vein through the
---      block the z=48 torch hangs on (with and without a scanner; without,
+--      z=43 niche, row 1), and a vein through the
+--      block the z=43 torch hangs on (with and without a scanner; without,
 --      it's found from a lane dug after the torch).  Each torch is put
 --      back, and no floor block is left dark
-local THROUGH = { { -4, 0, 48, "minecraft:gold_ore" } }
-local UNDER = { { -1, 1, 48, "minecraft:iron_ore" }, { -2, 1, 48, "minecraft:iron_ore" },
-                { -2, 0, 48, "minecraft:iron_ore" } }
+local THROUGH = { { -4, 1, 43, "minecraft:gold_ore" } }
+local UNDER = { { -1, 2, 43, "minecraft:iron_ore" }, { -2, 2, 43, "minecraft:iron_ore" },
+                { -2, 1, 43, "minecraft:iron_ore" } }
 for _, case in ipairs({ { "a fetch through a lit niche", true, THROUGH, "TORCHES_DUG" },
                         { "a vein under a torch, with a scanner", true, UNDER, "TORCHES_DROPPED" },
                         { "a vein under a torch, no scanner", false, UNDER, "TORCHES_DROPPED" } }) do
@@ -813,8 +813,8 @@ for _, case in ipairs({ { "a fetch through a lit niche", true, THROUGH, "TORCHES
     local gone = 0
     for _, o in ipairs(case[3]) do if not isOreBlock(get(o[1], o[2], o[3])) then gone = gone + 1 end end
     check(case[1] .. ": the torch was knocked off, and put back", _G[case[4]] == 1
-        and Mine.isTorch(get(-1, 0, 48)) and logHas("1 put back"),
-        "dug " .. TORCHES_DUG .. ", dropped " .. TORCHES_DROPPED .. ", z=48: " .. tostring((get(-1, 0, 48) or {}).name))
+        and Mine.isTorch(get(-1, 1, 43)) and logHas("1 put back"),
+        "dug " .. TORCHES_DUG .. ", dropped " .. TORCHES_DROPPED .. ", z=43: " .. tostring((get(-1, 1, 43) or {}).name))
     check(case[1] .. ": the ore mined", gone == #case[3], gone .. " of " .. #case[3])
     checkLight(0, 2, -1, 1, 60); checkFloor(0, 2, -1, 1, 60)
     check("back at the start", atStart())
@@ -894,7 +894,7 @@ local function wetWalls(withScanner)
     local wetIn = 0
     for x = 0, 2 do for y = 0, 2 do for z = 1, 36 do if isWater(get(x, y, z)) then wetIn = wetIn + 1 end end end end
     local torches = 0
-    for x = -1, 3 do for z = 1, 36 do if Mine.isTorch(get(x, 0, z)) then torches = torches + 1 end end end
+    for x = -1, 3 do for z = 1, 36 do if Mine.isTorch(get(x, 1, z)) then torches = torches + 1 end end end
     check("no water got into the tunnel past the block being dug", INGRESS <= 3,
         INGRESS .. " times water flowed into an open tunnel block")
     check("no torch washed away", WASHED == 0 and torches >= 2, WASHED .. " washed away, " .. torches .. " up")
@@ -1045,7 +1045,7 @@ check("back at the start", atStart())
 dugTunnel()
 Mine.files["mine.job"] = "3 3 48 16 2 active"                -- (dug to 40: rock from 41)
 for _, it in ipairs(stock(512, 320, 192)) do table.insert(chestAt(-1, 0, 16), it) end
-for _, z in ipairs({ 10, 29 }) do set(-1, 0, z, { name = "minecraft:wall_torch", on = "-2,0," .. z }) end
+for _, z in ipairs({ 9, 26 }) do set(-1, 1, z, { name = "minecraft:wall_torch", on = "-2,1," .. z }) end
 Mine.inv[5] = { name = "minecraft:diamond", count = 3 }
 P.x, P.y, P.z, P.d = 0, 0, 16, 3
 Mine.files[".turtlepos"] = "0 0 16 3 flat"
@@ -1121,16 +1121,16 @@ check("followed the flow to the wall and sealed it: no water in the tunnel",
 check("finished", logHas("^Done"))
 
 -- 13k. resumed from the start, out to home 2 through a lit tunnel: the
---      torch at z=29 is gone (its niche empty), and water pours in through
+--      torch at z=26 is gone (its niche empty), and water pours in through
 --      a hole in the ceiling at the far side (x=2, z=22), out of sight of
---      the home's lane, flooding the tunnel and washing away the torch at
---      z=10.  On the way out it follows the water up to the hole and seals
+--      the home's lane, flooding the tunnel (the torch at z=9, a row up,
+--      stays).  On the way out it follows the water up to the hole and seals
 --      it, and once the water's gone puts both torches back
 dugTunnel()
 Mine.files["mine.job"] = "3 3 40 16 2 active"
 for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
 table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
-set(-1, 0, 10, { name = "minecraft:wall_torch", on = "-2,0,10" }); set(-1, 0, 29, nil)
+set(-1, 1, 9, { name = "minecraft:wall_torch", on = "-2,1,9" }); set(-1, 1, 26, nil)
 set(2, 3, 22, { name = "minecraft:water", level = 0 })
 WATERY = true
 flow(2, 3, 22)
@@ -1146,7 +1146,7 @@ local wetAfter = 0
 for x = 0, 2 do for y = 0, 2 do for z = 1, 40 do if isWater(get(x, y, z)) then wetAfter = wetAfter + 1 end end end end
 check("said it's walking out along the middle of the floor", logHas("along the middle of the floor, stopping only where water gets in"))
 check("both torches back, once the water was sealed off",
-    Mine.isTorch(get(-1, 0, 29)) and Mine.isTorch(get(-1, 0, 10)))
+    Mine.isTorch(get(-1, 1, 26)) and Mine.isTorch(get(-1, 1, 9)))
 checkLight(0, 2, -1, 1, 40)
 check("followed the water to the hole in the ceiling and sealed it",
     wetBefore > 5 and wetAfter == 0 and not isWater(get(2, 3, 22)), wetBefore .. " tunnel blocks wet before, " .. wetAfter .. " after")
@@ -1163,7 +1163,7 @@ dugTunnel()
 Mine.files["mine.job"] = "3 3 48 16 2 active"                -- (dug to 40: rock from 41)
 for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
 table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
-for _, z in ipairs({ 10, 29 }) do set(-1, 0, z, { name = "minecraft:wall_torch", on = "-2,0," .. z }) end
+for _, z in ipairs({ 9, 26 }) do set(-1, 1, z, { name = "minecraft:wall_torch", on = "-2,1," .. z }) end
 table.insert(chestAt(-1, 0, 16), { name = "minecraft:cobblestone", count = 20 })
 startAt()
 Mine.files[".turtlepos"] = "0 0 0 0 flat"
@@ -1172,7 +1172,7 @@ run("--resume")
 STOP_AT_DIG = nil
 check("stopped past home 2, at the first block of new tunnel", P.z > 32, "at z=" .. P.z)
 check("left the torches that were up alone: none dug", (TORCHES_DUG or 0) == 0
-    and Mine.isTorch(get(-1, 0, 10)) and Mine.isTorch(get(-1, 0, 29)), tostring(TORCHES_DUG) .. " dug")
+    and Mine.isTorch(get(-1, 1, 9)) and Mine.isTorch(get(-1, 1, 26)), tostring(TORCHES_DUG) .. " dug")
 local _, h1val = contents(chestAt(-1, 0, 16))
 local _, h1bulk = contents(chestAt(0, -1, 16))
 check("home 1's cobblestone moved down into its bulk chest on the way out",
@@ -1189,7 +1189,7 @@ Mine.files["mine.job"] = "3 3 32 16 2 active"
 for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
 table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
 table.insert(chestAt(0, -1, 16), { name = "minecraft:cobblestone", count = 64 })
-for _, z in ipairs({ 10, 29 }) do set(-1, 0, z, { name = "minecraft:wall_torch", on = "-2,0," .. z }) end
+for _, z in ipairs({ 9, 26 }) do set(-1, 1, z, { name = "minecraft:wall_torch", on = "-2,1," .. z }) end
 for x = 0, 2 do for z = 17, 19 do set(x, 0, z, { name = "minecraft:water", level = 0 }) end end
 WATERY = true
 flow(1, 0, 18)
@@ -1233,8 +1233,8 @@ check("10x10: stopped at the end of what's dug, at its first dig", P.z >= 40, "a
 check("10x10: out to home 2 in one straight walk a segment along the middle", Mine.workMoves() < 80,
     Mine.workMoves() .. " moves")
 
--- 13o. the walk out, its torch at z=29 gone, with water getting in through
---      the far wall beside that spot at two places (x=3, z=28 and 31),
+-- 13o. the walk out, its torch at z=26 gone, with water getting in through
+--      the far wall beside that spot at two places (x=3, z=25 and 28),
 --      so sealing one leaves water flowing from the other: standing there
 --      the turtle keeps the water out of its own block, but it would flow
 --      in once it moves on, and into the niche: no torch is put there
@@ -1245,10 +1245,10 @@ Mine.files["mine.job"] = "3 3 32 16 2 active"
 for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
 table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
 table.insert(chestAt(0, -1, 16), { name = "minecraft:cobblestone", count = 64 })
-set(-1, 0, 10, { name = "minecraft:wall_torch", on = "-2,0,10" })
-set(3, 0, 28, { name = "minecraft:water", level = 0 }); set(3, 0, 31, { name = "minecraft:water", level = 0 })
+set(-1, 1, 9, { name = "minecraft:wall_torch", on = "-2,1,9" })
+set(3, 0, 25, { name = "minecraft:water", level = 0 }); set(3, 0, 28, { name = "minecraft:water", level = 0 })
 WATERY, WASHED = true, 0
-flow(3, 0, 28); flow(3, 0, 31)
+flow(3, 0, 25); flow(3, 0, 28)
 settleWater()
 startAt()
 Mine.files[".turtlepos"] = "0 0 0 0 flat"
@@ -1257,8 +1257,8 @@ run("--resume")
 WATERY = false
 check("water beside a torch spot: no torch put where the water washed it away", (WASHED or 0) == 0,
     tostring(WASHED) .. " washed")
-check("... and the torch there once the water was seen to", Mine.isTorch(get(-1, 0, 29)),
-    tostring((get(-1, 0, 29) or {}).name))
+check("... and the torch there once the water was seen to", Mine.isTorch(get(-1, 1, 26)),
+    tostring((get(-1, 1, 26) or {}).name))
 check("finished", logHas("^Done"))
 
 -- 13p. the walk out over a crevasse an older run bridged one block wide
@@ -1274,7 +1274,7 @@ local function bridged(water)
     Mine.files["mine.job"] = "3 3 32 16 2 active"
     for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
     table.insert(chestAt(0, -1, 16), { name = "minecraft:cobblestone", count = 64 })
-    for _, z in ipairs({ 10, 29 }) do set(-1, 0, z, { name = "minecraft:wall_torch", on = "-2,0," .. z }) end
+    for _, z in ipairs({ 9, 26 }) do set(-1, 1, z, { name = "minecraft:wall_torch", on = "-2,1," .. z }) end
     for z = 20, 25 do
         set(0, -1, z, { name = "minecraft:cobblestone" })
         for x = 1, 2 do for y = -4, -1 do set(x, y, z, nil) end end
@@ -1315,7 +1315,7 @@ EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond
 for _, it in ipairs(stock(2, 64, 16)) do table.insert(chestAt(0, 1, 0), it) end
 table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
 table.insert(chestAt(0, -1, 64), { name = "minecraft:cobblestone", count = 64 })
-for _, z in ipairs({ 19, 38, 57, 83, 102, 121 }) do set(-1, 0, z, { name = "minecraft:wall_torch", on = "-2,0," .. z }) end
+for _, z in ipairs({ 9, 26, 43, 60, 77, 94, 111 }) do set(-1, 1, z, { name = "minecraft:wall_torch", on = "-2,1," .. z }) end
 WATERY = true
 for _, p in ipairs({ { 3, 0, 96 }, { 3, 1, 96 }, { 3, 0, 97 } }) do set(p[1], p[2], p[3], { name = "minecraft:water", level = 0 }) end
 for _, p in ipairs({ { 3, 0, 96 }, { 3, 1, 96 }, { 3, 0, 97 } }) do flow(p[1], p[2], p[3]) end
@@ -1439,7 +1439,7 @@ check("found the water from the ceiling, followed it up and sealed the hole",
     wetBefore > 3 and wetAfter == 0 and not isWater(get(1, 3, 8)),
     wetBefore .. " floor blocks wet before, " .. wetAfter .. " tunnel blocks after")
 local torches = 0
-for x = -1, 3 do for z = 1, 40 do if Mine.isTorch(get(x, 0, z)) then torches = torches + 1 end end end
+for x = -1, 3 do for z = 1, 40 do if Mine.isTorch(get(x, 1, z)) then torches = torches + 1 end end end
 check("no torch washed away after the resume, and they're all up", WASHED == 0 and torches >= 2,
     WASHED .. " washed away, " .. torches .. " up")
 check("tunnel clear", leftIn(0, 2, 0, 2, 1, 40) == 0, leftIn(0, 2, 0, 2, 1, 40) .. " blocks left")
