@@ -27,7 +27,8 @@
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
-local run = Mine.runner(PROJ)
+local runMine = Mine.runner(PROJ)
+local run              -- (below: with mine.takeBack off)
 local P = Mine.P
 local get, set, chest, ore, chestAt = Mine.get, Mine.set, Mine.chest, Mine.ore, Mine.chestAt
 local setup, features, remember, stock = Mine.setup, Mine.features, Mine.remember, Mine.stock
@@ -40,14 +41,27 @@ local flow, settleWater, isWater, isOreBlock = Mine.flow, Mine.settleWater, Mine
 --------------------------------------------------------------------------
 -- Scenarios
 --------------------------------------------------------------------------
--- Run fn with these settings (the rest at their defaults).
+-- Run fn with these settings (the rest at their defaults).  (ADR-0028)
+-- These scenarios run one world through many runs, putting things in the
+-- homes' chests by hand between them and reading the chests after:
+-- mine.takeBack and mine.ledger are off unless chosen, as they were
+-- written (sim/mine_gather.lua and mine_homes.lua have them on).
 local function withSettings(chosen, fn)
     local defaults = {}
     settings = { define = function(name, o) defaults[name] = o.default end,
-                 get = function(name) if chosen[name] ~= nil then return chosen[name] end return defaults[name] end,
+                 get = function(name)
+                     if chosen[name] ~= nil then return chosen[name] end
+                     if name == "mine.takeBack" or name == "mine.ledger" then return false end
+                     return defaults[name]
+                 end,
                  set = function() end, save = function() end }
     fn()
     settings = nil
+end
+run = function(...)
+    if settings ~= nil then return runMine(...) end
+    local a = table.pack(...)
+    withSettings({}, function() runMine(table.unpack(a, 1, a.n)) end)
 end
 -- mine as before it waited for supplies (mine.wait off): it stops when out of chests or fuel
 local function runNoWait(...)

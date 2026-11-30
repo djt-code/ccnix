@@ -12,6 +12,8 @@ Usage:  mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here]
             shuttle the valuables in the homes back to the start, as many trips as it takes
         mine haul --supplies
             ...and the supplies in the last home too
+        mine gather
+            go back to where it found wood, gather it, and craft chests at the last home
         mine reset
             back to the last home it built, after a Ctrl+T or restart (to the start, when the tunnel is finished)
         mine reset --to-start
@@ -19,7 +21,7 @@ Usage:  mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here]
         mine reset --here
             turtle was put back at the start by hand
         mine where
-            where it is along the tunnel: at which home, or between which two; the tunnel's homes (it reads the saved job and position, so it works while mine runs, as a service say)
+            where it is along the tunnel: at which home, or between which two; the tunnel's homes, and what each home's chest held (it reads the saved job and position, so it works while mine runs, as a service say)
 
 --origin gives the world cell of the start (what F3 shows for the block the turtle stands in) and the compass way it faces, north, east, south or west (left out, it is worked out from a Geo Scanner scan), for a run from the start.  The map then knows where it is in the world (T.toWorld, T.toLocal), for claude and the other programs.  GPS overrides it, with a warning, where they disagree.
 
@@ -39,6 +41,7 @@ It keeps going rather than stopping (each a setting):
  * A home's chest that fills grows into a double chest: a second chest put beside it joins it (only from chests to spare beyond the next home's two).  When a haul empties a grown valuables chest, its second chest is picked up again, so homes use as few chests as they can.
  * A home's valuables chest full with nothing to grow it: the turtle hauls every home's valuables to the start (as many trips as it takes), goes straight back out and carries on (`sysctl mine.haul=false` stops instead).  Only the start's chest being full stops it.  `sysctl mine.haulEvery=N` hauls after every N homes too: one load (what doesn't fit on board waits in its home for the next haul), as each trip is twice the tunnel's length.  On the walk back it tops up its fuel from each home's stock, a full inventory leaving its cheapest stack in that home to make room.
  * A bulk chest full with nothing to grow it: what doesn't fit is thrown on the floor behind the home (it despawns), and the run goes on.
+ * Out of chests for the next home, with a crafting table at hand: it first goes back to where it found wood (see Gathering), crafts what it brings into chests, and carries on (`sysctl mine.gather=false` doesn't).
  * Out of chests for the next home, or of fuel: it goes back to the start (hauling on the way, and taking fuel from the homes it passes), says what it needs (and tells the player, with mine.report), and looks in the top chest every minute until it's there, then goes back out and on (`sysctl mine.wait=false` stops instead).
  * A finished tunnel brings its last home's supplies (chests, fuel, torches, wood, the crafting table) back to the start, for the next tunnel; one that stopped leaves them there for `--resume`.
 

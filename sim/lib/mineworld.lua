@@ -1078,10 +1078,18 @@ end
 Mine.FUEL_STOCK = 8
 function Mine.checkHomes(sp, count)
     local bad = {}
+    -- (ADR-0028) the homes whose valuables chest mine took back, by its ledger: the bulk chest stays, the wall is filled
+    local gone = {}
+    for line in (Mine.files["mine.ledger"] or ""):gmatch("[^\n]+") do
+        local k = line:match("^(%d+) gone$")
+        if k then gone[tonumber(k)] = true end
+    end
     for h = 1, count do
         local z = h * sp
         local wall, floor = chestAt(-1, 0, z), chestAt(0, -1, z)
-        if not (wall and floor) then bad[#bad + 1] = "home " .. h .. " missing a chest"
+        if gone[h] and h < count and floor and not wall then
+            if get(-1, 0, z) == nil then bad[#bad + 1] = "home " .. h .. "'s wall left open where its chest was" end
+        elseif not (wall and floor) then bad[#bad + 1] = "home " .. h .. " missing a chest"
         else
             local _, wn = Mine.contents(wall)
             for name, n in pairs(wn) do
