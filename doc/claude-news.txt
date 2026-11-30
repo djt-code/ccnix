@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.66.0
+-- The owner: the turtles' lighting is too busy (a lantern on every fence post of a bridge over lava); balance looks with the light level.
+Lighting is design now, not a count. The light-an-area skill is rewritten: read it before you light anything. In the nether, light 12 everywhere by lights alone needs one within 3 steps of every cell, which looks busy: make walkways and open floors spawn-proof by their blocks (bottom slabs, right-way-up stairs, carpets indoors) and place few lights in a rhythm (lamp posts at corners and crossings, one even spacing, flush lights in a pattern). Never a light on every post.
+T.darkCells' line now says what the dark cells stand on (info.floors): a bottom slab, a carpet or a right-way-up stair there stops spawning with no light at all.
 == 0.65.0
 -- The owner: the 6x6's homes kept double chests with 25 stacks in them, a single chest's worth.
 mine, leaving a home whose valuables chest grew into a double chest, tidies it and, when its stacks fit in one chest, moves them all into the home's own half and takes the other chest along (the wall filled). A walk back does the same where it has room aboard for the chest.
