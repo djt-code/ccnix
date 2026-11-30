@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.65.0
+-- The owner: the 6x6's homes kept double chests with 25 stacks in them, a single chest's worth.
+mine, leaving a home whose valuables chest grew into a double chest, tidies it and, when its stacks fit in one chest, moves them all into the home's own half and takes the other chest along (the wall filled). A walk back does the same where it has room aboard for the chest.
+
 == 0.64.1
 -- The owner: a 6x6 dug each column in 3 lanes (rows 0, 3, 5) when 2 cover it; torches a row up, out of the water on the floor.
 mine with a Geo Scanner digs each column in as few lanes as cover its rows (rows 1, 4, 7...; a 6x6 in 2, not 3), leaving the floor and ceiling to the scans as it does the walls: holes the scans show in the floor are filled, water or lava in the floor or ceiling sealed.

@@ -235,8 +235,11 @@ local function inspectAt(x, y, z)
     local tags = {}
     if b.tags then for t in pairs(b.tags) do tags[t] = true end end
     if b.name:find("_ore$") then tags["c:ores"] = true end
-    return true, { name = b.name, state = { level = b.level, waterlogged = b.waterlogged }, tags = tags }
+    local state = { level = b.level, waterlogged = b.waterlogged }
+    if b.inv and b.name == "minecraft:chest" then state.type = b.type or "single" end
+    return true, { name = b.name, state = state, tags = tags }
 end
+Mine.inspectAt = inspectAt
 
 -- Gravel and sand above (x,y,z) fall into it once it's empty.
 local function gravity(x, y, z)
@@ -534,15 +537,23 @@ function Mine.bigChest(items)
     return b
 end
 
+-- Which half comes first is the game's rule (ChestBlock, DoubleBlockCombiner): a chest placed with its partner
+-- clockwise of its facing (a turtle's right turn, d + 1) is the "left" one, the partner "right"; the "right" half's
+-- slots are 1-27.  A single chest that becomes the second half has its stacks in 28-54 from then on.
 local function placeChestBlock(x, y, z)
     local f = (P.d + 2) % 4
     local c = { name = "minecraft:chest", inv = {}, facing = f }
-    for _, side in ipairs({ (f + 1) % 4, (f + 3) % 4 }) do
+    for i, side in ipairs({ (f + 1) % 4, (f + 3) % 4 }) do
         local px, pz = x + M.DX[side], z + M.DZ[side]
         local b = get(px, y, pz)
         if b and b.name == "minecraft:chest" and b.inv and b.facing == f and not b.pair then
-            c.inv, c.half, c.pair = b.inv, 2, { px, y, pz }
-            b.half, b.pair = 1, { x, y, z }
+            c.inv, c.pair, b.pair = b.inv, { px, y, pz }, { x, y, z }
+            if i == 1 then
+                c.half, c.type, b.half, b.type = 2, "left", 1, "right"
+            else
+                c.half, c.type, b.half, b.type = 1, "right", 2, "left"
+                for s = SIZE, 1, -1 do b.inv[s + SIZE], b.inv[s] = b.inv[s], nil end
+            end
             SIZES[b.inv] = 2 * SIZE
             break
         end
@@ -567,7 +578,7 @@ local function digChest(x, y, z, b)
         if b.half == 1 then                  -- the other half's slots are its own now
             for s = 1, SIZE do c[s], c[s + SIZE] = c[s + SIZE], nil end
         end
-        other.half, other.pair = nil, nil
+        other.half, other.pair, other.type = nil, nil, nil
         SIZES[c] = nil
     end
     set(x, y, z, nil)

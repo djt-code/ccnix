@@ -70,7 +70,10 @@
 --  * A home's chest that fills grows into a double chest: a second chest
 --    put beside it joins it (only from chests to spare beyond the next
 --    home's two).  When a haul empties a grown valuables chest, its second
---    chest is picked up again, so homes use as few chests as they can.
+--    chest is picked up again, so homes use as few chests as they can; and
+--    leaving a home (or passing it on a walk back with room aboard), a
+--    grown valuables chest whose stacks fit in one chest is tidied into
+--    the home's own half and its second chest taken along.
 --  * A home's valuables chest full with nothing to grow it: the turtle
 --    hauls every home's valuables to the start (as many trips as it
 --    takes), goes straight back out and carries on (`sysctl
@@ -1110,7 +1113,7 @@ filled = {}          -- blocks it has put back where it dug (floors, seals, ches
 fillerDry = false    -- no filler on board, at its home or behind: don't go looking again till it unloads
 fillerKeep = FILLER_KEEP  -- FILLER_KEEP_WET once water has used it up
 stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, homes = 0, fetched = 0, wet = 0,
-          wood = 0, lava = 0, grown = 0, pickedUp = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
+          wood = 0, lava = 0, grown = 0, pickedUp = 0, shrunk = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0 }
@@ -2572,22 +2575,8 @@ function pickUpGrown(h)
     end
     local dug = false
     if next(chestCounts("front")) == nil then
-        -- a block to fill the wall with, from the bulk chest below
-        if T.countItem(function(n) return FILLER[n] end) == 0 and containerOn(h.bulk) then
-            restockSet(h.bulk, FILLER, 1)
-        end
-        alongAxis("z", z)
-        T.face(h.face)
-        local ok, data = look(h.face)
-        if ok and data.name == GROW_CHEST and digChestAt(h.face, HOME_AREA .. h.k .. " chest2") then
-            dug = true
-            putFiller(h.face)
-            grown[h.k].val = nil
-            saveGrown()
-            stats.pickedUp = stats.pickedUp + 1
-        end
-        alongAxis("z", h.z)
-        T.face(h.face)
+        dug = digGrown(h, z)
+        if dug then stats.pickedUp = stats.pickedUp + 1 end
     end
     for _, name in ipairs(tables.sortedKeys(taken)) do       -- back in, into the chest that's left
         local n = taken[name]
@@ -2604,6 +2593,76 @@ function pickUpGrown(h)
     end
     turtle.select(1)
     return dug
+end
+
+-- Dig the second chest of home h's valuables chest, at z (its half empty: a dug half spills its own stacks), and
+-- fill the wall.  The turtle starts and ends at the home, facing its wall.  True if it was dug.
+function digGrown(h, z)
+    -- a block to fill the wall with, from the bulk chest below
+    if T.countItem(function(n) return FILLER[n] end) == 0 and containerOn(h.bulk) then
+        restockSet(h.bulk, FILLER, 1)
+    end
+    alongAxis("z", z)
+    T.face(h.face)
+    local dug = false
+    local ok, data = look(h.face)
+    if ok and data.name == GROW_CHEST and digChestAt(h.face, HOME_AREA .. h.k .. " chest2") then
+        dug = true
+        putFiller(h.face)
+        grown[h.k].val = nil
+        saveGrown()
+    end
+    alongAxis("z", h.z)
+    T.face(h.face)
+    return dug
+end
+
+-- (the owner, 2026-11-30: a 6x6's homes kept double chests holding 25 stacks, a single chest's worth, the slots
+-- scattered over both halves by the supplies taken out of them) Leaving home h for the next, its valuables chest
+-- grown into a double chest: tidied, and if what's in it fits in one chest, it's all moved into the home's own half
+-- and the second chest dug and carried on (a supply for the homes ahead), the wall filled.  Which half holds slots
+-- 1-27 is in the home chest's block state: the "right" one's (the game puts it first); with no "left" or "right"
+-- there (another kind of chest), it stays double.  The turtle starts and ends at the home, facing its valuables chest,
+-- with room aboard for the chest.  True if it shrank.
+function shrinkGrown(h)
+    local z = grown[h.k] and grown[h.k].val
+    if type(z) ~= "number" or h.val ~= "front" then return false end
+    T.face(h.face)
+    local size = containerSize("front")
+    if size < 2 * CHEST_SLOTS then return false end
+    local ok, data = look(h.face)
+    local kind = ok and data.state and data.state.type
+    if kind ~= "left" and kind ~= "right" then return false end
+    if T.freeSlots() == 0 and not T.selectItem(function(n, it) return n == GROW_CHEST and it.count < 64 end) then
+        return false
+    end
+    T.compactContainer("front")
+    local chest = peripheral.wrap("front")
+    local self = peripheral.getName(chest)
+    local half = math.floor(size / 2)
+    local items = chest.list()
+    local stacks = 0
+    for _ in pairs(items) do stacks = stacks + 1 end
+    if stacks > half then return false end
+    local lo = kind == "right" and 1 or half + 1           -- the home's own half
+    local hi = lo + half - 1
+    local free = {}
+    for s = lo, hi do if not items[s] then free[#free + 1] = s end end
+    for s = 1, size do
+        local it = items[s]
+        if it and (s < lo or s > hi) then
+            local to = table.remove(free, 1)
+            if not to or chest.pushItems(self, s, it.count, to) ~= it.count then return false end
+        end
+    end
+    for s in pairs(chest.list()) do
+        if s < lo or s > hi then return false end           -- (something left in the other half: it stays double)
+    end
+    if not digGrown(h, z) then return false end
+    T.compactContainer("front")
+    stats.shrunk = stats.shrunk + 1
+    print(string.format("Home %d's valuables chest is a single chest again (%d stacks); took the other back.", h.k, stacks))
+    return true
 end
 
 function refuel() T.refuelFrom(home.val, fuelGoal + home.z) end
@@ -2994,6 +3053,8 @@ function advance(tries)
     local built = false
     while true do
         local took, more = takeSupplies()
+        -- leaving this home for good: its valuables chest back to a single chest, if what's in it fits
+        if not more and home.k > 0 then shrinkGrown(home) end
         if home.k > 0 and containerOn(home.val) then noteChest(home) end
         alongAxis("z", next.z)
         if not built then
@@ -5220,7 +5281,7 @@ function walkBackCollecting(keep)
                 end
                 local left = collect("front")
                 if left > 0 then leftBehind[k] = left end
-                if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) end
+                if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) else shrinkGrown(h) end
                 noteChest(h)
                 if left == 0 and takeable then takeBack(h) end
             end
@@ -6280,6 +6341,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.lava > 0 and string.format(" Burned %d lava sources for fuel.", stats.lava) or "")
     .. (stats.grown > 0 and string.format(" Grew %d home chests into double chests.", stats.grown) or "")
     .. (stats.pickedUp > 0 and string.format(" Picked up %d emptied ones.", stats.pickedUp) or "")
+    .. (stats.shrunk > 0 and string.format(" Made %d double valuables chests single again on leaving their homes.",
+        stats.shrunk) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
     .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
