@@ -48,6 +48,14 @@ local function get(x, y, z)
     local b = W[k(x, y, z)]
     if b ~= nil then return b or nil end
     if z < 1 then return nil end                    -- open space behind the tunnel face
+    if STRIP then                                   -- a strip of a real world, read as it's reached (Mine.strip)
+        local s = STRIP
+        if x >= s.x0 and x <= s.x1 and y >= s.y0 and y <= s.y1 and z <= s.z1 then
+            local i = string.byte(s.bytes, ((z - 1) * s.ny + (y - s.y0)) * s.nx + (x - s.x0) + 1)
+            local p = s.blocks[i]
+            return p and { name = p.name, level = p.level, waterlogged = p.waterlogged } or nil
+        end
+    end
     if MIXED_ROCK then
         local px, py, pz = math.floor(x / 3), math.floor(y / 3), math.floor(z / 4)
         local h = (px * 73 + py * 37 + pz * 19) % 11
@@ -80,6 +88,9 @@ local DROP = {
 -- lapis 4-9 and redstone 4-5 taken at their middle (the sim has no luck)
 local DROP_COUNT = { ["minecraft:clay"] = 4, ["minecraft:copper_ore"] = 3, ["minecraft:lapis_ore"] = 6,
                      ["minecraft:redstone_ore"] = 4 }
+DROP["minecraft:gold_ore"] = "minecraft:raw_gold"
+-- What a pickaxe digs and gets nothing for: lichen needs shears, a cobweb shears or a sword
+local NO_DROP = { ["minecraft:glow_lichen"] = true, ["minecraft:cobweb"] = true, ["minecraft:budding_amethyst"] = true }
 local FALLS = { ["minecraft:gravel"] = true, ["minecraft:sand"] = true, ["minecraft:red_sand"] = true,
                 ["minecraft:suspicious_sand"] = true, ["minecraft:suspicious_gravel"] = true }
 -- A torch block: standing (minecraft:torch) or, hung on a wall, as the
@@ -94,6 +105,7 @@ Mine.SIZE = SIZE
 -- The start (chests above and below), with the top one stocked.
 function Mine.setup(stock)
     for key in pairs(W) do W[key] = nil end
+    STRIP = nil
     -- a new start of the computer for the map (tl.world): what it kept in
     -- memory and who was listening go, as the disk does with Mine.files = {}
     -- (its folders too)
@@ -167,6 +179,43 @@ function Mine.terrain(path)
         end
     end
     return wet, ores
+end
+
+-- A long strip of a real world (a script outside the repo writes it: one byte a block, z outermost, then y, then
+-- x, over the box `meta.box` = { x0, x1, y0, y1, 1, z1 }, `meta.palette` naming each byte, 0 air), read as the
+-- turtle reaches it rather than set block by block: the cells it changes go into the world as ever.  After
+-- Mine.setup, which forgets it.
+function Mine.strip(metaPath, binPath)
+    local meta = dofile(metaPath)
+    local f = assert(io.open(binPath, "rb"))
+    local bytes = f:read("a")
+    f:close()
+    local x0, x1, y0, y1, _, z1 = table.unpack(meta.box)
+    local blocks = {}
+    for i, entry in pairs(meta.palette) do
+        local parts = {}
+        for part in entry:gmatch("[^:]+") do parts[#parts + 1] = part end
+        local b = { name = parts[1] .. ":" .. parts[2] }
+        if parts[3] == "w" then b.waterlogged = true
+        elseif parts[3] then b.level = tonumber(parts[3]) end
+        blocks[i] = b
+    end
+    STRIP = { bytes = bytes, blocks = blocks, x0 = x0, x1 = x1, y0 = y0, y1 = y1, z1 = z1,
+              nx = x1 - x0 + 1, ny = y1 - y0 + 1 }
+end
+
+-- Every chest in the world, once each (a double chest's halves share one): { x, y, z, inv } by where it is.
+function Mine.chests()
+    local out, seen = {}, {}
+    for key, b in pairs(W) do
+        if b and b.inv and not seen[b.inv] then
+            seen[b.inv] = true
+            local x, y, z = key:match("(-?%d+),(-?%d+),(-?%d+)")
+            out[#out + 1] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), inv = b.inv }
+        end
+    end
+    table.sort(out, function(a, b) return a.z < b.z or (a.z == b.z and (a.y < b.y or (a.y == b.y and a.x < b.x))) end)
+    return out
 end
 
 function Mine.remember()
@@ -470,7 +519,8 @@ Mine.chestAt = chestAt
 -- 27 slots (half 1: 1-27, half 2: 28-54): dug, a chest spills its own onto
 -- the ground (CHEST_SPILLED counts them) and the turtle gets the chest.
 local SIZES = setmetatable({}, { __mode = "k" })
-local function sizeOf(c) return SIZES[c] or SIZE end
+-- (CHEST_SLOTS: every chest that big, so none fills: a run that leaves full chests in place and carries on)
+local function sizeOf(c) return CHEST_SLOTS or SIZES[c] or SIZE end
 Mine.sizeOf = sizeOf
 -- A chest of 54 slots, as a double chest a player put there (at the start, say).
 function Mine.bigChest(items)
@@ -548,8 +598,11 @@ local function dig(x, y, z)
     LAST_DUG = k(x, y, z)
     if TRAVELLING then TRAVEL_DIGS = (TRAVEL_DIGS or 0) + 1 end
     DIGS = (DIGS or 0) + 1
-    if b.name ~= "minecraft:glow_lichen" then                    -- (lichen needs shears)
-        M.addItem(Mine, DROP[b.name] or b.name, DROP_COUNT[b.name] or 1)
+    if not NO_DROP[b.name] then
+        -- (a deepslate ore drops what its stone one does)
+        local as = DROP[b.name] and b.name or b.name:gsub("^minecraft:deepslate_(.+_ore)$", "minecraft:%1")
+        M.addItem(Mine, DROP[as] or b.name, DROP_COUNT[as] or 1)
+        if DUG then DUG[DROP[as] or b.name] = (DUG[DROP[as] or b.name] or 0) + (DROP_COUNT[as] or 1) end
     end
     gravity(x, y, z)
     if WATERY or LAVA_FLOWS then flow(x, y, z); waterStep() end
@@ -1032,16 +1085,32 @@ function Mine.checkLight(x0, x1, fy, z1, z2)
 end
 
 -- Ore within 4 of the first tunnel mined, ore beyond left.
+-- (ADR-0029: a vein that has a block within reach is followed to its end; ore on its own beyond reach stays)
 function Mine.checkOres()
     local mined, kept, wrong = 0, 0, {}
+    local at, inVein = {}, {}
+    for i, o in ipairs(ORES) do at[k(o.x, o.y, o.z)] = i end
     for _, o in ipairs(ORES) do
-        local reach = math.max(-o.x, o.x - 2, 0) <= 4 and math.max(-o.y, o.y - 2, 0) <= 4
+        if math.max(-o.x, o.x - 2, 0) <= 4 and math.max(-o.y, o.y - 2, 0) <= 4 and not inVein[k(o.x, o.y, o.z)] then
+            local queue = { o }
+            inVein[k(o.x, o.y, o.z)] = true
+            while #queue > 0 do
+                local p = table.remove(queue)
+                for _, d in ipairs(M.SIDES6) do
+                    local nk = k(p.x + d[1], p.y + d[2], p.z + d[3])
+                    if at[nk] and not inVein[nk] then inVein[nk] = true; queue[#queue + 1] = ORES[at[nk]] end
+                end
+            end
+        end
+    end
+    for _, o in ipairs(ORES) do
+        local reach = inVein[k(o.x, o.y, o.z)]
         local gone = not isOreBlock(get(o.x, o.y, o.z))
         if reach and gone then mined = mined + 1
         elseif not reach and not gone then kept = kept + 1
         else wrong[#wrong + 1] = k(o.x, o.y, o.z) .. (gone and " mined" or " left") end
     end
-    M.check("ore in reach mined, beyond reach left", #wrong == 0,
+    M.check("ore in reach mined, with its whole vein; beyond reach left", #wrong == 0,
         mined .. " mined, " .. kept .. " left beyond reach" .. (#wrong > 0 and ("; wrong: " .. table.concat(wrong, " ")) or ""))
 end
 

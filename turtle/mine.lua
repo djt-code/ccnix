@@ -440,6 +440,10 @@ waitSupplies = false ~= T.setting("mine.wait", true, "Out of chests or fuel: wai
 useLedger = false ~= T.setting("mine.ledger", true, "Pass a home without reading its chest when mine's ledger says there's nothing there for it (false: read every chest)")
 takeBackOn = false ~= T.setting("mine.takeBack", true, "On the walk back, take back the valuables chest of a home left with nothing but its fuel stock (not the last home's)")
 gatherOn = false ~= T.setting("mine.gather", true, "Out of chests: gather wood from the places it found some, and craft chests, before waiting at the start")
+-- (ADR-0029)
+QUOTA_RATIO = tonumber(T.setting("mine.quota", 1, "Of each kind of ore but coal, fetch at most this many times the coal ore found (0: fetch every ore)")) or 1
+bulkEveryArg = tonumber(T.setting("mine.bulkEvery", 0, "A bulk chest at every Nth home, for filler (0: about every 128 blocks); the excess bulk is thrown away")) or 0
+bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
 doReset = args[1] == "reset"
 doHaul = args[1] == "haul"
@@ -742,12 +746,73 @@ function updateWoodNeed(atHome)
     woodNeed = (canCraft or onBoard) and math.max(0, WOOD_HOMES * 18 - 8 * chests - planks) or 0
 end
 
--- Diamonds and coal a scan shows are mined however far out, as long as
--- they're in the scan, and their veins followed to the end: diamonds for
--- their worth, coal because the turtle runs on it, and wood while it's
--- wanted, for chests and torches.
-function goesFar(name)
-    return text.contains(name, "diamond") or text.contains(name, "coal") or (woodNeed > 0 and isWoodBlock(name))
+-- (ADR-0029, the owner) Ore a scan shows is mined however far out, as long
+-- as it's in the scan, and its vein followed to the end, while its kind is
+-- within the quota (quotaAllows); and wood while it's wanted, for chests
+-- and torches.  (Before: only diamonds and coal went past SCAN_REACH.)
+function goesFar(name, tags)
+    if woodNeed > 0 and isWoodBlock(name) then return true end
+    return isOre({ name = name, tags = tags }) and quotaAllows(name)
+end
+
+-- (ADR-0029, the owner) The fetch quota.  Of each kind of ore but coal,
+-- the blocks dug outside the tunnel stay within QUOTA_RATIO (mine.quota)
+-- times the coal ore dug so far (anywhere: coal is coal), plus QUOTA_BASE
+-- (D1: so a run's first diamonds aren't passed by for want of coal).  Ore
+-- in the tunnel, and in its walls (one out), is dug whatever the quota.
+-- Counted from every dig (turtlelib tells its listeners what each one
+-- took), and kept in QUOTA_FILE so a resume goes on with the counts.
+QUOTA_FILE = T.dataPath("mine.quota")
+QUOTA_BASE = 16
+quota = { coal = 0, kinds = {} }
+quotaDirty = false
+
+-- The kind an ore counts as: a deepslate ore as its stone one.
+function oreKind(name) return text.replace(name, ":deepslate_", ":") end
+
+function isCoalOre(name) return text.contains(name, "coal") and isOre({ name = name }) end
+
+function quotaAllows(name)
+    if QUOTA_RATIO <= 0 or isCoalOre(name) or not isOre({ name = name }) then return true end
+    return (quota.kinds[oreKind(name)] or 0) < QUOTA_RATIO * quota.coal + QUOTA_BASE
+end
+
+-- A dig (turtlelib's event): coal ore anywhere, other ore outside the tunnel.
+function countDig(e)
+    if e.kind ~= "dig" or not e.was or not isOre({ name = e.was }) then return end
+    if isCoalOre(e.was) then
+        quota.coal = quota.coal + 1
+    elseif not inBox(e) then
+        local k = oreKind(e.was)
+        quota.kinds[k] = (quota.kinds[k] or 0) + 1
+    else
+        return
+    end
+    quotaDirty = true
+end
+
+function saveQuota()
+    if not quotaDirty then return end
+    local lines = { "coal " .. quota.coal }
+    for _, k in ipairs(tables.sortedKeys(quota.kinds)) do lines[#lines + 1] = k .. " " .. quota.kinds[k] end
+    fileio.write(QUOTA_FILE, table.concat(lines, "\n") .. "\n")
+    quotaDirty = false
+end
+
+function loadQuota()
+    local q = { coal = 0, kinds = {} }
+    for _, line in ipairs(text.lines(fileio.read(QUOTA_FILE) or "")) do
+        local w = text.words(line)
+        if w[2] and scan.isUnsigned(w[2]) then
+            if w[1] == "coal" then q.coal = tonumber(w[2]) else q.kinds[w[1]] = tonumber(w[2]) end
+        end
+    end
+    return q
+end
+
+function clearQuota()
+    if fs.exists(QUOTA_FILE) then fs.delete(QUOTA_FILE) end
+    quota, quotaDirty = { coal = 0, kinds = {} }, false
 end
 
 --------------------------------------------------------------------------
@@ -1752,12 +1817,12 @@ end
 
 -- The block in direction d is ore: dig into it, look all round, follow
 -- any more ore, then come back.  Ore is followed within reach (and
--- within the scan, fetching what one found); diamond and coal further:
--- anywhere a scan saw, and from such a block on to the next however far
--- out, so their veins are followed to the end.
+-- within the scan, fetching what one found), and (ADR-0029) further:
+-- anywhere a scan saw, and from an ore block on to the next however far
+-- out, so the vein comes out whole, while its kind is within the quota.
 function mineVein(d)
     local ok0, data0 = look(d)
-    local far = ok0 and goesFar(data0.name)
+    local far = ok0 and goesFar(data0.name, data0.tags)
     if #trail == 0 then stats.veins = stats.veins + 1 end
     if not go(d) then return end
     stats.ore = stats.ore + 1
@@ -1786,7 +1851,8 @@ function mineVein(d)
         local ok, data = look(e)
         if ok then noteFind(neighbour(e), data.name) end
         if not ok then opened[key(neighbour(e))] = true
-        elseif isTarget(data) and (near or goesFar(data.name)) then mineVein(e)
+        elseif isTarget(data) and (near or goesFar(data.name, data.tags))
+                and (quotaAllows(data.name) or outside(neighbour(e)) <= 1) then mineVein(e)
         elseif FLUID[data.name] or waterIn(data) then seal(e); wet = true
         end
     end
@@ -2182,6 +2248,7 @@ end
 -- limits it to "bulk", or makes it "everything".  Returns true if
 -- everything fit.
 function unload(only)
+    saveQuota()
     -- (ADR-0028) a valuables chest it took back, wanted again: one put back from those it carries
     if not containerOn(home.val) and ledgerGone(home.k) and containerOn(home.bulk) and home.val == "front" then
         T.face(home.face)
@@ -3300,9 +3367,9 @@ function record(blocks, z1, z2, toCell)
         if out >= 1 and findKind(e.name) then noteFind(p, e.name) end
         local zTop = z2 == LENGTH and z2 + SCAN_REACH or z2
         if kind == "ore" and out >= 1 and p.z >= z1 and p.z <= zTop and not opened[k]
-                and (inReach(p) or goesFar(e.name)) then
+                and (inReach(p) or goesFar(e.name, data.tags)) then
             targets[k] = { x = p.x, y = p.y, z = p.z, coal = text.contains(e.name, "coal"),
-                           from = from, scan = scans }
+                           from = from, scan = scans, name = e.name }
         end
     end
     -- the blocks touching the tunnel that the scan saw no block in: air
@@ -3371,7 +3438,8 @@ function fetchTargets(which)
         local coal = fuelLow()
         local pick, pickCost, pickAt
         for i, t in ipairs(left) do
-            if not opened[key(t)] then
+            -- (ADR-0029: a kind at its quota waits for more coal; one in the wall itself is dug anyway)
+            if not opened[key(t)] and (not t.name or quotaAllows(t.name) or outside(t) <= 1) then
                 local c, at = plan(t)
                 if coal and t.coal then c = c - 1000 end
                 if not pick or c < pickCost then pick, pickCost, pickAt = i, c, at end
@@ -5857,9 +5925,11 @@ else
     setBox()
 end
 if resume then grown = loadGrown() else clearGrown(); clearBlocked(); clearLedger(); clearFinds(); bulkheadZ, capZ = nil, nil; saveWater() end
+if resume then quota = loadQuota() else clearQuota() end
 
 home = startingHome(resume)
 if not home then return end
+stopCounting = T.onChange(countDig)
 lanes = #planLanes()
 fuelGoal = lanes * SPACING + 4 * SPACING + 300
 saveJob("active")
@@ -6017,7 +6087,7 @@ T.withTool(pickaxe, function()
     T.fuelTrip = nil
     inTrip = false
     if not ok then
-        if err == "Terminated" then releaseHomes(); error(err, 0) end
+        if err == "Terminated" then releaseHomes(); stopCounting(); saveQuota(); error(err, 0) end
         stopped = type(err) == "table" and err.stop or tostring(err)
         print("Stopping: " .. stopped)
     end
@@ -6028,6 +6098,8 @@ T.withTool(pickaxe, function()
 end)
 -- "stopped": it stopped itself and came back, so the autostart leaves it;
 -- "active" left behind means it went down mid-job, and the autostart resumes
+stopCounting()
+saveQuota()
 saveJob(stopped and "stopped" or "done")
 if not stopped then clearProgress() end
 final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid blocks sealed, %d floor holes filled%s%s.",
