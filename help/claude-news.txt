@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.64.0
+-- ADR-0030, the owner's design for mine: a shaft from each segment for the deep ores. And a trip for fuel counts the way back out to where it was.
+mine with a Geo Scanner and sysctl mine.shaft=N (0, off, by default) digs a shaft N blocks down from each segment once it's dug, scans on the way down, fetches the ore the scans show (on the quota) and fills the shaft's top. From y=40, N=99 reaches y=-59. After a reboot in a shaft, `mine reset` climbs out of it.
+
 == 0.63.0
 -- ADR-0029, the owner's design for mine, from a sim of its world: veins to their end on a quota, mineshafts walked for wood, one chest a home.
 mine follows every ore vein to its end, fetching of each kind (coal aside) at most mine.quota times the coal ore it has dug, plus 16. Its gather goes only to mineshafts (wood or rails seen), walks their corridors along the top for wood, and scans only after. A home gets one chest; a bulk chest only every mine.bulkEvery homes (about every 128 blocks), the excess bulk thrown away; mine.bulkHaul=true keeps a bulk chest at every home and hauls bulk back on the walks back.
