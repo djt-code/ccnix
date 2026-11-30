@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.62.5
+-- mine with 150 homes and more crashed "Too long without yielding" at its start: it wrote the protected areas' file once an area, 600 times.
+T.batchAreas(fn) runs fn with the protected areas' file written once at the end, not after each T.protect or T.unprotect in it. Use it to protect or let go of many areas at once.
+
 == 0.62.4
 -- mine from the start carries the fuel for the homes its chests will build, not one segment's: far out (z=2400) it walked back for fuel after every segment.
 

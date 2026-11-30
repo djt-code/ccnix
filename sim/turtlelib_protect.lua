@@ -361,3 +361,25 @@ check("T.owns says which copy the wrapped calls keep up to date: the newest load
 T.claim()
 check("...or the last to T.claim", T.owns() and not T4.owns())
 shell = M.shellApi("x.lua")
+
+-- T.batchAreas (the field, 2026-11-30): 300 areas protected in one batch, then let go of in another: the areas'
+-- file written once a batch (one write an area ran a turtle with 153 homes past CC's limit without yielding), and
+-- what it holds right
+shell = M.shellApi("rom/ccnix/turtle/mine.lua")       -- (the copies below share T's data folder)
+local writes, open0 = 0, fs.open
+fs.open = function(path, mode)
+    if path:sub(-#".protected") == ".protected" and mode:sub(1, 1) == "w" then writes = writes + 1 end
+    return open0(path, mode)
+end
+T.batchAreas(function() for i = 1, 300 do T.protect("batch " .. i, i, 9, 0, i, 9, 0) end end)
+local T5 = load()
+check("T.batchAreas: 300 areas protected, the file written once", writes == 1 and T5.protected(150, 9, 0) == "batch 150",
+    writes .. " writes, " .. tostring(T5.protected(150, 9, 0)))
+writes = 0
+T5.batchAreas(function() for i = 1, 300 do T5.unprotect("batch " .. i) end end)
+check("...and let go of, written at most once (none left: the file is deleted)", writes <= 1 and T5.protected(150, 9, 0) == nil
+    and load().protected(150, 9, 0) == nil, writes .. " writes")
+local ok, why = pcall(T5.batchAreas, function() T5.protect("kept", 0, 9, 0, 0, 9, 0); error("oops", 0) end)
+check("...an error in the batch is raised again, after the write", not ok and why == "oops" and load().protected(0, 9, 0) == "kept",
+    tostring(why))
+fs.open = open0
