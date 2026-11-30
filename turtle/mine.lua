@@ -2844,7 +2844,13 @@ function advance(tries)
             print("Can't carry the rest of the supplies (no room); leaving them in home " .. home.k .. ".")
             break
         end
-        if not fuelToGoOn(2 * (next.z - home.z) + next.z) then
+        -- back for the rest and here again, and still able to get to the start from here: fuelToGoOn counts the way
+        -- to the start from home (the old one), so the extra is the trip back and forth and the segment between.
+        -- (The field, 2026-11-30: it counted the way to the start twice, and at z=2400 left the rest in the old
+        -- home.)  The fuel it just put in this home's chest is burned for it first.
+        local again = 3 * (next.z - home.z)
+        if not fuelToGoOn(again) then T.refuelFrom("front", next.z + T.cfg.fuelMargin + again) end
+        if not fuelToGoOn(again) then
             print("Not enough fuel to fetch the rest of the supplies; leaving them in home " .. home.k .. ".")
             break
         end

@@ -378,3 +378,11 @@ check("(the owner) ...from the start it carries only the fuel a segment's work t
 check("resumed at home 1 short of fuel: back to the start for it, then out to home 4",
     logHas("to the start for fuel first") and logHas("Back at home 4") and not logHas("Put some in home"),
     tostring(jobState()))
+
+-- 12. (the field, 2026-11-30) supplies more than one load, far out: the check before going back for the rest counted
+--     the way to the start twice, and at home 149 (z=2384) left the rest behind.  Here 900 chests (14 stacks), homes
+--     every 64: from home 10 (z=640) on it wanted more than the tank is filled to.  Now every load goes forward.
+fresh(900, 640, { bigStart = true })
+withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 0 }, function() run("2", "2", "832", "--spacing", "64") end)
+check("(field) far out, the supplies go forward in as many loads as they take: none left behind for want of fuel",
+    not logHas("Not enough fuel to fetch the rest") and logHas("Built home 12"), tostring(jobState()))
