@@ -989,9 +989,30 @@ function Mine.contents(c) return M.contents(c, c and sizeOf(c) or SIZE) end
 -- afterwards; the "Segment ..." lines are left out of the report.
 function Mine.runner(proj)
     local stoppedHere
+    local inner
     return M.runner(Mine, proj .. "/turtle/mine.lua", {
-        before = function() SPLIT, DIGS, SUPPLIES_FROM = 0, 0, nil end,
+        before = function()
+            SPLIT, DIGS, SUPPLIES_FROM = 0, 0, nil
+            -- MINE_DEFAULTS: a sim's own defaults for settings, where the scenario's settings (if any) give the
+            -- program's default (sims written before ADR-0029 keep a bulk chest at every home: mine.bulkEvery = 1)
+            inner = settings
+            if MINE_DEFAULTS then
+                local defs = {}
+                settings = {
+                    define = function(n, o) defs[n] = o.default; if inner then inner.define(n, o) end end,
+                    get = function(n)
+                        local v
+                        if inner then v = inner.get(n) else v = defs[n] end
+                        if v == defs[n] and MINE_DEFAULTS[n] ~= nil then return MINE_DEFAULTS[n] end
+                        return v
+                    end,
+                    set = function(...) if inner then inner.set(...) end end,
+                    save = function() if inner then inner.save() end end,
+                }
+            end
+        end,
         after = function()
+            settings = inner
             if WATERY or LAVA_FLOWS then Mine.settleWater() end
             stoppedHere, STOPPED_HERE = STOPPED_HERE, nil
         end,
@@ -1153,12 +1174,16 @@ function Mine.checkHomes(sp, count)
         local k = line:match("^(%d+) gone$")
         if k then gone[tonumber(k)] = true end
     end
+    -- (ADR-0029) a bulk chest only at every Nth home (mine.bulkEvery's default: about every 128 blocks)
+    local every = (MINE_DEFAULTS and MINE_DEFAULTS["mine.bulkEvery"]) or math.max(1, math.floor(128 / sp + 0.5))
     for h = 1, count do
         local z = h * sp
+        local store = h % every == 0
         local wall, floor = chestAt(-1, 0, z), chestAt(0, -1, z)
-        if gone[h] and h < count and floor and not wall then
+        if gone[h] and h < count and (floor or not store) and not wall then
             if get(-1, 0, z) == nil then bad[#bad + 1] = "home " .. h .. "'s wall left open where its chest was" end
-        elseif not (wall and floor) then bad[#bad + 1] = "home " .. h .. " missing a chest"
+        elseif not wall or (store and not floor) then bad[#bad + 1] = "home " .. h .. " missing a chest"
+        elseif floor and not store then bad[#bad + 1] = "home " .. h .. " has a bulk chest (only every " .. every .. "th)"
         else
             local _, wn = Mine.contents(wall)
             for name, n in pairs(wn) do
@@ -1170,7 +1195,7 @@ function Mine.checkHomes(sp, count)
             end
             if h < count and not wn["minecraft:coal"] then bad[#bad + 1] = "no fuel stock in home " .. h end
             local _, fn = Mine.contents(floor)
-            for name in pairs(fn) do
+            for name in pairs(floor and fn or {}) do
                 if not BULKY[name:gsub("^%a+:", "")] then bad[#bad + 1] = name .. " in home " .. h .. "'s bulk chest" end
             end
         end

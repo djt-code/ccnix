@@ -155,10 +155,17 @@
 -- How it works:
 --  * Homes: the tunnel is dug a segment at a time.  At the end of each
 --    segment the turtle builds a home there: a chest set into the wall
---    beside its start column (valuables and supplies) and one under the
---    floor (bulk; over the ceiling for a downward tunnel).  Spacing is
---    chosen so a segment's bulk fits in its home's chest (at most 64), and
---    trips to unload or refuel only ever go back to the nearest home.
+--    beside its start column (valuables and supplies; it grows into a
+--    double chest when it fills), and at every `mine.bulkEvery`-th home
+--    (0, the default: about every 128 blocks) one under the floor (bulk;
+--    over the ceiling for a downward tunnel), a store of filler for sealing
+--    water and bridging.  Elsewhere the bulk it doesn't keep on board is
+--    thrown away behind the home.  With `sysctl mine.bulkHaul=true` every
+--    home gets a bulk chest, and the walks back bring their bulk to the
+--    start and take back the bulk chests they empty (not the stores).
+--    Spacing is chosen so a segment's bulk fits in its home's chest (at
+--    most 64), and trips to unload or refuel only ever go back to the
+--    nearest home.
 --  * Supplies move forward: building a home, the turtle carries the spare
 --    chests, the fuel, the torches, all the wood it has mined (logs,
 --    planks, sticks) and the crafting table from the old home to the new
@@ -186,17 +193,19 @@
 --    fetched from anywhere in the scan.  It notes what its working home
 --    holds each time it's there.
 --  * Gathering: it notes the wood (logs, planks) and rails it sees
---    outside the tunnel, and the openings past its walls (a cave, a
---    mineshaft), segment by segment (mine.finds).  Out of chests, or with
---    `mine gather`, it goes back to the nearest of those places (three at
---    most), out from the tunnel to the find, and gathers there, spending
---    up to 400 fuel at each and going no further than 24 blocks from it:
---    without a Geo Scanner, through the open cells only, looking round
---    each and digging the wood it sees (and a rail or cobweb in its way);
---    with one, it scans and takes what the scan shows, wood first, then
---    rails, coal and ore, then moves on through the open cells to the one
---    farthest from the tunnel and scans again (three scans).  It comes back
---    the way it went, and stops once there's wood for 8 homes' chests.
+--    outside the tunnel, and the openings past its walls, segment by
+--    segment (mine.finds).  Out of chests, or with `mine gather`, it goes
+--    back to the nearest places where it saw wood or rails, the signs of a
+--    mineshaft (three at most; an opening alone is as often a cave), out
+--    from the tunnel to the find, and gathers there, spending up to 400
+--    fuel at each and going no further than 24 blocks from it: it walks
+--    the mineshaft's open cells, up first and down last, so along the tops
+--    of its corridors, looking round each and digging the wood it sees
+--    (and a rail or cobweb in its way).  With a Geo Scanner, once the walk
+--    finds nothing more, a scan (two at most) shows it wood the walk
+--    couldn't see, and it tunnels to the nearest and walks on from there.
+--    It comes back the way it went, and stops once there's wood for 8
+--    homes' chests.
 --  * The ledger: what each home's valuables chest held when it last read
 --    it (mine.ledger; `mine where` lists it), so the walks out and back
 --    pass a home without turning to its chest when there's nothing there
@@ -268,9 +277,12 @@
 --    10x10 scans from its four corners), and swaps back.  Then it seals the lava, water and
 --    waterlogged or thin blocks the scans show in the walls, looks by hand
 --    at any wall block no scan covered, and tunnels out to the ore they
---    found, up to SCAN_REACH (6) from the tunnel, and diamonds and coal
---    however far out as long as a scan saw them.  It goes no further than
---    the scan reached, except to follow a diamond or coal vein to its end.
+--    found, anywhere in the scan, and follows each vein to its end.  Of
+--    each kind of ore but coal it fetches at most `mine.quota` (1) times
+--    the coal ore it has dug, plus 16, so the common ores don't eat the
+--    fuel and the rare ones are still taken; ore in the walls themselves
+--    is dug whatever the quota (`sysctl mine.quota=0` fetches every ore).
+--    The counts are kept in mine.quota, for a resume.
 --    If water got in while it dug, it walks the floor after, as on a
 --    resume, for any still getting in.  Low on fuel, it scans as it digs
 --    and fetches the coal first.  See the Geo Scanner section for how it
@@ -826,6 +838,19 @@ function homeAt(k)
     return { k = k, x = 0, y = 0, z = k * SPACING, face = WALL, val = "front",
              bulk = HEIGHT > 0 and "bottom" or "top" }
 end
+-- (ADR-0029, the owner) A bulk chest only at every bulkEvery()-th home
+-- (mine.bulkEvery; 0: about every 128 blocks, D4), for the filler to seal
+-- water and bridge with; elsewhere the excess bulk is thrown away.  The
+-- start has one, and every home in the bulk haul mode (mine.bulkHaul).
+function bulkEvery() return bulkEveryArg > 0 and bulkEveryArg or math.max(1, math.floor(128 / SPACING + 0.5)) end
+function hasBulkStore(k) return k == 0 or bulkHaul or k % bulkEvery() == 0 end
+-- Home h's bulk chest is as it should be: there, where the home has one.  (A
+-- home built before ADR-0029 has one anyway; it's used while it's there.  In
+-- the bulk haul mode only a store's is kept: the others are taken back.)
+function bulkOk(h)
+    return not hasBulkStore(h.k) or containerOn(h.bulk) or (bulkHaul and h.k > 0 and h.k % bulkEvery() ~= 0)
+end
+
 home = nil          -- the home the turtle works from
 lastHome = 0         -- the furthest home built (the supplies are there)
 -- A home's chests grown into double chests (see grow): grown[k] = { val = z, bulk = z }, the z of
@@ -1065,7 +1090,8 @@ filled = {}          -- blocks it has put back where it dug (floors, seals, ches
 fillerDry = false    -- no filler on board, at its home or behind: don't go looking again till it unloads
 fillerKeep = FILLER_KEEP  -- FILLER_KEEP_WET once water has used it up
 stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, homes = 0, fetched = 0, wet = 0,
-          wood = 0, lava = 0, grown = 0, pickedUp = 0, takenBack = 0, gathered = 0, thrown = 0, hauls = 0, waits = 0,
+          wood = 0, lava = 0, grown = 0, pickedUp = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
+          waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
@@ -2250,7 +2276,7 @@ end
 function unload(only)
     saveQuota()
     -- (ADR-0028) a valuables chest it took back, wanted again: one put back from those it carries
-    if not containerOn(home.val) and ledgerGone(home.k) and containerOn(home.bulk) and home.val == "front" then
+    if not containerOn(home.val) and ledgerGone(home.k) and bulkOk(home) and home.val == "front" then
         T.face(home.face)
         local placed
         if guardHomes then         -- (the filled cell is still the home's protected chest area)
@@ -2264,9 +2290,10 @@ function unload(only)
             saveLedger()
         end
     end
-    if not (containerOn(home.val) and containerOn(home.bulk)) then return false, "missing" end
+    if not (containerOn(home.val) and bulkOk(home)) then return false, "missing" end
     fillerDry = false                    -- (what it brings may be filler, or the chest may have some now)
     local fits, kept, torches, fuel, buckets = true, 0, 0, 0, 0
+    local bulkChest = containerOn(home.bulk)
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
         if it and not T.isTool(it.name) then
@@ -2288,7 +2315,9 @@ function unload(only)
                 keep, buckets = 1, 1
             end
             local bulk = isBulk(it)
-            if it.count > keep and (bulk or only == nil or only == "everything") then
+            if it.count > keep and bulk and not bulkChest then
+                throwAway(s, it.count - keep)    -- (ADR-0029) no bulk chest at this home: the excess is thrown away
+            elseif it.count > keep and (bulk or only == nil or only == "everything") then
                 local side = bulk and home.bulk or home.val
                 turtle.select(s)
                 dropSide(side, it.count - keep)
@@ -2306,7 +2335,7 @@ function unload(only)
     end
     T.tidyInventory()
     if home.val ~= "front" or home.face == T.dir then T.compactContainer(home.val) end
-    if home.bulk ~= home.val and (home.bulk ~= "front" or home.face == T.dir) then T.compactContainer(home.bulk) end
+    if bulkChest and home.bulk ~= home.val and (home.bulk ~= "front" or home.face == T.dir) then T.compactContainer(home.bulk) end
     if only == nil then restockKit() else noteChest(home) end
     if only ~= "everything" then keepRoom() end
     return fits, "full"
@@ -2835,7 +2864,7 @@ end
 HOME_AREA = "mine home "
 function protectHome(h)
     if not guardHomes then return end
-    for _, kind in ipairs({ "chest", "bulk" }) do
+    for _, kind in ipairs(hasBulkStore(h.k) and { "chest", "bulk" } or { "chest" }) do
         local x, y, z = chestCell(h, kind == "chest" and h.val or h.bulk)
         local ok, why = T.protect(HOME_AREA .. h.k .. " " .. kind, x, y, z, x, y, z)
         if not ok and not warnedGuard then
@@ -2913,7 +2942,7 @@ function advance(tries)
         if home.k > 0 and containerOn(home.val) then noteChest(home) end
         alongAxis("z", next.z)
         if not built then
-            if not (placeChest(next.face) and placeChest(T.sideDir(next.bulk))) then
+            if not (placeChest(next.face) and (not hasBulkStore(next.k) or placeChest(T.sideDir(next.bulk)))) then
                 stop(string.format("Couldn't build home %d at z=%d.", next.k, next.z))
             end
             built = true
@@ -4964,6 +4993,29 @@ function takeBack(h)
     return true
 end
 
+-- (ADR-0029, the owner) The bulk haul mode, on the walk back: the bulk in
+-- home h's bulk chest comes along in the room the valuables left (D5:
+-- valuables first), for the start's bulk chest; a bulk chest it empties is
+-- taken back with them (its floor cell filled), but not a bulk store (every
+-- bulkEvery()-th home), the last home's or a grown one.
+function haulBulkFrom(h)
+    local side = h.bulk
+    if not containerOn(side) then return end
+    local counts = chestCounts(side)
+    for _, name in ipairs(tables.sortedKeys(counts)) do
+        if T.freeSlots() <= 1 then break end
+        T.restockFrom(side, name, T.countItem(name) + counts[name], { quiet = true, room = 1 })
+    end
+    if next(chestCounts(side)) ~= nil or h.k % bulkEvery() == 0 or h.k == lastHome
+            or (grown[h.k] and type(grown[h.k].bulk) == "number") then
+        return
+    end
+    if digChestAt(T.sideDir(side), HOME_AREA .. h.k .. " bulk") then
+        putFiller(T.sideDir(side))
+        stats.bulkBack = stats.bulkBack + 1
+    end
+end
+
 -- A slot free for fuel from the chest in front (T.refuelFrom takes it into
 -- one): with the inventory full of valuables, the cheapest stack goes into
 -- that chest (the next haul brings it).
@@ -5001,10 +5053,10 @@ function walkBackCollecting(keep)
         local takeable = takeBackOn and k ~= working and k ~= lastHome
         if has and (has.gone or not (has.valuables or (needFuel and has.fuel > 0) or (takeable and not has.supplies)
                 or (grown[k] and type(grown[k].val) == "number"))) then
-            leaveBulk(h, k > 1)
+            if not bulkHaul then leaveBulk(h, k > 1) end
         else
             T.face(h.face)
-            leaveBulk(h, k > 1)                -- (home 1: the last of it; none goes to the start)
+            if not bulkHaul then leaveBulk(h, k > 1) end   -- (home 1: the last of it; none goes to the start)
             if containerOn("front") then
                 bulkOutOfValuables(h)
                 if needFuel then
@@ -5021,6 +5073,7 @@ function walkBackCollecting(keep)
                 if left == 0 and takeable then takeBack(h) end
             end
         end
+        if bulkHaul and k ~= working then haulBulkFrom(h) end
     end
     if took > 0 then
         print(string.format("Fuel from the homes on the way: %d (fuel %s).", took, tostring(turtle.getFuelLevel())))
@@ -5619,7 +5672,7 @@ end
 function chestsAt(h)
     T.face(h.face)
     if h.k == 0 then return containerOn("top") and containerOn("bottom") end
-    return (containerOn("front") or ledgerGone(h.k)) and containerOn(h.bulk)
+    return (containerOn("front") or ledgerGone(h.k)) and bulkOk(h)
 end
 
 -- Not at home h's chests where it thinks it is: a block off each way
@@ -5756,7 +5809,7 @@ function startingHome(fromLast)
     if last then
         T.pos.x, T.pos.y, T.pos.z, T.dir = 0, 0, last.z, saved.dir
         T.face(last.face)
-        if not ((containerOn("front") or ledgerGone(last.k)) and containerOn(last.bulk)) then
+        if not ((containerOn("front") or ledgerGone(last.k)) and bulkOk(last)) then
             print("Home " .. last.k .. "'s chests are missing.")
             return nil
         end
@@ -5834,7 +5887,7 @@ if doGather then
         alongAxis("x", 0); alongAxis("y", 0); alongAxis("z", last.z)
         home = last
         T.face(home.face)
-        if not (containerOn("front") and containerOn(home.bulk)) then
+        if not (containerOn("front") and bulkOk(home)) then
             print("Home " .. home.k .. "'s chests are missing.")
         elseif gather("Asked to gather") then
             craftSupplies()
@@ -5990,7 +6043,7 @@ T.withTool(pickaxe, function()
                         leaveBulk(from, true)
                     else
                         T.face(from.face)
-                        if containerOn("front") and containerOn(from.bulk) then
+                        if containerOn("front") and bulkOk(from) then
                             unload("bulk")
                             takeSupplies(ROOM + 2)
                             noteChest(from)
@@ -6009,7 +6062,7 @@ T.withTool(pickaxe, function()
                 bulkOutOfValuables(home)           -- (at each home anyway: bulk down where it belongs)
             end
             T.face(last.face)
-            if not (containerOn("front") and containerOn(last.bulk)) then
+            if not (containerOn("front") and bulkOk(last)) then
                 stop("Home " .. last.k .. "'s chests are missing.")
             end
             home = last
@@ -6076,10 +6129,12 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.grown > 0 and string.format(" Grew %d home chests into double chests.", stats.grown) or "")
     .. (stats.pickedUp > 0 and string.format(" Picked up %d emptied ones.", stats.pickedUp) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
+    .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
     .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
     .. (stats.hauls > 0 and string.format(" Hauled to the start %d times.", stats.hauls) or "")
     .. (stats.waits > 0 and string.format(" Waited for supplies %d times.", stats.waits) or "")
-    .. (stats.thrown > 0 and string.format(" Threw away %d bulk blocks no chest had room for.", stats.thrown) or "")
+    .. (stats.thrown > 0 and string.format(" Threw away %d bulk blocks (no bulk chest at the home, or no room in it).",
+        stats.thrown) or "")
     .. (stats.shell + stats.fill > 0 and string.format(" Through open water: %d blocks of shell, %d filled in and dug"
         .. " out again%s.", stats.shell, stats.fill, stats.cap > 0 and string.format(", an end cap of %d", stats.cap) or "") or "")
     .. (stats.traced > 0 and string.format(" Traced water coming in to its source and filled it %d times.", stats.traced) or "")

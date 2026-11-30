@@ -27,6 +27,7 @@
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
+MINE_DEFAULTS = { ["mine.bulkEvery"] = 1 }   -- (written for a bulk chest at every home, as before ADR-0029)
 local runMine = Mine.runner(PROJ)
 local run              -- (below: with mine.takeBack off)
 local P = Mine.P
