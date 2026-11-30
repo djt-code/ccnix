@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.64.1
+-- The owner: a 6x6 dug each column in 3 lanes (rows 0, 3, 5) when 2 cover it.
+mine with a Geo Scanner digs each column in as few lanes as cover its rows (rows 1, 4, 7...; a 6x6 in 2, not 3), leaving the floor and ceiling to the scans as it does the walls: holes the scans show in the floor are filled, water or lava in the floor or ceiling sealed.
+
 == 0.64.0
 -- ADR-0030, the owner's design for mine: a shaft from each segment for the deep ores. And a trip for fuel counts the way back out to where it was.
 mine with a Geo Scanner and sysctl mine.shaft=N (0, off, by default) digs a shaft N blocks down from each segment once it's dug, scans on the way down, fetches the ore the scans show (on the quota) and fills the shaft's top. From y=40, N=99 reaches y=-59. After a reboot in a shaft, `mine reset` climbs out of it.

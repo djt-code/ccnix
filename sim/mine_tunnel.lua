@@ -1622,8 +1622,8 @@ check("chests enough for many more homes: no wood sought",
     logsLeft("minecraft:oak_log", LINE) == 7 and logsLeft("minecraft:spruce_log", APART) == 2)
 
 -- 17. the survey (with a Geo Scanner): the walls aren't looked at while
---     digging, so every column gets lanes every third row only (a 6x6:
---     18 lanes, not 24); once dug, it's scanned from as few spots as
+--     digging, so every column gets as few lanes as cover its rows (a 6x6:
+--     12 lanes, rows 1 and 4, not 24); once dug, it's scanned from as few spots as
 --     cover its walls, floor and ceiling: a 6x6 from its middle, twice
 --     along 24 blocks, reaching 5 past both walls, the floor and the
 --     ceiling; lava behind a wall block in a row with no lane is sealed,
@@ -1652,8 +1652,15 @@ surveyWorld(6, 6, 24, function()
     set(3, -5, 12, ore("minecraft:iron_ore"))                  -- 5 under the floor
     set(-1, 1, 6, { name = "minecraft:lava", level = 0 })      -- behind the left wall, row 1: no lane
     set(6, 4, 18, { name = "minecraft:glow_lichen", waterlogged = true })   -- the right wall, row 4
+    -- (tightRows: no lane on the floor or top row) a hole in the floor, water over the ceiling, lava under the floor
+    set(2, -1, 9, false); set(2, -2, 9, false)
+    set(3, 6, 15, { name = "minecraft:water", level = 0 })
+    set(4, -1, 20, { name = "minecraft:lava", level = 0 })
 end)
-check("6x6 with a scanner: 18 lanes, every third row in every column", logHas("18 lanes"))
+check("6x6 with a scanner: 12 lanes, rows 1 and 4 in every column (tightRows)", logHas("12 lanes"))
+local function solidAt(x, y, z) local b = get(x, y, z); return b ~= nil and not isWater(b) and b.name ~= "minecraft:lava" end
+check("...the floor's hole the scans showed filled, the water over the ceiling and the lava under the floor sealed",
+    solidAt(2, -1, 9) and solidAt(3, 6, 15) and solidAt(4, -1, 20))
 check("scanned twice, from the middle", SCANS == 2, SCANS .. " scans")
 check("ore 5 out past both walls, over the ceiling and under the floor fetched",
     oreGone(-5, 2, 12) and oreGone(10, 3, 12) and oreGone(2, 10, 12) and oreGone(3, -5, 12))

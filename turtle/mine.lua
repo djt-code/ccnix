@@ -260,12 +260,15 @@
 --  * Mineshafts: rails in the tunnel, its walls or floor are dug out (and
 --    the wall or floor filled), and minecarts in its way broken; both are
 --    valuables, brought back to the start.
---  * Lanes: each segment is mined in lanes running along it, every third
---    row (plus the top and bottom ones) of each column, digging the rows
---    in between up and down; without a Geo Scanner, one per row in the
+--  * Lanes: each segment is mined in lanes running along it, digging the
+--    rows above and below each lane as it goes.  With a Geo Scanner, as few
+--    lanes as cover the rows (rows 1, 4, 7...: a 6x6 in two a column), the
+--    walls, floor and ceiling left to the scans once the segment is dug;
+--    where a torch is due it steps down into the floor row to put it in.
+--    Without one, every third row plus the top and bottom ones (it looks at
+--    the floor and ceiling from those as it goes), and one per row in the
 --    two side columns, so it can turn to look at every wall block from
---    beside it.  The floor and ceiling it looks at from the bottom and top
---    lanes as it goes.
+--    beside it.
 --  * Geo Scanner (Advanced Peripherals): put one in the start's top chest
 --    and the turtle takes it along and uses it instead of looking at the
 --    walls.  It digs a segment out first (fewer lanes, no turning to the
@@ -3049,10 +3052,22 @@ function coverRows(n)
     return rows
 end
 
+-- (the owner, 2026-11-30: a 6x6 went over each column in 3 lanes, rows 0, 3 and 5, when 2 cover it) With a Geo
+-- Scanner, as few lanes as cover every row, each clearing the row above and below it: rows 1, 4, 7..., and the top
+-- row if the last of those leaves it.  The floor and ceiling, which no lane may run beside, are left to the
+-- survey's scans as the walls are; a torch due under a lane is put in from the floor row below it (lightBelow).
+function tightRows(n)
+    if n <= 2 then return { n - 1 } end
+    local rows = {}
+    for r = 1, n - 1, 3 do rows[#rows + 1] = r end
+    if rows[#rows] + 1 < n - 1 then rows[#rows + 1] = n - 1 end
+    return rows
+end
+
 -- The side columns: a lane in every row, to look at each wall block from
--- beside it; with a Geo Scanner every third row, as the middle (the walls
--- are seen by the survey's scans once the segment is dug), or `cover`
--- (open water: the walls are shelled already).
+-- beside it; with a Geo Scanner as few as cover the rows (tightRows: the
+-- walls, floor and ceiling are seen by the survey's scans once the segment
+-- is dug); `cover` (open water: the walls are shelled already) every third.
 function planLanes(cover)
     local xs, xn = T.sgn(WIDTH)
     local ys, yn = T.sgn(HEIGHT)
@@ -3062,6 +3077,8 @@ function planLanes(cover)
         if (c == 0 or c == xn - 1) and not hasScanner and not cover then
             rows = {}
             for r = 0, yn - 1 do rows[#rows + 1] = r end
+        elseif hasScanner and not cover then
+            rows = tightRows(yn)
         else
             rows = coverRows(yn)
         end
@@ -3138,6 +3155,16 @@ function placeTorch(d)
     broken[t] = nil
     filledIn(d)
     return true
+end
+
+-- (tightRows) No lane on the floor row: where a torch is due under this lane block, in a torch wall's column, it
+-- steps down into the floor row (dug from here), puts it in from there, and steps back up.
+function lightBelow()
+    if not lights or T.pos.y ~= Y0 + 1 or laneAt[T.pos.x .. "," .. Y0] or not torchAt(T.pos.z) then return end
+    if not (T.pos.x == 0 or (torchWalls == 2 and T.pos.x == (WIDTH > 0 and X1 or X0))) then return end
+    if not go("down") then return end
+    lightHere()
+    go("up")
 end
 
 warnedTorch = false
@@ -3697,7 +3724,15 @@ WET_REACH = 8        -- how far either side of where it found water it looks aga
 SPREAD_COLS = 13     -- columns one floor walk covers: water getting in through a wall
                      -- spreads 7 blocks, to 6 columns either side of the walk's
 function repair(z1, z2, done, aheadDug)
-    local lanes = planLanes()
+    -- (tightRows: a column with no lane on its floor row has it dug from the lane over it: the walks go along the
+    -- floor row there, done when that lane is)
+    local planned, lanes, index, onFloor = planLanes(), {}, {}, {}
+    for _, lane in ipairs(planned) do if lane.y == Y0 then onFloor[lane.x] = true end end
+    for i, lane in ipairs(planned) do
+        lanes[#lanes + 1] = (lane.y == Y0 + 1 and not onFloor[lane.x]) and { x = lane.x, y = Y0 } or lane
+        index[#lanes] = i
+    end
+    local function isDone(i) return not done or done(index[i]) end
     repairing = true
     repairRange, fromOutside = { z1 = z1, z2 = z2, aheadDug = aheadDug }, false
     sealedZ = {}
@@ -3722,7 +3757,7 @@ function repair(z1, z2, done, aheadDug)
             -- (starting from the end it's nearer)
             local n = math.abs(T.pos.z - sp.hi) < math.abs(T.pos.z - sp.lo) and 1 or 0
             for i, lane in ipairs(lanes) do
-                if (not done or done(i)) and pick(lane) then
+                if isDone(i) and pick(lane) then
                     local from, to = sp.lo, sp.hi
                     if n % 2 == 1 then from, to = sp.hi, sp.lo end
                     n = n + 1
@@ -3756,7 +3791,7 @@ function repair(z1, z2, done, aheadDug)
     local xs, xn = T.sgn(WIDTH)
     local floorDug = {}                    -- x of the columns whose bottom lane is dug
     for i, lane in ipairs(lanes) do
-        if lane.y == Y0 and (not done or done(i)) then floorDug[lane.x] = true end
+        if lane.y == Y0 and isDone(i) then floorDug[lane.x] = true end
     end
     local middle = {}
     for g = 0, xn - 1, 3 do                -- each three columns: the middle, else a side
@@ -4565,7 +4600,11 @@ function digLanes(lanes, z1, z2, opts)
                 -- back out to where it stopped, through what's dug
                 via = i > 1 and lanes[i - 1] or nil
                 tunnelTo({ x = lane.x, y = lane.y, z = first })
-            elseif i == 1 then ok, what = alongAxis("z", z1)
+            elseif i == 1 then
+                -- (along first: from the start, the block over the turtle is its chest; then into the lane's row)
+                ok, what = alongAxis("z", z1)
+                if ok then ok, what = alongAxis("y", lane.y) end
+                if ok then ok, what = alongAxis("x", lane.x) end
             else
                 via = lanes[i - 1]         -- finished: the way home meanwhile
                 ok, what = alongAxis("y", lane.y)
@@ -4584,6 +4623,7 @@ function digLanes(lanes, z1, z2, opts)
                     end
                     lightSpawners()        -- (one found above or below)
                     lightHere()
+                    lightBelow()
                     if opts.save then saveProgress(i, z) end
                     if z ~= to then ok, what = onAlong(ahead and 0 or 2, to) end
                 end
@@ -4852,9 +4892,10 @@ function survey(z1, z2)
     -- the wall blocks to see to, from the tunnel block beside each: a
     -- row at a time, back and forth along it
     local rows = {}
-    local function want(p, at)
+    -- (`hole`: the floor, where air the scans saw is a hole to fill, not an opening past a wall)
+    local function want(p, at, hole)
         local k = known[key(p)]
-        if opened[key(p)] or (k ~= nil and k ~= "fluid") then return end
+        if opened[key(p)] or (k ~= nil and k ~= "fluid" and not (hole and k == "air")) then return end
         local r = at.x .. "," .. at.y
         if not rows[r] then rows[r] = { x = at.x, y = at.y, list = {} }; rows[#rows + 1] = rows[r] end
         local list = rows[r].list
@@ -4868,6 +4909,14 @@ function survey(z1, z2)
     if last then
         for x = X0, X1 do for y = Y0, Y1 do want({ x = x, y = y, z = zEnd }, { x = x, y = y, z = z2 }) end end
     end
+    -- (tightRows) the floor and ceiling where no lane ran beside them: as the walls, from the tunnel block over or
+    -- under each; the floor's holes filled
+    for x = X0, X1 do
+        for z = z1, z2 do
+            if not laneAt[x .. "," .. Y0] then want({ x = x, y = Y0 - 1, z = z }, { x = x, y = Y0, z = z }, true) end
+            if not laneAt[x .. "," .. Y1] then want({ x = x, y = Y1 + 1, z = z }, { x = x, y = Y1, z = z }) end
+        end
+    end
     local back = false
     for _, row in ipairs(rows) do
         table.sort(row.list, function(a, b)
@@ -4877,6 +4926,7 @@ function survey(z1, z2)
         for _, w in ipairs(row.list) do
             alongAxis("z", w.at.z); alongAxis("x", w.at.x); alongAxis("y", w.at.y)
             examine(dirTo(w.p))
+            if isFloor(w.p) then fill(dirTo(w.p)) end
         end
         back = not back
     end

@@ -71,7 +71,7 @@ for _, v in ipairs({ { "P1", true }, { "P2", false } }) do
 end
 
 -- P3. water that is open water, met mid-segment by a lane part way up (a
---     lake over all but the bottom two rows, the ceiling and the walls,
+--     lake over all but the bottom three rows, the ceiling and the walls,
 --     z=20..26), a scanner on board: the scan from there says open water;
 --     past it, the lanes carry on from where they had got to rather than
 --     from the first
@@ -80,7 +80,7 @@ table.insert(kit, 1, { name = SCANNER, count = 1 })
 setup(kit)
 local c = chestAt(0, -1, 0)
 for _ = 1, 12 do table.insert(c, { name = "minecraft:cobblestone", count = 64 }) end
-for x = -3, W + 2 do for y = 2, H + 2 do for z = 20, 26 do
+for x = -3, W + 2 do for y = 3, H + 2 do for z = 20, 26 do
     set(x, y, z, { name = "minecraft:water", level = 0 })
 end end end
 startAt(); Mine.inv, Mine.files = {}, {}
