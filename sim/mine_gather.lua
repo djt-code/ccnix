@@ -12,6 +12,7 @@
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
+MINE_DEFAULTS = { ["mine.bulkEvery"] = 1 }   -- (written for a bulk chest at every home, as before ADR-0029)
 local run = Mine.runner(PROJ)
 local get, set, chestAt = Mine.get, Mine.set, Mine.chestAt
 local setup, stock = Mine.setup, Mine.stock
@@ -92,8 +93,8 @@ check("...nothing spilled, never dry", (SPILLED or 0) == 0 and DRY == 0)
 --     x=-14, a rail on its floor and iron beside it, past a scan's reach
 --     from the tunnel; the first run (no table) only scans and notes the
 --     planks (those on the way to nothing it fetches stay); resumed with a
---     table, the gather tunnels out to them, scans, and takes the planks,
---     then the rail, then the iron
+--     table, the gather tunnels out to them and walks the corridor (ADR-0029),
+--     taking the planks
 --------------------------------------------------------------------------
 setup(stock(2, 128, 16))
 table.insert(chestAt(0, 1, 0), { name = SCANNER, count = 1 })
@@ -112,10 +113,11 @@ startAt()
 withSettings({ ["mine.wait"] = false }, function() run("--resume") end)
 check("G2: with a table: gathered by scanning", logHas("Gathered %d+ blocks of wood") and planksLeft() <= 2,
     planksLeft() .. " planks left")
-check("...the rail and the iron taken too", (get(-6, 0, 4) or {}).name ~= RAIL and (get(-12, 0, 3) or {}).name ~= "minecraft:iron_ore")
+-- (ADR-0029: the gather walks the corridor along its top, for wood only: the rail on its floor and the iron
+-- beside it stay; ADR-0028's scanning gather took them)
+check("...walked along the corridor's top: the rail on its floor and the iron beside it left",
+    (get(-6, 0, 4) or {}).name == RAIL and (get(-12, 0, 3) or {}).name == "minecraft:iron_ore")
 check("...built home 2", chestAt(-1, 0, 16) ~= nil)
-local _, top = contents(chestAt(0, 1, 0))
-check("...the rail brought back to the start", (top[RAIL] or 0) >= 1, tostring(top[RAIL]))
 
 --------------------------------------------------------------------------
 -- G3. `mine gather` by hand, from the start: out to the last home, gather,
@@ -203,3 +205,52 @@ check("G6: `mine gather --at` the planks' world cell: gathered from there", logH
 startAt()
 run("gather", "--at", "99,65,100")
 check("G6: a cell nowhere near the tunnel is refused", logHas("not beside the tunnel dug so far"), "")
+
+--------------------------------------------------------------------------
+-- G7. (ADR-0029 D2) with a scanner, a cave off the wall (open cells, no
+--     wood, no rail): noted as openings, but no gather goes there
+--------------------------------------------------------------------------
+setup(stock(2, 128, 16))
+table.insert(chestAt(0, 1, 0), { name = SCANNER, count = 1 })
+for x = -1, -6, -1 do for y = 0, 1 do set(x, y, 4, nil); set(x, y, 5, nil) end end
+startAt(); Mine.inv, Mine.files = {}, {}
+FUEL, LOWEST, DRY = 3000, 3000, 0
+withSettings({ ["mine.wait"] = false }, function() run("3", "3", "24", "--spacing", "8") end)
+table.insert(chestAt(0, 1, 0), { name = TABLE, count = 1 })
+startAt()
+withSettings({ ["mine.wait"] = false }, function() run("--resume") end)
+check("G7: a cave (openings only) noted, but not gathered from", (Mine.files["mine.finds"] or ""):find("open") ~= nil
+    and not logHas("Gathering round"), tostring(Mine.files["mine.finds"]))
+
+--------------------------------------------------------------------------
+-- G8. (ADR-0029 D3) the mineshaft of G1, and a second room of planks off
+--     its corridor behind two blocks of rock (z=7, x=-6..-7): the walk
+--     can't see it; with a scanner, the scan after the walk does, and it
+--     tunnels to it; without one it stays
+--------------------------------------------------------------------------
+local function room()
+    for x = -6, -7, -1 do for y = 0, 1 do set(x, y, 7, { name = PLANKS }) end end
+end
+local function roomLeft()
+    local n = 0
+    for x = -6, -7, -1 do for y = 0, 1 do if (get(x, y, 7) or {}).name == PLANKS then n = n + 1 end end end
+    return n
+end
+local function g8(scanner)
+    setup(stock(2, 128, 16))
+    if scanner then table.insert(chestAt(0, 1, 0), { name = SCANNER, count = 1 }) end
+    mineshaft(nil, room)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SCANS = 3000, 3000, 0, 0
+    withSettings({ ["mine.wait"] = false }, function() run("3", "3", "24", "--spacing", "8") end)
+    table.insert(chestAt(0, 1, 0), { name = TABLE, count = 1 })
+    startAt()
+    local scans = SCANS
+    withSettings({ ["mine.wait"] = false }, function() run("--resume") end)
+    return roomLeft(), SCANS - scans
+end
+local withLeft, withScans = g8(true)
+local withoutLeft = g8(false)
+check("G8: with a scanner, the room the walk couldn't see was found by a scan and dug", withLeft == 0
+    and logHas("Gathered %d+ blocks of wood"), withLeft .. " planks left in it, " .. withScans .. " scans")
+check("...without one, it stays", withoutLeft == 4, withoutLeft .. " left")

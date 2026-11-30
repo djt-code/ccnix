@@ -27,6 +27,7 @@
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
+MINE_DEFAULTS = { ["mine.bulkEvery"] = 1 }   -- (written for a bulk chest at every home, as before ADR-0029)
 local runMine = Mine.runner(PROJ)
 local run              -- (below: with mine.takeBack off)
 local P = Mine.P
@@ -692,7 +693,7 @@ check("diamond 7 out of the right wall mined too (the scans are from the middle)
 check("coal 9 out left", not oreGone(-9, 1, 3))
 check("coal 7 out (in the scan) mined, and its vein followed on past the scan",
     oreGone(-7, 1, 10) and oreGone(-8, 1, 10) and oreGone(-9, 1, 10) and oreGone(-9, 0, 10))
-check("gold 7 out left (only diamonds and coal go past 6)", not oreGone(-7, 1, 8))
+check("(ADR-0029) gold 7 out, in the scan, mined too: every ore goes past 6 now", oreGone(-7, 1, 8))
 checkLava(30)
 check("tunnel clear", leftIn(0, 2, 0, 2, 1, 30) == 0, leftIn(0, 2, 0, 2, 1, 30) .. " blocks left")
 checkFloor(0, 2, -1, 1, 30)
@@ -1802,3 +1803,35 @@ check("...the tunnel dug and no lava in it", leftIn(0, 2, 0, 2, 1, 16) == 0, lef
     .. (LAVA_IN or 0) .. " lava flowed in")
 check("...done, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
 check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
+
+--------------------------------------------------------------------------
+-- (ADR-0029) the fetch quota: with a Geo Scanner, 48 copper blocks each on
+-- its own, 3 and 4 out of the walls, and coal only in the tunnel's own
+-- cells: of copper, QUOTA_BASE (16) plus as many as the coal dug; with
+-- mine.quota = 0, all of it
+--------------------------------------------------------------------------
+local function quotaRun(coal, ratio)
+    setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 } })
+    for z = 1, 23, 2 do
+        for _, x in ipairs({ -4, 6 }) do
+            set(x, 0, z, ore("minecraft:copper_ore")); set(x, 2, z, ore("minecraft:copper_ore"))
+        end
+    end
+    for z = 1, coal do set(1, 1, z, ore("minecraft:coal_ore")) end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SCANS = 5000, 5000, 0, 0
+    withSettings({ ["mine.quota"] = ratio }, function() runMine("3", "3", "24", "--spacing", "8") end)
+    local left = 0
+    for z = 1, 23, 2 do
+        for _, x in ipairs({ -4, 6 }) do
+            for _, y in ipairs({ 0, 2 }) do if isOreBlock(get(x, y, z)) then left = left + 1 end end
+        end
+    end
+    return 48 - left
+end
+local none, some, off = quotaRun(0, nil), quotaRun(10, nil), quotaRun(0, 0)
+check("(ADR-0029) the quota: no coal, 16 copper fetched (QUOTA_BASE)", none == 16, none .. " fetched")
+check("...10 coal dug in the tunnel: 26", some == 26, some .. " fetched")
+check("...mine.quota = 0: all 48", off == 48, off .. " fetched")
+check("...the counts kept for a resume", (Mine.files["mine.quota"] or ""):find("minecraft:copper_ore 48") ~= nil,
+    tostring(Mine.files["mine.quota"]))

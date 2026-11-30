@@ -14,6 +14,7 @@
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
+MINE_DEFAULTS = { ["mine.bulkEvery"] = 1 }   -- (written for a bulk chest at every home, as before ADR-0029)
 local run = Mine.runner(PROJ)
 local get, set, chestAt = Mine.get, Mine.set, Mine.chestAt
 local setup, stock = Mine.setup, Mine.stock
@@ -413,3 +414,31 @@ check("(field) from the start it carries the fuel for the homes its chests will 
 check("(field) ...so no walks back for fuel: the ten homes built, the tunnel done",
     logCount("Low on fuel: back to the start") == 0 and logHas("Built home 12") and jobState() == "done",
     logCount("Low on fuel: back to the start") .. " walks back for fuel, " .. tostring(jobState()))
+
+-- 14. (ADR-0029, the owner) one chest a home: 2x2, homes every 8, 160 long (19 homes; its end at z=160 isn't
+--     one): a bulk chest only at every 16th home (about every 128 blocks), the excess bulk thrown away
+MINE_DEFAULTS = nil
+fresh(30, 640, { bigStart = true })
+withSettings({ ["mine.wait"] = false }, function() run("2", "2", "160", "--spacing", "8") end)
+local bulkChests = {}
+for k = 1, 20 do if chestAt(0, -1, 8 * k) then bulkChests[#bulkChests + 1] = k end end
+check("(ADR-0029) a bulk chest only at home 16", #bulkChests == 1 and bulkChests[1] == 16, table.concat(bulkChests, " "))
+check("...the excess bulk thrown away, the run done", (THROWN or 0) > 0 and jobState() == "done",
+    (THROWN or 0) .. " thrown, " .. tostring(jobState()))
+Mine.checkHomes(8, 19)
+check("back at the start", atStart())
+
+-- 14b. the bulk haul mode: a bulk chest at every home, and the walk back at the end brings their bulk to the start
+--      and takes back the bulk chests it empties (not the last home's)
+fresh(30, 640, { bigStart = true })
+withSettings({ ["mine.wait"] = false, ["mine.bulkHaul"] = true }, function() run("2", "2", "80", "--spacing", "8") end)
+local left = {}
+for k = 1, 10 do if chestAt(0, -1, 8 * k) then left[#left + 1] = k end end
+local _, under = contents(chestAt(0, -1, 0))
+check("(ADR-0029) bulk haul: the bulk chests emptied and taken back on the walk back, but the last home's (9)",
+    #left == 1 and left[1] == 9 and logHas("took back 8 emptied bulk chests"), table.concat(left, " "))
+check("...their bulk at the start", (under["minecraft:cobblestone"] or 0) + (under["minecraft:cobbled_deepslate"] or 0)
+    + (under["minecraft:andesite"] or 0) + (under["minecraft:granite"] or 0) + (under["minecraft:diorite"] or 0) > 64,
+    (contents(chestAt(0, -1, 0))))
+check("...nothing thrown away", (THROWN or 0) == 0, (THROWN or 0) .. " thrown")
+check("back at the start", atStart())
