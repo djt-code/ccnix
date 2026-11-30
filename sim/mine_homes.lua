@@ -351,9 +351,11 @@ local hauled = farHaul(never)
 check("far haul, no coal on board: the supplies in its home take it back out, no wait at the start",
     hauled and logHas("Fuel from the homes on the way") and not logHas("put fuel in the start's top chest")
     and jobState() == "done", tostring(jobState()))
--- (ADR-0028) the homes behind held only their fuel stock: their valuables chests are taken back, the stock aboard
-check("...the homes behind: their emptied valuables chests taken back, the stock with them",
-    chestAt(-1, 0, 16) == nil and chestAt(-1, 0, 240) == nil and chestAt(0, -1, 16) ~= nil and logHas("Took back 15 emptied"),
+-- (ADR-0028) the homes behind held only their fuel stock: their valuables chests are taken back, the stock aboard;
+-- (ADR-0031) but not home 8's, a fuel stash (homes every 16: a stash every 8th home)
+check("...the homes behind: their emptied valuables chests taken back, the stock with them, but not the stash's",
+    chestAt(-1, 0, 16) == nil and chestAt(-1, 0, 240) == nil and chestAt(0, -1, 16) ~= nil and chestAt(-1, 0, 128) ~= nil
+        and logHas("Took back 14 emptied"),
     tostring(chestAt(-1, 0, 16)) .. ", " .. tostring(chestAt(-1, 0, 240)))
 check("back at the start", atStart())
 
@@ -485,3 +487,39 @@ check("...their bulk at the start", (under["minecraft:cobblestone"] or 0) + (und
     (contents(chestAt(0, -1, 0))))
 check("...nothing thrown away", (THROWN or 0) == 0, (THROWN or 0) .. " thrown")
 check("back at the start", atStart())
+
+-- 15. (ADR-0031, the owner) a tunnel that digs far more fuel than it burns: a 2x2 lined with coal blocks for 96
+--     blocks (384 of them, 307,200 fuel), homes every 32 (a fuel stash every 4th home).  Turtle 40's leading chest
+--     held about 22 stacks of coal: each move on carried every bit of it forward.  Now no more than 9 stacks of
+--     coal's worth (46,080) goes forward, the overflow stays behind, and the walk back brings the excess to the start,
+--     leaving each home its stock, the stash its 64 coal's worth (a haul after home 5: the way back out tops it up).
+fresh(20, 64, { bigStart = true })
+for z = 1, 96 do for x = 0, 1 do for y = 0, 1 do set(x, y, z, { name = "minecraft:coal_block" }) end end end
+local leadFuel, worstLead = {}, 0
+local function fuelIn(c)
+    local _, n = contents(c)
+    return (n["minecraft:coal"] or 0) * 80 + (n["minecraft:coal_block"] or 0) * 800
+end
+ONPRINT = function(line)
+    local k = tonumber(line:match("^Built home (%d+)"))
+    if k then
+        leadFuel[k] = fuelIn(chestAt(-1, 0, 32 * k))
+        worstLead = math.max(worstLead, leadFuel[k])
+    end
+end
+withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 5 }, function() run("2", "2", "192", "--spacing", "32") end)
+ONPRINT = nil
+check("(ADR-0031) coal-rich: every new leading home got at most 9 stacks of coal's worth (46,080)",
+    worstLead > 0 and worstLead <= 46080 and leadFuel[5] ~= nil, "the most: " .. worstLead)
+local atStartFuel = fuelIn(chestAt(0, 1, 0)) + fuelIn(chestAt(0, -1, 0))
+check("...the excess brought back to the start", atStartFuel > 100000, atStartFuel .. " fuel at the start")
+check("...the stash (home 4) keeps 64 coal's worth, and its chest", chestAt(-1, 0, 128) ~= nil
+    and fuelIn(chestAt(-1, 0, 128)) >= 5120 and fuelIn(chestAt(-1, 0, 128)) < 5120 + 800,
+    tostring(chestAt(-1, 0, 128) and fuelIn(chestAt(-1, 0, 128))))
+local over = {}
+for k = 1, 3 do
+    local c = chestAt(-1, 0, 32 * k)
+    if c and fuelIn(c) > 8 * 800 then over[#over + 1] = k .. ": " .. fuelIn(c) end
+end
+check("...the other homes behind keep no more than their stock", #over == 0, table.concat(over, ", "))
+check("...done, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
