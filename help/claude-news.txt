@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.68.0
+-- The owner: dig from the bottom up, so water through the ceiling comes in last.  In the sim of the owner's world it was 5 to 6% fewer moves (1.5% with shafts); the water met was about the same.
+mine digs each segment a row at a time, the floor's first and the ceiling's last (sysctl mine.bottomUp=false: a column at a time, as before); a segment stopped part way carries on in the order it was begun in.
 == 0.67.0
 -- ADR-0031, the owner's design for mine: turtle 40's leading chest held about 22 stacks of coal, carried forward home after home.
 mine takes at most 9 stacks of coal's worth forward to a new home, keeps a fuel stash of 64 coal's worth about every 128 blocks (topped up on the way out, never taken back), and walking back brings the fuel over what each home keeps to the start's chest.
