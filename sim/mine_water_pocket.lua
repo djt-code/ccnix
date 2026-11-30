@@ -95,5 +95,11 @@ check("P3: open water", logHas("^Open water at"))
 check("P3: past it, the lanes carry on where they had got to (not lane 1)",
     logHas("^Out of the water at z=%d+: the lanes carry on from lane [2-9]%d* of"))
 check("P3: the tunnel is dry", wetIn(1, 32) == 0, wetIn(1, 32) .. " blocks of water")
-check("P3: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0, leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left")
+local leftAt = {}
+for x = 0, W - 1 do for y = 0, H - 1 do for z = 1, 32 do
+    local b = get(x, y, z)
+    if b and #leftAt < 8 then leftAt[#leftAt + 1] = x .. "," .. y .. "," .. z .. " " .. tostring(b.name) end
+end end end
+check("P3: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0,
+    leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left " .. table.concat(leftAt, "; "))
 check("P3: back at the start", atStart())

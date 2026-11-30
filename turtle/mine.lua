@@ -278,7 +278,11 @@
 --    Without one, every third row plus the top and bottom ones (it looks at
 --    the floor and ceiling from those as it goes), and one per row in the
 --    two side columns, so it can turn to look at every wall block from
---    beside it.
+--    beside it.  The lanes go a row at a time, the floor's first and the
+--    ceiling's last, across the columns and back (about 5% fewer moves than
+--    a column at a time; water through the ceiling comes in last).
+--    `sysctl mine.bottomUp=false` digs a column at a time, as before 0.68.
+--    A segment stopped part way carries on in the order it was begun in.
 --  * Geo Scanner (Advanced Peripherals): put one in the start's top chest
 --    and the turtle takes it along and uses it instead of looking at the
 --    walls.  It digs a segment out first (fewer lanes, no turning to the
@@ -482,6 +486,7 @@ gatherOn = false ~= T.setting("mine.gather", true, "Out of chests: gather wood f
 -- (ADR-0029)
 QUOTA_RATIO = tonumber(T.setting("mine.quota", 1, "Of each kind of ore but coal, fetch at most this many times the coal ore found (0: fetch every ore)")) or 1
 bulkEveryArg = tonumber(T.setting("mine.bulkEvery", 0, "A bulk chest at every Nth home, for filler (0: about every 128 blocks); the excess bulk is thrown away")) or 0
+bottomUp = T.setting("mine.bottomUp", true, "Dig a segment a row at a time, the floor first and the ceiling last (false: a column at a time)") ~= false
 bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
@@ -911,18 +916,19 @@ end
 -- from there instead of going over it all again: the home it's dug from,
 -- the lane it's on, and the last block of that lane it finished.
 function saveProgress(lane, z)
-    fileio.write(PROGRESS_FILE, string.format("%d %d %d %d", home.k, lane, z, laneCount))
+    fileio.write(PROGRESS_FILE, string.format("%d %d %d %d %s", home.k, lane, z, laneCount, rowsFirst and "rows" or "cols"))
 end
 
 function loadProgress()
     local saved = fileio.read(PROGRESS_FILE)
     if not saved then return nil end
-    -- "home lane z lanes", as saveProgress writes it (files from before
-    -- the lane count have the first three)
+    -- "home lane z lanes order", as saveProgress writes it (files from
+    -- before the lane count have the first three; from before mine.bottomUp,
+    -- no order: they were dug a column at a time)
     local w = text.words(saved)
     if not (scan.isUnsigned(w[1]) and scan.isUnsigned(w[2]) and scan.isInteger(w[3])) then return nil end
     return { k = tonumber(w[1]), lane = tonumber(w[2]), z = tonumber(w[3]),
-             lanes = scan.isUnsigned(w[4]) and tonumber(w[4]) or nil }
+             lanes = scan.isUnsigned(w[4]) and tonumber(w[4]) or nil, rows = w[5] == "rows" }
 end
 
 function clearProgress()
@@ -1310,7 +1316,7 @@ end
 function filledIn(d)
     local p = neighbour(d)
     opened[key(p)] = nil
-    filled[key(p)] = true
+    filled[key(p)] = p             -- (where: see mineSegment's last plugs)
 end
 
 -- With an empty bucket on board and room in the tank, a lava source in
@@ -3181,6 +3187,21 @@ function planLanes(cover)
         end
         for _, r in ipairs(rows) do lanes[#lanes + 1] = { x = c * xs, y = r * ys } end
     end
+    if rowsFirst then
+        -- a row at a time, lowest first, across the columns and back
+        local rowsAt, ysSeen = {}, {}
+        for _, l in ipairs(lanes) do
+            if not rowsAt[l.y] then rowsAt[l.y] = {}; ysSeen[#ysSeen + 1] = l.y end
+            table.insert(rowsAt[l.y], l)
+        end
+        table.sort(ysSeen)
+        lanes = {}
+        for i, y in ipairs(ysSeen) do
+            local row = rowsAt[y]
+            table.sort(row, function(a, b) if i % 2 == 1 then return a.x * xs < b.x * xs end return a.x * xs > b.x * xs end)
+            for _, l in ipairs(row) do lanes[#lanes + 1] = l end
+        end
+    end
     return lanes
 end
 
@@ -4818,7 +4839,12 @@ end
 -- over only for water getting in, and it carries on from there.  In open
 -- water (see openWater), from the home, a chunk at a time.
 laneCount = 0        -- lanes in this segment's plan (saved with the progress)
+-- The order of this segment's lanes: mine.bottomUp's, but a segment resumed
+-- keeps the order it was begun in ("lane N" of the other order is another lane).
+rowsFirst = bottomUp
 function mineSegment(z1, z2, from)
+    rowsFirst = bottomUp
+    if from then rowsFirst = from.rows end
     local lanes = planLanes()
     laneCount = #lanes
     laneAt = {}
@@ -4904,6 +4930,15 @@ function mineSegment(z1, z2, from)
     end
     via = nil
     saveProgress(#lanes + 1, z2)
+    -- filler it put in this segment's own box and no lane came by again to dig (a row at a time, the low rows are dug
+    -- before an upper lane meets water, and the shell's cap can land in one): dug out with the plugs.  Not a bulkhead
+    -- or an end cap, which have their own time.
+    for k, p in pairs(filled) do
+        if type(p) == "table" and p.z >= z1 and p.z <= z2 and inBox(p) and not opened[k] and p.z ~= bulkheadZ
+                and p.z ~= capZ then
+            plugs[k] = p
+        end
+    end
     unplug()
     if hasScanner then survey(z1, z2) end
     fetchTargets()                         -- the scanner's ore further out

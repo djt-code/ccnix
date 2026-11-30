@@ -138,6 +138,8 @@ local dry, wet = count("^Inventory nearly full", 1) - count("^Inventory nearly f
 check("D3: finished", logHas("^Done"), summary())
 check("D3: the tunnel is dry", wetIn(1, 48) == 0, wetIn(1, 48) .. " blocks of water")
 check("D3: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 48) == 0, leftIn(0, W - 1, 0, H - 1, 1, 48) .. " blocks left")
-check("D3: trips for room in the two wet segments no more than 3 times the dry one's",
-    wet <= 3 * dry, wet .. " in segments 2-3, " .. dry .. " in segment 1")
+-- (a fixed bound, not a ratio: a column at a time, the dry one took 30 and the wet two 86; a row at a time (mine.bottomUp),
+-- 21 and 78, both fewer.  The bug made over 900.)
+check("D3: trips for room in the two wet segments under 100",
+    wet < 100, wet .. " in segments 2-3, " .. dry .. " in segment 1")
 check("D3: back at the start", atStart())
