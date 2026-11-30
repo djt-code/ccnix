@@ -121,11 +121,16 @@ local function clock()
 end
 
 -- Give the rest of the computer a turn when this has run for a while
--- (CC stops code that goes seven seconds without yielding).
-local function breathe()
+-- (CC stops code that goes seven seconds without yielding): after 0.4 s of
+-- the game's clock, or BREATHE_WORK cells of work (`work`, default 1), so a
+-- busy server whose clock lags still gets its yields (turtle 40 stopped
+-- "Too long without yielding" after a shaft's scans).
+local BREATHE_WORK = 5000
+local function breathe(work)
+    S.work = (S.work or 0) + (work or 1)
     local t = os.clock()
-    if t - (S.lastYield or 0) > 0.4 then
-        S.lastYield = t
+    if S.work >= BREATHE_WORK or t - (S.lastYield or 0) > 0.4 then
+        S.lastYield, S.work = t, 0
         sleep(0)
     end
 end
@@ -606,6 +611,7 @@ local function flush()
             keep[name] = true
             local ok, why = writeCube(c, keep)
             if not ok then failed = why end
+            breathe(CUBE * CUBE * CUBE)
         end
     end
     S.cells = 0
@@ -1962,7 +1968,8 @@ local function readEntries(entries, r, px, py, pz, dir)
     local ahead, right = T.DELTA[dir], T.DELTA[(dir + 1) % 4]
     local w = 2 * r + 1
     local cells, named, n = {}, {}, 0
-    for _, e in ipairs(entries) do
+    for i, e in ipairs(entries) do
+        if i % 256 == 0 then breathe(256) end
         local er, eu, ef = round(e.r), round(e.u), round(e.f)
         if not (er and eu and ef) then
             return nil, "the scan's entries carry no r, u and f (right, up, forward): this scanner is too old for T.scan"
@@ -1995,7 +2002,7 @@ local function mergeNamed(named, r, px, py, pz, air)
                 end
             end
         end
-        breathe()
+        breathe(w * w)
     end
     settle(true)
 end
