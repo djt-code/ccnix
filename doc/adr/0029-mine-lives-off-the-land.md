@@ -1,6 +1,6 @@
 # ADR-0029: mine lives off the land: veins to their end on a quota, mineshafts walked for wood, one chest a home
 
-**Status:** Accepted (2026-11-30). The owner gave the design. D1 to D6 are the lead's calls on the details; the owner
+**Status:** Accepted (2026-11-30). The owner gave the design. D1 to D7 are the lead's calls on the details; the owner
 can reverse them.
 **Date:** 2026-11-30
 **Deciders:** Dan Theisen
@@ -103,6 +103,13 @@ at 64.
 
 Valuables first; bulk only in the room left. The bulk stores stay where they are, full or not.
 
+### D7 (the lead's call, from the sim): a store where the water is
+
+With the stores about 128 blocks apart, the 6x6 to 10x10 runs met open water and stopped, out of filler for the
+shell: the nearest store was too far back to fetch from on the fuel they had. So on wet ground (the turtle keeps
+more filler on board, or wants some) at a home with no bulk chest, one is put in under it from the spare chests (two
+kept for the next home), and the bulk goes there instead of being thrown away.
+
 ### D6 (the lead's call): the defaults
 
 The owner's design is on by default: `mine.quota` 1, `mine.bulkEvery` 0 (auto), `mine.bulkHaul` false. A tunnel dug
@@ -113,6 +120,8 @@ before keeps its chests; only new homes are built the new way.
 - A home costs one chest (and an eighth of one for its share of a bulk store) instead of two.
 - Fetches of common ore are bounded by the coal found; rare ore is still fetched.
 - The bulk thrown away is gone (it despawns). The bulk haul mode keeps it, for players who want it.
-- **To check in the sim**: the SampleWorld strip again, the modest start with 128 coal and 64 chests, at every size,
-  with and without a scanner: how far it gets, and the fuel and chests in against out.
+- **The sim, with this built** (the strip, 1,000 fuel, 128 coal, 64 chests, a crafting table): no run is out of
+  chests any more; every one ends out of fuel, about where 0.62 did (the 3x3 with a scanner at home 29, the 10x10 at
+  24; 9 to 13 homes for the rest). At y=6 the coal pays 38 to 90% of the fuel, and the quota rarely binds: there is
+  coal enough for it. Fuel, not chests, is now what stops it.
 - **To watch in game**: the vein ends turtle 23 leaves; how many chests a gather in a real mineshaft makes.
