@@ -385,7 +385,9 @@ end
 -- Info is { dimension, max, spawnable (cells), dark (cells at or under the limit), more (past the limit), groups (a
 -- list of { max, mobs, count }), anyLight and anyLightCount (the nether), unsure (a list of the cells, { x, y, z },
 -- over a slab or stair whose half the map lacks, taken as a bottom one: inspect them, since a top one is a floor),
--- unseen (cells of the box the map never saw), sources, guessed, cut (as T.light, added over the parts), parts,
+-- unseen (cells of the box the map never saw), floors ({ [name] = n }: what the dark cells stand on, as the map has it;
+-- a bottom slab, a carpet or a right-way-up stair there would stop spawning with no light), sources, guessed, cut (as
+-- T.light, added over the parts), parts,
 -- summary (a line, which says "listed the darkest N of M" when the list is cut) }.  The list's own dimension field
 -- names the dimension too ("nether"), so T.planLights lights it to that dimension's level.  A box of up to 1048576
 -- cells is read 65536 at a time (info.parts says how many).  Mods can change spawning: check in game.
@@ -449,6 +451,12 @@ function T.darkCells(box, opts)
         for _, c in ipairs(dark) do if c.light <= g.max then n = n + 1 end end
         info.groups[#info.groups + 1] = { max = g.max, mobs = g.mobs, count = n }
     end
+    -- what the dark cells stand on: a bottom slab, a carpet or a stair the right way up there stops spawning, no light needed
+    info.floors = {}
+    for _, c in ipairs(dark) do
+        local name = T.map.get(c.x, c.y - 1, c.z)
+        if type(name) == "string" then info.floors[name] = (info.floors[name] or 0) + 1 end
+    end
     local out = { dimension = dimName }
     for i, c in ipairs(dark) do
         if i <= limit then out[i] = c else info.more = info.more + 1 end
@@ -471,6 +479,19 @@ function T.darkCells(box, opts)
         end
         parts[1] = dimName .. ": of " .. info.spawnable .. " spawnable cells, " .. table.concat(words, ", ")
             .. "; the darkest " .. key(dark[1].x, dark[1].y, dark[1].z) .. " at " .. dark[1].light
+        local names = {}
+        for name in pairs(info.floors) do names[#names + 1] = name end
+        table.sort(names, function(a, b)
+            if info.floors[a] ~= info.floors[b] then return info.floors[a] > info.floors[b] end
+            return a < b
+        end)
+        if #names > 0 then
+            local shown = {}
+            for i = 1, math.min(#names, 3) do shown[i] = info.floors[names[i]] .. " " .. names[i] end
+            if #names > 3 then shown[#shown + 1] = "..." end
+            parts[1] = parts[1] .. "; they stand on " .. table.concat(shown, ", ")
+                .. " (info.floors): a bottom slab, a carpet or a stair the right way up there stops spawning with no light at all"
+        end
     end
     if info.more > 0 then
         parts[#parts + 1] = "listed the darkest " .. limit .. " of " .. #dark .. " (opts.limit; info.more " .. info.more .. ")"

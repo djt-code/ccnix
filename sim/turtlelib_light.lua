@@ -212,7 +212,9 @@ do
     check("the overworld: the 18 cells beyond the wall are dark (feet on the floor, 2 air over it, light 0), and no others",
         cells and #cells == 18 and beyond and info.dark == 18 and info.dimension == "overworld" and info.max == 0, show(cells))
     check("...info counts the spawnable cells (every floor cell) and says so in a line",
-        info.spawnable == 72 and info.summary == "overworld: of 72 spawnable cells, 18 at light 0 or less (monsters); the darkest 7,1,0 at 0",
+        info.spawnable == 72 and info.summary == "overworld: of 72 spawnable cells, 18 at light 0 or less (monsters); the darkest 7,1,0 at 0; "
+            .. "they stand on 18 minecraft:stone (info.floors): a bottom slab, a carpet or a stair the right way up there stops "
+            .. "spawning with no light at all",
         info.summary)
     -- (#477) the same room in a box of 271803 cells, over the light model's 65536: read in parts, the same 18
     local big = { -150, 1, -150, 150, 3, 150 }
@@ -276,9 +278,13 @@ do
     check("...the cells lit over 11 listed apart, for ghasts and magma cubes",
         info.anyLightCount == 2 and find(info.anyLight, 1, 1, 0) and find(info.anyLight, 2, 1, 0), show(info.anyLight))
     check("...magma is a floor in the nether", find(cells, 18, 1, 0) ~= nil)
+    check("...info.floors counts what the dark cells stand on (the 18 dark ones only, not the 2 lit over 11)",
+        info.floors["minecraft:stone"] == 17 and info.floors["minecraft:magma_block"] == 1, show(info.floors))
     check("...the line names the groups and the rest",
         info.summary == "nether: of 20 spawnable cells, 14 at light 7 or less (skeletons, wither skeletons, endermen), 18 at light 11 "
-            .. "or less (zombified piglins, piglins, hoglins, blazes); the darkest 14,1,0 at 0; 2 more take ghasts, magma cubes "
+            .. "or less (zombified piglins, piglins, hoglins, blazes); the darkest 14,1,0 at 0; they stand on 17 minecraft:stone, "
+            .. "1 minecraft:magma_block (info.floors): a bottom slab, a carpet or a stair the right way up there stops spawning "
+            .. "with no light at all; 2 more take ghasts, magma cubes "
             .. "whatever the light (a slab or glass floor, or no room, stops them)", info.summary)
     -- (ADR-0019) the list says which dimension it is from, and T.planLights goes by it (lights in the wall at head height)
     local candidates = {}
