@@ -181,3 +181,26 @@ withSettings({ ["mine.wait"] = false }, function() run("--resume") end)
 -- (it carries on, out of chests again, and the walk back takes the emptied chest back once more)
 check("...and the resume from it puts one back, and carries on", logHas("Put a valuables chest back at home 1")
     and not logHas("are missing") and logHas("Back at home 2"), "")
+
+--------------------------------------------------------------------------
+-- G6. a tunnel dug before mine noted finds (mine.finds gone): `mine gather
+--     --at x,y,z` names the planks by their world cell (the start at
+--     100,64,200 facing north: the left wall's (-1,1,4) is 99,65,196)
+--------------------------------------------------------------------------
+setup(stock(2, 128, 16))
+mineshaft()
+startAt(); Mine.inv, Mine.files = {}, {}
+FUEL, LOWEST, DRY, SPILLED = 2000, 2000, 0, 0
+withSettings({ ["mine.wait"] = false }, function() run("3", "3", "24", "--spacing", "8", "--origin", "100,64,200,north") end)
+Mine.files["mine.finds"] = nil
+table.insert(chestAt(-1, 0, 8), { name = TABLE, count = 1 })
+startAt()
+run("gather")
+check("G6: no finds: nothing to gather", logHas("Nothing to gather"), "")
+startAt()
+run("gather", "--at", "99,65,196")
+check("G6: `mine gather --at` the planks' world cell: gathered from there", logHas("Gathering from 99,65,196 first: z=4, 1 out")
+    and logHas("Gathered %d+ blocks of wood") and planksLeft() <= 4 and atStart(), planksLeft() .. " planks left")
+startAt()
+run("gather", "--at", "99,65,100")
+check("G6: a cell nowhere near the tunnel is refused", logHas("not beside the tunnel dug so far"), "")

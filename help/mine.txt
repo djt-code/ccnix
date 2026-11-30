@@ -14,6 +14,8 @@ Usage:  mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here]
             ...and the supplies in the last home too
         mine gather
             go back to where it found wood, gather it, and craft chests at the last home
+        mine gather --at x,y,z
+            ...from that world cell first (wood seen there before mine noted finds; needs the world origin: GPS, or --origin)
         mine reset
             back to the last home it built, after a Ctrl+T or restart (to the start, when the tunnel is finished)
         mine reset --to-start

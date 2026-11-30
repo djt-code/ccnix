@@ -15,6 +15,9 @@
 --         mine haul --supplies   ...and the supplies in the last home too
 --         mine gather            go back to where it found wood, gather
 --                                it, and craft chests at the last home
+--         mine gather --at x,y,z ...from that world cell first (wood seen
+--                                there before mine noted finds; needs the
+--                                world origin: GPS, or --origin)
 --         mine reset             back to the last home it built, after a
 --                                Ctrl+T or restart (to the start, when the
 --                                tunnel is finished)
@@ -399,11 +402,19 @@ end
 
 -- (T.options: a negative size, -3, is a size, not an option)
 opts, args = T.options({ ... }, { here = true, resume = true, new = true, ["no-lights"] = true,
-    spacing = "=", home = "=", ["to-start"] = true, origin = "=", supplies = true })
+    spacing = "=", home = "=", ["to-start"] = true, origin = "=", supplies = true, at = "=" })
 if not opts then
     print("mine: " .. args)
     args, badOption = {}, true                  -- (the usage, below)
     opts = {}
+end
+-- `mine gather --at x,y,z`: a world cell to gather from (ADR-0028)
+if opts.at then
+    atArg, atWhy = parseOrigin(opts.at)
+    if not atArg then
+        print("mine: --at: " .. atWhy)
+        badOption = true
+    end
 end
 if opts.origin then
     originArg, originWhy = parseOrigin(opts.origin)
@@ -449,7 +460,7 @@ end
 
 function usage()
     print("Usage: mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here] [--origin x,y,z[,facing]]")
-    print("       mine --resume | mine haul [--supplies] | mine gather | mine where | mine reset [--home N | --to-start | --here]")
+    print("       mine --resume | mine haul [--supplies] | mine gather [--at x,y,z] | mine where | mine reset [--home N | --to-start | --here]")
     print("width: + right / - left; height: + up / - down;")
     print("no length: dig until out of chests, fuel or room")
 end
@@ -5715,6 +5726,21 @@ if doGather then
     if not home then return end
     grown = loadGrown()
     hasScanner = T.countItem(isScanner) > 0 or isScanner(T.equipped("left") or "") or isScanner(T.equipped("right") or "")
+    if atArg then
+        local p, why = T.toLocal(atArg.x, atArg.y, atArg.z)
+        if not p then print("Can't place " .. opts.at .. " in the tunnel: " .. tostring(why) .. "."); return end
+        if p.z < 1 or p.z > segEnd or outside(p) > GATHER_RADIUS then
+            print(string.format("%s is at z=%d, %d out from the tunnel: not beside the tunnel dug so far.", opts.at, p.z, outside(p)))
+            return
+        end
+        -- (a find of wood there, not done yet: the gather goes there first, as the nearest)
+        local s = math.max(0, math.floor((p.z - 1) / SPACING))
+        finds[s] = finds[s] or { cells = {} }
+        table.insert(finds[s].cells, 1, { kind = "wood", x = p.x, y = p.y, z = p.z })
+        finds[s].wood, finds[s].done = (finds[s].wood or 0) + 1, nil
+        saveFinds()
+        print(string.format("Gathering from %s first: z=%d, %d out from the tunnel.", opts.at, p.z, outside(p)))
+    end
     local from, last = home, homeAt(lastHome)
     T.withTool(pickaxe, function()
         if from.k == 0 then T.refuelFrom("top", 2 * last.z + T.cfg.fuelMargin + GATHER_FUEL * GATHER_SPOTS) end
