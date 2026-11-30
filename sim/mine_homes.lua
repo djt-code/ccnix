@@ -373,7 +373,7 @@ ONPRINT = function(line)
 end
 withSettings({ ["mine.takeBack"] = false }, function() run("--resume") end)
 ONPRINT = nil
-check("(the owner) ...from the start it carries only the fuel a segment's work takes, not the start's stock",
+check("(the owner) ...from the start it carries only the fuel its chests' homes take (one here), not the start's stock",
     carried ~= nil and carried <= 8, tostring(carried) .. " coal carried out")
 check("resumed at home 1 short of fuel: back to the start for it, then out to home 4",
     logHas("to the start for fuel first") and logHas("Back at home 4") and not logHas("Put some in home"),
@@ -386,3 +386,30 @@ fresh(900, 640, { bigStart = true })
 withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 0 }, function() run("2", "2", "832", "--spacing", "64") end)
 check("(field) far out, the supplies go forward in as many loads as they take: none left behind for want of fuel",
     not logHas("Not enough fuel to fetch the rest") and logHas("Built home 12"), tostring(jobState()))
+
+-- 13. (the field, 2026-11-30) resumed from the start far out, with chests for many homes: it took one segment's fuel
+--     from the start (0.62.2), so at z=2400 it walked the tunnel back for fuel after a segment, the start's top chest
+--     full of it.  Here homes every 64, out of chests at home 2 (z=128), then 20 chests (10 homes) and 640 coal at
+--     the start: it carries the fuel for the 10 homes, and digs the tunnel to its end (z=832) without a walk back.
+fresh(4, 64, { bigStart = true })
+withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 0 }, function() run("2", "2", "832", "--spacing", "64") end)
+check("two homes, then out of chests", logHas("Built home 2") and logHas("Out of chests"), tostring(jobState()))
+for _, it in ipairs(stock(20, 640)) do table.insert(chestAt(0, 1, 0), it) end
+startAt()
+FUEL = 300
+local coalOut
+ONPRINT = function(line)
+    if coalOut == nil and line:find("Out to home 2 along", 1, true) then
+        coalOut = 0
+        for sl = 1, 16 do
+            if Mine.inv[sl] and Mine.inv[sl].name == "minecraft:coal" then coalOut = coalOut + Mine.inv[sl].count end
+        end
+    end
+end
+withSettings({ ["mine.haulEvery"] = 0 }, function() run("--resume") end)
+ONPRINT = nil
+check("(field) from the start it carries the fuel for the homes its chests will build",
+    coalOut ~= nil and coalOut >= 70, tostring(coalOut) .. " coal carried out")
+check("(field) ...so no walks back for fuel: the ten homes built, the tunnel done",
+    logCount("Low on fuel: back to the start") == 0 and logHas("Built home 12") and jobState() == "done",
+    logCount("Low on fuel: back to the start") .. " walks back for fuel, " .. tostring(jobState()))
