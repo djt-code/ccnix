@@ -5263,24 +5263,26 @@ function haul()
 end
 
 --------------------------------------------------------------------------
--- Gathering (ADR-0028): back to where it found wood, for chests.  Without
--- a Geo Scanner it goes for wood only, through open cells; with one, it
--- takes what the scans show, wood first, then rails, coal and ore.
+-- Gathering (ADR-0028, ADR-0029): back to the mineshafts it passed (wood
+-- or rails seen), for wood for chests: it walks their corridors along the
+-- tops, digging the wood it sees; with a Geo Scanner, a scan or two after
+-- that, for wood the walk couldn't see.
 --------------------------------------------------------------------------
 GATHER_SPOTS = 3     -- finds one gather goes to at most
 GATHER_FUEL = 400    -- fuel it spends at one find, from the tunnel and back to it
 GATHER_RADIUS = 24   -- how far from the find it goes
-GATHER_HOPS = 3      -- scans at one find, with a Geo Scanner
+GATHER_SCANS = 2     -- scans at one find, with a Geo Scanner, after the walk (ADR-0029 D3)
 
 -- Wood blocks on board (logs and planks), to count what a gather got.
 function woodOnBoard() return T.countItem(isWoodBlock) end
 
 -- The segments to gather from, the nearest the working home first: wood
--- found there (with a scanner, a rail or an opening will do), not done.
+-- or a rail found there, the signs of a mineshaft (ADR-0029 D2: an
+-- opening alone is a cave as often as not), not done.
 function gatherSpots()
     local list = {}
     for s, e in pairs(finds) do
-        if not e.done and ((e.wood or 0) > 0 or (hasScanner and ((e.rail or 0) + (e.open or 0)) > 0)) then
+        if not e.done and ((e.wood or 0) + (e.rail or 0)) > 0 then
             list[#list + 1] = s
         end
     end
@@ -5292,13 +5294,12 @@ function gatherSpots()
     return list
 end
 
--- The find in a segment to go out to: wood (without a scanner, only
--- wood), then a rail, then an opening; the nearest the tunnel first.
+-- The find in a segment to go out to: wood, then a rail; the nearest the
+-- tunnel first.
 function gatherCell(e)
     local best, bestRank
     for _, c in ipairs(e.cells) do
-        local rank = ({ wood = 0, rail = 1, open = 2 })[c.kind]
-        if not hasScanner and rank > 0 then rank = nil end
+        local rank = ({ wood = 0, rail = 1 })[c.kind]
         if rank and (not best or rank < bestRank or (rank == bestRank and outside(c) < outside(best))) then
             best, bestRank = c, rank
         end
@@ -5306,18 +5307,24 @@ function gatherCell(e)
     return best
 end
 
--- Without a scanner: from `origin`, through open cells (and the wood it
--- digs, and a rail or cobweb in the way), looking round each, digging the
--- wood it sees, within GATHER_RADIUS of it, till over() says stop; then
--- back to origin.
+-- The walk: from where it is, through open cells (and the wood it digs,
+-- and a rail or cobweb in the way), looking round each, digging the wood
+-- it sees, within GATHER_RADIUS of `origin`, till over() says stop; then
+-- back to where it began.  (ADR-0029, the owner) Up first and down last,
+-- so it goes along the tops of a mineshaft's corridors, where the planks
+-- are.
 function gatherWalking(origin, over)
-    local seen, base = { [key(origin)] = true }, #trail
+    local seen, base = { [key(origin)] = true, [key(T.pos)] = true }, #trail
     while not over() do
         local step
         local order = { "up", "down", 0, 1, 2, 3 }
+        local function rank(d)
+            if d == "up" then return -1 end
+            if d == "down" then return 9 end
+            return turnsTo(d)
+        end
         table.sort(order, function(a, b)
-            local ta = (a == "up" or a == "down") and -1 or turnsTo(a)
-            local tb = (b == "up" or b == "down") and -1 or turnsTo(b)
+            local ta, tb = rank(a), rank(b)
             if ta ~= tb then return ta < tb end
             return tostring(a) < tostring(b)
         end)
@@ -5385,81 +5392,37 @@ function scanCells()
     return out
 end
 
--- The order a scanner's gather takes things in: wood, rails, coal, ore.
-function gatherRank(c)
-    if isWoodBlock(c.name) then return 1 end
-    if text.endsWith(c.name, "rail") then return 2 end
-    if text.contains(c.name, "coal") and isOre(c) then return 3 end
-    if isOre(c) then return 4 end
-end
-
--- With a scanner: scan, take what it shows in gatherRank's order
--- (tunnelling to each), then on to the open cell of the scan farthest from
--- the tunnel, through open cells, and scan again; GATHER_HOPS scans.  Then
--- back to origin.
-function gatherScanning(origin, over)
+-- (ADR-0029, the owner) With a Geo Scanner, once the walk has taken all
+-- the wood it could find: a scan, out to the nearest wood it shows within
+-- GATHER_RADIUS of `origin` (tunnelling if it must), and the walk again
+-- from there; GATHER_SCANS scans at most (D3).  Then back to where it
+-- began.  (ADR-0028's gather scanned first, and took rails, coal and ore
+-- too; the walk is cheaper, and the scans only map what it can't see.)
+function gatherScanned(origin, over)
     local base = #trail
-    for _ = 1, GATHER_HOPS do
+    for _ = 1, GATHER_SCANS do
         if over() then break end
         local cells = scanCells()
-        if not cells then
-            if #trail == base then gatherWalking(origin, over) end
-            break
-        end
-        local solid, list = {}, {}
+        if not cells then break end
+        local best
         for _, c in ipairs(cells) do
-            solid[key(c)] = true
-            local r = gatherRank(c)
-            if r and not inBox(c) and c.z >= 1 and dist(c, origin) <= GATHER_RADIUS and not T.guarded(c.x, c.y, c.z) then
-                list[#list + 1] = { c = c, r = r }
+            if isWoodBlock(c.name) and not inBox(c) and c.z >= 1 and dist(c, origin) <= GATHER_RADIUS
+                    and not T.guarded(c.x, c.y, c.z) then
+                local dc, db = dist(T.pos, c), best and dist(T.pos, best)
+                if not best or dc < db or (dc == db and key(c) < key(best)) then best = c end
             end
         end
-        table.sort(list, function(a, b)
-            if a.r ~= b.r then return a.r < b.r end
-            local da, db = dist(T.pos, a.c), dist(T.pos, b.c)
-            if da ~= db then return da < db end
-            return key(a.c) < key(b.c)
-        end)
-        for _, t in ipairs(list) do
-            for _ = 1, 3 * SCAN_RADIUS do
-                if over() or T.at(t.c) then break end
-                local d = stepToward(t.c)
-                local ok, data = look(d)
-                if ok and (FLUID[data.name] or waterIn(data) or protected(data.name)) then break end
-                if not go(d) then break end
-                trail[#trail + 1] = d
-            end
-            if over() then break end
-        end
-        -- on: the open cell farthest from the tunnel this scan shows, reached through open cells
-        local from, best = here(), nil
-        local parent, queue, head = { [key(from)] = false }, { from }, 1
-        while head <= #queue do
-            local p = queue[head]
-            head = head + 1
-            if not best or outside(p) > outside(best) then best = p end
-            for _, d in ipairs({ "up", "down", 0, 1, 2, 3 }) do
-                local v = DELTA[d]
-                local m = { x = p.x + v[1], y = p.y + v[2], z = p.z + v[3] }
-                local km = key(m)
-                if parent[km] == nil and not solid[km] and not inBox(m) and m.z >= 1
-                        and math.max(math.abs(m.x - from.x), math.abs(m.y - from.y), math.abs(m.z - from.z)) < SCAN_RADIUS
-                        and dist(m, origin) <= GATHER_RADIUS and not T.guarded(m.x, m.y, m.z) then
-                    parent[km] = { p = p, d = d }
-                    queue[#queue + 1] = m
-                end
-            end
-        end
-        if not best or outside(best) < outside(from) + 4 then break end
-        local path, at = {}, best
-        while parent[key(at)] do
-            table.insert(path, 1, parent[key(at)].d)
-            at = parent[key(at)].p
-        end
-        for _, d in ipairs(path) do
-            if over() or not go(d) then break end
+        if not best then break end
+        for _ = 1, 3 * GATHER_RADIUS do
+            if over() or dist(T.pos, best) <= 1 then break end
+            local d = stepToward(best)
+            local ok, data = look(d)
+            if ok and (FLUID[data.name] or waterIn(data) or protected(data.name)) then break end
+            if not go(d) then break end
             trail[#trail + 1] = d
         end
+        if dist(T.pos, best) > 1 then break end
+        gatherWalking(origin, over)                -- (it digs the wood beside it, and walks on from there)
     end
     while #trail > base do
         local d = trail[#trail]
@@ -5492,7 +5455,8 @@ function gatherAt(c)
         trail[#trail + 1] = d
     end
     if T.at(c) and not over() then
-        if hasScanner then gatherScanning(c, over) else gatherWalking(c, over) end
+        gatherWalking(c, over)
+        if hasScanner and not over() then gatherScanned(c, over) end
     end
     while #trail > base do
         local d = trail[#trail]
