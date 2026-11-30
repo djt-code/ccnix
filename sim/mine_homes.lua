@@ -165,7 +165,8 @@ for _, torch in ipairs({ false, true }) do
             halves = ok and d.state.type
         end
     end
-    run("2", "2", "32", "--spacing", "8")
+    -- (a column at a time: the stacks are counted for when the inventory fills that way)
+    withSettings({ ["mine.bottomUp"] = false }, function() run("2", "2", "32", "--spacing", "8") end)
     ONPRINT = nil
     local tag = string.format("(grown at z=%d, the home's half %s) ", at, tostring(halves))
     check(tag .. "home 2's valuables chest grew, and shrank again on leaving for home 3",

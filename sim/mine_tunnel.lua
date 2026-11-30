@@ -1418,8 +1418,11 @@ check("stopped and resumed: about the turns of the whole tunnel, not more",
 check("tunnel clear", leftIn(0, 2, 0, 2, 1, 40) == 0, leftIn(0, 2, 0, 2, 1, 40) .. " blocks left")
 holeWorld()
 STOP_AT_DIG = 200
-run("3", "3", "40")
+-- (a column at a time, so the ceiling is open by the 200th dig; the resume keeps the order the segment began in)
+withSettings({ ["mine.bottomUp"] = false }, function() run("3", "3", "40") end)
 STOP_AT_DIG = nil
+check("the segment's progress keeps its order (a column at a time)", (Mine.files["mine.seg"] or ""):find(" cols$") ~= nil,
+    tostring(Mine.files["mine.seg"]))
 for x = -1, 3 do for z = 5, 11 do set(x, 4, z, { name = "minecraft:stone" }) end end
 set(1, 3, 8, { name = "minecraft:water", level = 0 })   -- the hole, water standing in it
 set(1, 4, 8, { name = "minecraft:water", level = 0 })
@@ -1435,6 +1438,8 @@ WATERY = false
 local wetAfter = 0
 for x = 0, 2 do for y = 0, 2 do for z = 1, 40 do if isWater(get(x, y, z)) then wetAfter = wetAfter + 1 end end end end
 check("carried on from its log of the segment", logHas("Carrying on with lane"))
+check("...in the order it began in, with rows first the default now: nothing left undug", leftIn(0, 2, 0, 2, 1, 40) == 0,
+    leftIn(0, 2, 0, 2, 1, 40) .. " blocks left")
 check("found the water from the ceiling, followed it up and sealed the hole",
     wetBefore > 3 and wetAfter == 0 and not isWater(get(1, 3, 8)),
     wetBefore .. " floor blocks wet before, " .. wetAfter .. " tunnel blocks after")
