@@ -126,18 +126,17 @@ mineshaft()
 startAt(); Mine.inv, Mine.files = {}, {}
 FUEL, LOWEST, DRY, SPILLED = 2000, 2000, 0, 0
 withSettings({ ["mine.wait"] = false }, function() run("3", "3", "24", "--spacing", "8") end)
-table.insert(chestAt(0, 1, 0), { name = TABLE, count = 1 })
--- (the table must be at the last home or on board: carried out by hand here, as --resume would)
 startAt()
 run("gather")
-check("G3: `mine gather` from the start: nothing gathered without a table at the last home",
+check("G3: `mine gather` from the start: nothing gathered without a crafting table anywhere",
     logHas("Nothing to gather"), "")
-table.insert(chestAt(-1, 0, 8), { name = TABLE, count = 1 })
+table.insert(chestAt(0, 1, 0), { name = TABLE, count = 1 })
 startAt()
 run("gather")
-check("G3: with the table in the last home: gathered, crafted there, back at the start",
+check("G3: a table in the start's top chest: taken out to the last home, gathered, crafted there, back at the start",
     logHas("Gathered %d+ blocks of wood") and (CRAFTED["minecraft:chest"] or 0) >= 2 and atStart()
-    and count(chestAt(-1, 0, 8), "minecraft:chest") >= 2, tostring(CRAFTED["minecraft:chest"]))
+    and count(chestAt(-1, 0, 8), "minecraft:chest") >= 2 and count(chestAt(-1, 0, 8), TABLE) == 1,
+    tostring(CRAFTED["minecraft:chest"]))
 run("where")
 check("`mine where` lists what the homes' chests held", logHas("as last read") and logHas("home 1: "), "")
 
