@@ -260,12 +260,15 @@
 --  * Mineshafts: rails in the tunnel, its walls or floor are dug out (and
 --    the wall or floor filled), and minecarts in its way broken; both are
 --    valuables, brought back to the start.
---  * Lanes: each segment is mined in lanes running along it, every third
---    row (plus the top and bottom ones) of each column, digging the rows
---    in between up and down; without a Geo Scanner, one per row in the
+--  * Lanes: each segment is mined in lanes running along it, digging the
+--    rows above and below each lane as it goes.  With a Geo Scanner, as few
+--    lanes as cover the rows (rows 1, 4, 7...: a 6x6 in two a column), the
+--    walls, floor and ceiling left to the scans once the segment is dug;
+--    where a torch is due it steps down into the floor row to put it in.
+--    Without one, every third row plus the top and bottom ones (it looks at
+--    the floor and ceiling from those as it goes), and one per row in the
 --    two side columns, so it can turn to look at every wall block from
---    beside it.  The floor and ceiling it looks at from the bottom and top
---    lanes as it goes.
+--    beside it.
 --  * Geo Scanner (Advanced Peripherals): put one in the start's top chest
 --    and the turtle takes it along and uses it instead of looking at the
 --    walls.  It digs a segment out first (fewer lanes, no turning to the
@@ -333,11 +336,12 @@
 --    without any.
 --  * Lighting: with torches, it keeps every floor block of the tunnel at
 --    block light 2 or more (mobs spawn at 0, since 1.18), using as few as
---    that takes: one in a niche dug into the wall at floor level every
---    19 blocks or so for a 3-wide tunnel (fewer the narrower), on both
---    walls when it's wider than 9 (wider than about 24, the middle of the
---    floor can't be kept at 2: it says so).  In the niche the torch is out of the
---    tunnel's way; a niche that opens into a cave gets a bulk block under
+--    that takes: one in a niche dug into the wall one row up from the
+--    floor (out of the way of water running along the floor; at floor
+--    level in a tunnel 1 high) every 17 blocks or so for a 3-wide tunnel
+--    (fewer the narrower), on both walls when it's wider than 8 (wider
+--    than about 22, the middle of the floor can't be kept at 2: it says
+--    so).  In the niche the torch is out of the tunnel's way; a niche that opens into a cave gets a bulk block under
 --    it to stand the torch on.  A scan's fetch or a vein can still go
 --    through a niche, or dig the block a torch rests on: it notes that and
 --    puts the torch back afterwards (after the fetch, and at the end of
@@ -660,7 +664,7 @@ segEnd = 0           -- last block of the segment being mined
 -- light 2.
 LIGHT_REACH = 12
 TORCH_KEEP = lights and 64 or 0    -- torches carried (--no-lights: none)
-torchEvery, torchWalls, torchAlong = nil
+torchEvery, torchWalls, torchAlong, TORCH_Y = nil
 
 function setBox()
     X0, X1 = math.min(0, WIDTH - T.sgn(WIDTH)), math.max(0, WIDTH - T.sgn(WIDTH))
@@ -672,17 +676,21 @@ function setBox()
     WALL = WIDTH > 0 and 3 or 1             -- the wall beside the start column
     -- how far along z a torch may be from the darkest floor block: one
     -- wall reaches across the width; two walls meet in the middle
+    -- (the owner, 2026-11-30) the torches one row up from the floor where the tunnel is 2 or more high: out of
+    -- the way of water on the floor, which washes them off; a block further from the floor, so a little closer
     local w = math.abs(WIDTH)
-    local along = LIGHT_REACH - w           -- 1 into the niche, w - 1 across
+    TORCH_Y = math.abs(HEIGHT) >= 2 and Y0 + 1 or Y0
+    local lift = TORCH_Y - Y0
+    local along = LIGHT_REACH - w - lift    -- 1 into the niche, w - 1 across, lift down
     torchWalls = 1
     if along < 3 then
         torchWalls = 2
-        along = math.max(0, LIGHT_REACH - 1 - math.floor((w - 1) / 2))
+        along = math.max(0, LIGHT_REACH - 1 - lift - math.floor((w - 1) / 2))
     end
     torchEvery, torchAlong = 2 * along + 1, along
     -- wider than two walls' torches reach: the middle of the floor stays
     -- dimmer than it aims for (light 2), however close the torches
-    tooWide = torchWalls == 2 and LIGHT_REACH - 1 - math.floor((w - 1) / 2) < 0
+    tooWide = torchWalls == 2 and LIGHT_REACH - 1 - lift - math.floor((w - 1) / 2) < 0
 end
 
 -- Is z where a torch goes?  Every torchEvery blocks, the first lighting
@@ -3049,10 +3057,22 @@ function coverRows(n)
     return rows
 end
 
+-- (the owner, 2026-11-30: a 6x6 went over each column in 3 lanes, rows 0, 3 and 5, when 2 cover it) With a Geo
+-- Scanner, as few lanes as cover every row, each clearing the row above and below it: rows 1, 4, 7..., and the top
+-- row if the last of those leaves it.  The floor and ceiling, which no lane may run beside, are left to the
+-- survey's scans as the walls are.
+function tightRows(n)
+    if n <= 2 then return { n - 1 } end
+    local rows = {}
+    for r = 1, n - 1, 3 do rows[#rows + 1] = r end
+    if rows[#rows] + 1 < n - 1 then rows[#rows + 1] = n - 1 end
+    return rows
+end
+
 -- The side columns: a lane in every row, to look at each wall block from
--- beside it; with a Geo Scanner every third row, as the middle (the walls
--- are seen by the survey's scans once the segment is dug), or `cover`
--- (open water: the walls are shelled already).
+-- beside it; with a Geo Scanner as few as cover the rows (tightRows: the
+-- walls, floor and ceiling are seen by the survey's scans once the segment
+-- is dug); `cover` (open water: the walls are shelled already) every third.
 function planLanes(cover)
     local xs, xn = T.sgn(WIDTH)
     local ys, yn = T.sgn(HEIGHT)
@@ -3062,6 +3082,8 @@ function planLanes(cover)
         if (c == 0 or c == xn - 1) and not hasScanner and not cover then
             rows = {}
             for r = 0, yn - 1 do rows[#rows + 1] = r end
+        elseif hasScanner and not cover then
+            rows = tightRows(yn)
         else
             rows = coverRows(yn)
         end
@@ -3140,9 +3162,24 @@ function placeTorch(d)
     return true
 end
 
+-- Light from here, or, a row off the torch row (TORCH_Y) in a torch wall's column, from it: a step up or down into
+-- it (dug) and back.  Not where a lane runs along the torch row in this column (it lights from there), unless
+-- `always` (the repair walk, along the floor).
+function lightNear(always)
+    if not lights then return end
+    if T.pos.y == TORCH_Y then return lightHere() end
+    if math.abs(T.pos.y - TORCH_Y) ~= 1 or not torchAt(T.pos.z) then return end
+    if not (T.pos.x == 0 or (torchWalls == 2 and T.pos.x == (WIDTH > 0 and X1 or X0))) then return end
+    if not always and laneAt[T.pos.x .. "," .. TORCH_Y] then return end
+    local d = TORCH_Y > T.pos.y and "up" or "down"
+    if not go(d) then return end
+    lightHere()
+    go(d == "up" and "down" or "up")
+end
+
 warnedTorch = false
 function lightHere()
-    if not lights or T.pos.y ~= Y0 or not torchAt(T.pos.z) then return end
+    if not lights or T.pos.y ~= TORCH_Y or not torchAt(T.pos.z) then return end
     local d
     if T.pos.x == 0 then d = WALL
     elseif torchWalls == 2 and T.pos.x == (WIDTH > 0 and X1 or X0) then d = (WALL + 2) % 4
@@ -3697,7 +3734,15 @@ WET_REACH = 8        -- how far either side of where it found water it looks aga
 SPREAD_COLS = 13     -- columns one floor walk covers: water getting in through a wall
                      -- spreads 7 blocks, to 6 columns either side of the walk's
 function repair(z1, z2, done, aheadDug)
-    local lanes = planLanes()
+    -- (tightRows: a column with no lane on its floor row has it dug from the lane over it: the walks go along the
+    -- floor row there, done when that lane is)
+    local planned, lanes, index, onFloor = planLanes(), {}, {}, {}
+    for _, lane in ipairs(planned) do if lane.y == Y0 then onFloor[lane.x] = true end end
+    for i, lane in ipairs(planned) do
+        lanes[#lanes + 1] = (lane.y == Y0 + 1 and not onFloor[lane.x]) and { x = lane.x, y = Y0 } or lane
+        index[#lanes] = i
+    end
+    local function isDone(i) return not done or done(index[i]) end
     repairing = true
     repairRange, fromOutside = { z1 = z1, z2 = z2, aheadDug = aheadDug }, false
     sealedZ = {}
@@ -3722,7 +3767,7 @@ function repair(z1, z2, done, aheadDug)
             -- (starting from the end it's nearer)
             local n = math.abs(T.pos.z - sp.hi) < math.abs(T.pos.z - sp.lo) and 1 or 0
             for i, lane in ipairs(lanes) do
-                if (not done or done(i)) and pick(lane) then
+                if isDone(i) and pick(lane) then
                     local from, to = sp.lo, sp.hi
                     if n % 2 == 1 then from, to = sp.hi, sp.lo end
                     n = n + 1
@@ -3738,7 +3783,7 @@ function repair(z1, z2, done, aheadDug)
                             local patch = ok and PATCH[b.name] and not filled[key(neighbour("down"))]
                             if stats.filled > filled0 or patch then marks[#marks + 1] = z end
                         end
-                        lightHere()
+                        lightNear(true)
                         if z ~= to then
                             local wet0 = stats.wet
                             onAlong(dz > 0 and 0 or 2, to)
@@ -3756,7 +3801,7 @@ function repair(z1, z2, done, aheadDug)
     local xs, xn = T.sgn(WIDTH)
     local floorDug = {}                    -- x of the columns whose bottom lane is dug
     for i, lane in ipairs(lanes) do
-        if lane.y == Y0 and (not done or done(i)) then floorDug[lane.x] = true end
+        if lane.y == Y0 and isDone(i) then floorDug[lane.x] = true end
     end
     local middle = {}
     for g = 0, xn - 1, 3 do                -- each three columns: the middle, else a side
@@ -4565,7 +4610,11 @@ function digLanes(lanes, z1, z2, opts)
                 -- back out to where it stopped, through what's dug
                 via = i > 1 and lanes[i - 1] or nil
                 tunnelTo({ x = lane.x, y = lane.y, z = first })
-            elseif i == 1 then ok, what = alongAxis("z", z1)
+            elseif i == 1 then
+                -- (along first: from the start, the block over the turtle is its chest; then into the lane's row)
+                ok, what = alongAxis("z", z1)
+                if ok then ok, what = alongAxis("y", lane.y) end
+                if ok then ok, what = alongAxis("x", lane.x) end
             else
                 via = lanes[i - 1]         -- finished: the way home meanwhile
                 ok, what = alongAxis("y", lane.y)
@@ -4583,7 +4632,7 @@ function digLanes(lanes, z1, z2, opts)
                         return "water", i, z
                     end
                     lightSpawners()        -- (one found above or below)
-                    lightHere()
+                    lightNear()
                     if opts.save then saveProgress(i, z) end
                     if z ~= to then ok, what = onAlong(ahead and 0 or 2, to) end
                 end
@@ -4852,9 +4901,10 @@ function survey(z1, z2)
     -- the wall blocks to see to, from the tunnel block beside each: a
     -- row at a time, back and forth along it
     local rows = {}
-    local function want(p, at)
+    -- (`hole`: the floor, where air the scans saw is a hole to fill, not an opening past a wall)
+    local function want(p, at, hole)
         local k = known[key(p)]
-        if opened[key(p)] or (k ~= nil and k ~= "fluid") then return end
+        if opened[key(p)] or (k ~= nil and k ~= "fluid" and not (hole and k == "air")) then return end
         local r = at.x .. "," .. at.y
         if not rows[r] then rows[r] = { x = at.x, y = at.y, list = {} }; rows[#rows + 1] = rows[r] end
         local list = rows[r].list
@@ -4868,6 +4918,14 @@ function survey(z1, z2)
     if last then
         for x = X0, X1 do for y = Y0, Y1 do want({ x = x, y = y, z = zEnd }, { x = x, y = y, z = z2 }) end end
     end
+    -- (tightRows) the floor and ceiling where no lane ran beside them: as the walls, from the tunnel block over or
+    -- under each; the floor's holes filled
+    for x = X0, X1 do
+        for z = z1, z2 do
+            if not laneAt[x .. "," .. Y0] then want({ x = x, y = Y0 - 1, z = z }, { x = x, y = Y0, z = z }, true) end
+            if not laneAt[x .. "," .. Y1] then want({ x = x, y = Y1 + 1, z = z }, { x = x, y = Y1, z = z }) end
+        end
+    end
     local back = false
     for _, row in ipairs(rows) do
         table.sort(row.list, function(a, b)
@@ -4877,6 +4935,7 @@ function survey(z1, z2)
         for _, w in ipairs(row.list) do
             alongAxis("z", w.at.z); alongAxis("x", w.at.x); alongAxis("y", w.at.y)
             examine(dirTo(w.p))
+            if isFloor(w.p) then fill(dirTo(w.p)) end
         end
         back = not back
     end
