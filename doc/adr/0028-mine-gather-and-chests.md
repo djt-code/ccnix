@@ -54,6 +54,8 @@ When it needs chests (D1), it gathers before it walks back to the start to wait:
 - **Afterwards:** at the working home it unloads, crafts (`craftSupplies`), and tries the next home again. With no
   wood, or nothing found, it walks back to the start and waits, as before.
 - **`mine gather`:** runs it by hand, from the start or a home, and takes what it got to the last home.
+  `--at x,y,z` names a world cell to gather from first. A tunnel dug before this release has no finds, and the owner
+  knows where its mineshaft is. It needs the world origin (GPS, or `--origin`).
 
 ### 3. The ledger
 
