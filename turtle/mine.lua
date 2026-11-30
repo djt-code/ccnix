@@ -293,6 +293,16 @@
 --    mine.map=false` leaves it out.  A scan whose directions mine had to
 --    work out from the dug tunnel (an older scanner without right, up and
 --    forward) is not kept.
+--  * Shafts (ADR-0030): with a Geo Scanner and `sysctl mine.shaft=N`, once
+--    a segment is dug the turtle digs a shaft N blocks down from it (in the
+--    far wall's bottom lane, half way along: clear of the homes' chests),
+--    for the ore that's commoner deep: diamond, redstone, gold, lapis.
+--    Bedrock ends it sooner.  It scans every 17 blocks on the way down and
+--    at the bottom, fetches the ore the scans show (on the quota, as from
+--    the tunnel), and fills the shaft's top again.  A trip from the shaft
+--    goes up it first.  From a tunnel at y=40, N=99 reaches y=-59, just
+--    above bedrock.  0 (the default): no shafts.  After a reboot in a
+--    shaft, `mine reset` climbs out of it to the last home, as from a vein.
 --  * Veins: an ore it touches (anything tagged as an ore, *_ore blocks,
 --    ancient debris) is mined along with its whole vein: the turtle
 --    follows it block by block, looking all round each one, up to
@@ -457,6 +467,7 @@ gatherOn = false ~= T.setting("mine.gather", true, "Out of chests: gather wood f
 QUOTA_RATIO = tonumber(T.setting("mine.quota", 1, "Of each kind of ore but coal, fetch at most this many times the coal ore found (0: fetch every ore)")) or 1
 bulkEveryArg = tonumber(T.setting("mine.bulkEvery", 0, "A bulk chest at every Nth home, for filler (0: about every 128 blocks); the excess bulk is thrown away")) or 0
 bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
+SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
 doReset = args[1] == "reset"
 doHaul = args[1] == "haul"
@@ -1094,7 +1105,7 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           wood = 0, lava = 0, grown = 0, pickedUp = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
-          traced = 0, bowls = 0, bowlBlocks = 0 }
+          traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -2621,9 +2632,13 @@ function trip(why)
     unloadOrStop()
     fillerFromBehind()
     refuel()
-    if not fuelToGoOn() then
+    -- (the sim, 2026-11-30) the way back out to the spot and the path from it, and home again, on top of the work:
+    -- deep in a shaft's fetch that's hundreds of moves, and without it a trip for fuel came back to the spot short
+    -- again at once, round and round, till the homes' fuel stocks were gone and it ran dry on the way to the start
+    local outThere = 2 * (math.abs(spot.x - home.x) + math.abs(spot.y - home.y) + math.abs(spot.z - home.z) + #path)
+    if not fuelToGoOn(FUEL_WORK + outThere) then
         if not waitSupplies then stop("Not enough fuel left to go on and still get back.") end
-        viaStart("Low on fuel", { fuel = FUEL_WORK })
+        viaStart("Low on fuel", { fuel = FUEL_WORK + outThere })
     end
     tunnelTo(spot)
     for _, d in ipairs(path) do go(d) end
@@ -3458,7 +3473,7 @@ function fuelLow() return not T.hasFuel(home.z + fuelGoal / 2) end
 -- tunnel) to the block nearest it.  Ore met on the way is mined too;
 -- lava and water are sealed; floor it dug through is filled on the way
 -- back.  It gives up on what it can't dig to, and ends where it started.
-function fetchTargets(which)
+function fetchTargets(which, near)
     local list = {}
     for _, t in pairs(targets) do
         if not opened[key(t)] and (not which or which(t)) then list[#list + 1] = t end
@@ -3477,7 +3492,9 @@ function fetchTargets(which)
         sealBehind(d)
         if isFloor(from) then fill(d) end
     end
+    -- (`near`: the open cell nearest t to set off from, when that isn't the tunnel: a shaft's)
     local function nearest(t)
+        if near then return near(t) end
         return { x = math.max(X0, math.min(X1, t.x)), y = math.max(Y0, math.min(Y1, t.y)),
                  z = math.max(1, math.min(segEnd, t.z)) }
     end
@@ -4737,6 +4754,7 @@ function mineSegment(z1, z2, from)
     unplug()
     if hasScanner then survey(z1, z2) end
     fetchTargets()                         -- the scanner's ore further out
+    if hasScanner and SHAFT_DEPTH > 0 then digShaft(z1, z2) end
     relight()                              -- what veins knocked off
     -- water got in while it dug (walls aren't looked at till the survey):
     -- go over the floor for any still getting in
@@ -4881,6 +4899,49 @@ function coalScan(z1, z2)
             return
         end
     end
+end
+
+--------------------------------------------------------------------------
+-- The shaft (mine.shaft, with a Geo Scanner): the ore that's commoner deep
+--------------------------------------------------------------------------
+-- Once a segment is dug: a shaft SHAFT_DEPTH blocks down (bedrock ends it sooner), from the far wall's bottom lane
+-- half way along the segment (clear of the homes' chests).  A scan every 2 * SCAN_RADIUS + 1 blocks on the way down,
+-- the first where the segment's own scans stop seeing, and one at the bottom; then the ore they found is fetched
+-- from the shaft (under the quota, as from the tunnel), and the top is filled again.  While it's in the shaft, a
+-- trip goes up the shaft first (`via`), never across at depth.  It stops going down when the fuel to come back up
+-- and get home runs short.
+function digShaft(z1, z2)
+    local R = SCAN_RADIUS
+    local sx, sz = X1, math.floor((z1 + z2) / 2)
+    tunnelTo({ x = sx, y = Y0, z = sz })
+    if not T.at({ x = sx, y = Y0, z = sz }) then return end
+    local viaBefore = via
+    via = { x = sx, y = Y0 }
+    local ore0 = stats.ore
+    local depth, scannedAt = 0, 0
+    local function scanHere()
+        if takeScan(sz - R, sz + R) then scannedAt = depth end
+    end
+    while depth < SHAFT_DEPTH do
+        -- (the tank from the fuel on board first: it's kept low, the fuel carried as items)
+        local need = home.z + 2 * (depth + 1) + fuelGoal / 2
+        if fuelLow() or not T.hasFuel(need) then T.refuelTo(need + fuelGoal / 2) end
+        if fuelLow() or not T.hasFuel(need) then break end
+        if not go("down") then break end           -- (bedrock, or what won't be dug)
+        depth = depth + 1
+        if depth % (2 * R + 1) == 0 then scanHere() end
+    end
+    if depth - scannedAt > R then scanHere() end
+    local bottom = Y0 - depth
+    fetchTargets(nil, function(t)
+        return { x = sx, y = math.max(bottom, math.min(Y0 - 1, t.y)), z = sz }
+    end)
+    alongAxis("y", Y0)
+    fill("down")                                  -- (the floor whole again)
+    via = viaBefore
+    stats.shafts, stats.shaftDown = stats.shafts + 1, stats.shaftDown + depth
+    stats.shaftOre = stats.shaftOre + stats.ore - ore0
+    print(string.format("Shaft at z=%d: %d blocks down, %d ore blocks.", sz, depth, stats.ore - ore0))
 end
 
 --------------------------------------------------------------------------
@@ -6164,6 +6225,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
     .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
     .. (stats.hauls > 0 and string.format(" Hauled to the start %d times.", stats.hauls) or "")
+    .. (stats.shafts > 0 and string.format(" Dug %d shafts (%d blocks down in all), with %d ore blocks from them.",
+        stats.shafts, stats.shaftDown, stats.shaftOre) or "")
     .. (stats.waits > 0 and string.format(" Waited for supplies %d times.", stats.waits) or "")
     .. (stats.thrown > 0 and string.format(" Threw away %d bulk blocks (no bulk chest at the home, or no room in it).",
         stats.thrown) or "")

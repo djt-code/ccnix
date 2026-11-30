@@ -1835,3 +1835,40 @@ check("...10 coal dug in the tunnel: 26", some == 26, some .. " fetched")
 check("...mine.quota = 0: all 48", off == 48, off .. " fetched")
 check("...the counts kept for a resume", (Mine.files["mine.quota"] or ""):find("minecraft:copper_ore 48") ~= nil,
     tostring(Mine.files["mine.quota"]))
+
+--------------------------------------------------------------------------
+-- (ADR-0030) the shaft: with a Geo Scanner and mine.shaft = 50, one shaft
+-- from each segment (3x3, homes every 8: shafts at z=4, 12 and 20, in the
+-- far wall's bottom lane), down 50 blocks; diamond 25 and 40 down beside
+-- the first two is fetched; bedrock 30 down in the third ends it there;
+-- diamond 70 down, past the shaft and its scans, stays.  The top of each
+-- shaft is filled again.  mine.shaft = 0 (the default), and no scanner:
+-- no shafts.
+--------------------------------------------------------------------------
+local function shaftRun(depth, scanner)
+    local kit = { { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 } }
+    if scanner then table.insert(kit, 1, { name = SCANNER, count = 1 }) end
+    setup(kit)
+    set(4, -25, 4, ore("minecraft:diamond_ore"))
+    set(1, -40, 12, ore("minecraft:deepslate_diamond_ore"))
+    set(2, -30, 20, { name = "minecraft:bedrock" })
+    set(2, -70, 4, ore("minecraft:diamond_ore"))
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SCANS = 5000, 5000, 0, 0
+    withSettings({ ["mine.shaft"] = depth }, function() runMine("3", "3", "24", "--spacing", "8") end)
+end
+shaftRun(50, true)
+check("(ADR-0030) the shafts: 50 blocks down from z=4 and z=12", logHas("Shaft at z=4: 50 blocks down")
+    and logHas("Shaft at z=12: 50 blocks down"))
+check("...bedrock ends the third at 29", logHas("Shaft at z=20: 29 blocks down"))
+check("...the diamond beside them fetched", not isOreBlock(get(4, -25, 4)) and not isOreBlock(get(1, -40, 12)))
+check("...the one past their reach stays", isOreBlock(get(2, -70, 4)))
+local function solid(b) return b ~= nil and not isWater(b) and b.name ~= "minecraft:lava" end
+check("...the tops filled again", solid(get(2, -1, 4)) and solid(get(2, -1, 12)) and solid(get(2, -1, 20)))
+check("...the summary counts them", logHas("Dug 3 shafts %(129 blocks down in all%)"))
+check("...done, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
+check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
+shaftRun(nil, true)
+check("...mine.shaft = 0 (the default): none", not logHas("Shaft at") and isOreBlock(get(4, -25, 4)))
+shaftRun(50, false)
+check("...no scanner: none", not logHas("Shaft at") and isOreBlock(get(4, -25, 4)))
