@@ -3525,11 +3525,13 @@ function record(blocks, z1, z2, toCell)
     -- (the newest scan wins: water or ore an older one saw, where this one
     -- sees rock or nothing, has been sealed, dried or dug since)
     for k, p in pairs(scannedAt) do
+        breathe()
         if math.max(math.abs(p.x - from.x), math.abs(p.y - from.y), math.abs(p.z - from.z)) <= SCAN_RADIUS then
             scanned[k], scannedAt[k] = nil, nil
         end
     end
     for _, e in ipairs(blocks) do
+        breathe(16)
         local p = toCell(e)
         local k = key(p)
         seen[k] = true
@@ -3562,6 +3564,19 @@ function record(blocks, z1, z2, toCell)
 end
 
 function fuelLow() return not T.hasFuel(home.z + fuelGoal / 2) end
+
+-- CC stops a program that runs about 7 s without yielding.  A long reckoning (choosing among hundreds of deposits)
+-- calls breathe(work) as it goes, and yields once every BREATHE_WORK of it: a queued event of its own, so no time
+-- passes and no other wait is disturbed.  (Turtle 40 stopped "Too long without yielding" in a shaft's fetch.)
+BREATHE_WORK = 8000
+breathWork = 0
+function breathe(work)
+    breathWork = breathWork + (work or 1)
+    if breathWork < BREATHE_WORK then return end
+    breathWork = 0
+    os.queueEvent("mine_breathe")
+    os.pullEvent("mine_breathe")
+end
 
 -- Fetch ore found by the scanner, `which` picking it (nil: all, which
 -- mops up any a stop for room or fuel left).  It goes from each deposit
@@ -3600,6 +3615,7 @@ function fetchTargets(which, near)
     -- to the tunnel, and along it); digging costs twice a step through
     -- what's dug
     local function plan(t)
+        breathe(out() + 1)
         local q = nearest(t)
         local cost, at = out() + dist(way[0], q) + 2 * dist(q, t), 0
         for i = 1, out() do
@@ -3709,6 +3725,7 @@ function takeScan(z1, z2)
         local function hitsFor(cell)
             local hits = 0
             for _, e in ipairs(blocks) do
+                breathe()
                 if (e.r ~= 0 or e.u ~= 0 or e.f ~= 0) and not FLUID[e.name] and knownAir(cell(e)) then
                     hits = hits + 1
                 end

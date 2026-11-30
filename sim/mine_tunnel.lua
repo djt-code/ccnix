@@ -1879,3 +1879,28 @@ shaftRun(nil, true)
 check("...mine.shaft = 0 (the default): none", not logHas("Shaft at") and isOreBlock(get(4, -25, 4)))
 shaftRun(50, false)
 check("...no scanner: none", not logHas("Shaft at") and isOreBlock(get(4, -25, 4)))
+
+-- (turtle 40, 2026-11-30: "Too long without yielding" in a shaft's fetch at home 19) hundreds of deposits round a
+-- shaft: choosing the next one weighs each against every step of the way back, and in game that ran past CC's
+-- limit without a yield.  The longest stretch between yields stays under 1 million instructions (it was over 4
+-- million in the field's world), and every deposit is still fetched.
+do
+    setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 } })
+    local placed = 0
+    for x = -5, 9, 2 do for y = -3, -47, -2 do for z = 1, 7, 2 do
+        if x < 0 or x > 2 then set(x, y, z, ore("minecraft:coal_ore")); placed = placed + 1 end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SCANS = 20000, 20000, 0, 0
+    local longest = Mine.watchYields()
+    withSettings({ ["mine.shaft"] = 50 }, function() runMine("3", "3", "8", "--spacing", "8") end)
+    local n, what, where, during = longest()
+    Mine.watchYields(false)
+    local left = 0
+    for x = -5, 9, 2 do for y = -3, -47, -2 do for z = 1, 7, 2 do
+        if (x < 0 or x > 2) and isOreBlock(get(x, y, z)) then left = left + 1 end
+    end end end
+    check("(turtle 40) " .. placed .. " deposits round a shaft: no stretch of over 1M instructions without a yield",
+        n < 1000000, n .. " instructions, ended by " .. tostring(what) .. (n >= 1000000 and ("\nat 1M in:" .. tostring(during) .. "\nended:" .. tostring(where)) or ""))
+    check("...and every one fetched", left == 0 and logHas("Shaft at z=4"), left .. " left")
+end

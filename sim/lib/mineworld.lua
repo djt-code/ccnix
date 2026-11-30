@@ -966,6 +966,7 @@ shell = M.shellApi("mine.lua")
 -- runs at each (a scenario restocking the start while mine waits), and a
 -- wait of over a day stops the run as Ctrl+T would (a wait that never ends).
 sleep = function(n)
+    if (n or 0) == 0 then return end              -- (a yield, as turtlelib's breathe(): no wait)
     SLEPT = (SLEPT or 0) + (n or 0)
     if ONSLEEP then ONSLEEP(n) end
     if SLEPT > 86400 then error("Terminated", 0) end
@@ -973,7 +974,17 @@ end
 os.startTimer = function() return 1 end
 os.getComputerID = function() return 7 end
 os.getComputerLabel = function() return nil end
-os.pullEvent = function() error("waited for an event: the turtle should never wait here") end
+-- (an event it queued itself comes straight back: mine's breathe(), a yield that doesn't wait)
+local queued = {}
+os.queueEvent = function(name) queued[#queued + 1] = name end
+os.pullEvent = function(filter)
+    local name = table.remove(queued, 1)
+    if name and (filter == nil or name == filter) then
+        BREATHS = (BREATHS or 0) + 1
+        return name
+    end
+    error("waited for an event: the turtle should never wait here")
+end
 
 -- what watchsim.lua draws: the world and the turtle, and the slices of a
 -- mine to show (x and y take in the tunnels and their veins; z runs along
@@ -1253,6 +1264,56 @@ function Mine.torchesIn(x0, x1, y, z1, z2)
         if isTorch(get(x, y, z)) then n = n + 1 end
     end end
     return n
+end
+
+-- CC stops a program that runs about 7 s without yielding ("Too long without yielding"); the sims don't time it, so
+-- Mine.watchYields() counts the Lua instructions run between the calls that yield in the game (turtle.* but those
+-- CC answers at once, peripheral calls, sleep, os.pullEvent).  It returns a function giving the longest stretch so
+-- far, the call that ended it and the traceback there; Mine.watchYields(false) stops counting.
+local watching
+function Mine.watchYields(on)
+    if watching then
+        debug.sethook()
+        turtle, peripheral, sleep, os.pullEvent, coroutine.create = table.unpack(watching)
+        watching = nil
+    end
+    if on == false then return end
+    local STEP, since, worst, during = 1000, 0, { n = 0 }, nil
+    -- (CC:T answers these on the computer's thread, with no yield; getItemDetail too, unless asked for details)
+    local DIRECT = { getFuelLevel = true, getFuelLimit = true, getItemCount = true, getItemSpace = true,
+                     getSelectedSlot = true, select = true, getType = true, isPresent = true, getNames = true,
+                     hasType = true, getMethods = true, wrap = true, find = true }
+    local function yielded(what)
+        if since > worst.n then worst = { n = since, what = what, where = debug.traceback("", 3), during = during } end
+        during = nil
+        since = 0
+    end
+    -- (and where it was a million in: the work itself, which the call that ends the stretch may not show)
+    local function hook()
+        since = since + STEP
+        if since == 1000000 then during = debug.traceback("", 2) end
+    end
+    watching = { turtle, peripheral, sleep, os.pullEvent, coroutine.create }
+    local function wrapAll(api, prefix)
+        local out = {}
+        for name, f in pairs(api) do
+            out[name] = f
+            if type(f) == "function" and not DIRECT[name] then
+                out[name] = function(...)
+                    if name ~= "getItemDetail" or select(2, ...) then yielded(prefix .. name) end
+                    return f(...)
+                end
+            end
+        end
+        return setmetatable(out, getmetatable(api))
+    end
+    turtle, peripheral = wrapAll(turtle, "turtle."), wrapAll(peripheral, "peripheral.")
+    local realSleep, realPull, create = sleep, os.pullEvent, coroutine.create
+    sleep = function(...) yielded("sleep"); return realSleep(...) end
+    os.pullEvent = function(...) yielded("os.pullEvent"); return realPull(...) end
+    coroutine.create = function(fn) return create(function(...) debug.sethook(hook, "", STEP); return fn(...) end) end
+    debug.sethook(hook, "", STEP)
+    return function() return worst.n, worst.what, worst.where, worst.during end
 end
 
 return Mine
