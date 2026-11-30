@@ -44,7 +44,7 @@ ours for its world; the shipped one stays in the ROM, untouched.
 | Skill | For |
 |---|---|
 | `build-for-player` | stairs, walkways, rooms and signs a two-tall player uses |
-| `light-an-area` | lighting a place so mobs can't spawn, per dimension |
+| `light-an-area` | lighting a place so mobs can't spawn and it looks good: spawn-proof floors first, few lights in a rhythm |
 | `redstone-and-doors` | doors, buttons, levers, dust, repeaters and locks |
 | `big-jobs` | scope, estimates, batches and caps for long digs, harvests and builds |
 | `storage` | chest categories, sorting, stowing and fresh counts |
