@@ -559,10 +559,10 @@ local function keptCubes()
     return kept, n
 end
 
--- Delete the saved cube that was seen longest ago, except those in `keep`, those the cap keeps (keptCubes) and any not
--- yet written.  True if there was one.
-local function dropOldest(keep)
-    local kept = keptCubes()
+-- Delete the saved cube that was seen longest ago, except those in `keep`, those the cap keeps (keptCubes, or `kept`
+-- when the caller worked it out already) and any not yet written.  True if there was one.
+local function dropOldest(keep, kept)
+    kept = kept or keptCubes()
     local best, bestSeen
     for name, e in pairs(S.index) do
         local c = S.cache[name]
@@ -611,7 +611,12 @@ local function flush()
     S.cells = 0
     if S.ndirty <= 0 then S.ndirty, S.firstDirty = 0, nil end
     local cap = capBytes()
-    while S.bytes > cap and dropOldest(keep) do end
+    if S.bytes > cap then
+        -- (the kept cubes worked out once, not for every cube dropped: with hundreds of protected areas that ran a
+        -- computer past CC's limit without yielding)
+        local kept = keptCubes()
+        while S.bytes > cap and dropOldest(keep, kept) do breathe() end
+    end
     if S.bytes > cap then
         local _, n = keptCubes()
         local over = "the map is over its cap (" .. S.bytes .. " bytes of " .. cap .. "), and the " .. n .. " cubes left are kept "

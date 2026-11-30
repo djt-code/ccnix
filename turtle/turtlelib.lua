@@ -733,8 +733,13 @@ local function areas()
 end
 
 -- Write the list back to the file (or delete it when empty); true, or nil
--- and why.
+-- and why.  Inside T.batchAreas it's only noted, and written once at the end.
+local batching, batchDirty = false, false
 local function saveAreas(list)
+    if batching then
+        batchDirty = true
+        return true
+    end
     local path = T.dataPath(PROTECT_FILE)
     if #list == 0 then
         if fs.exists(path) then fs.delete(path) end
@@ -800,6 +805,23 @@ function T.unprotect(name)
         end
     end
     return false, "no protected area called " .. tostring(name)
+end
+
+-- Run fn(...) with the protected areas' file written once at the end, not after each T.protect and T.unprotect in it.
+--
+-- Each of those writes the whole list: hundreds of them one by one ran a computer past CC's limit without yielding,
+-- in the field.  Returns fn's results; an error in fn is raised again, after the write.
+function T.batchAreas(fn, ...)
+    if batching then return fn(...) end
+    batching, batchDirty = true, false
+    local res = table.pack(pcall(fn, ...))
+    batching = false
+    if batchDirty then
+        batchDirty = false
+        saveAreas(areas())
+    end
+    if not res[1] then error(res[2], 0) end
+    return table.unpack(res, 2, res.n)
 end
 
 -- The names in `names` (one area's name, a list or a set of them) as a set { [name] = true }; an empty set for nil.

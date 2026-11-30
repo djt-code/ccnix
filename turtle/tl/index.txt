@@ -16,6 +16,7 @@ T.owns() - Is this copy of turtlelib the one the wrapped turtle functions keep u
 T.onChange(fn) - Call fn(event) for every successful dig, placement and move from now on, by any program on this turtle; event.kind is "dig", "change", "place" or "move", with x, y, z. Returns a function that removes the listener.
 T.protect(name, x1, y1, z1, x2, y2, z2) - Protect the box between two corners (x, y, z in the turtle's frame, either order) under `name`: a dig into it returns false, "protected: <name>" (placing and moving in it are not stopped). True, or nil and why.
 T.unprotect(name) - Remove the area called `name`. True, or false and why (none by that name).
+T.batchAreas(fn, ...) - Run fn(...) with the protected areas' file written once at the end, not after each T.protect and T.unprotect in it.
 T.areaSet(names) - The names in `names` (one area's name, a list or a set of them) as a set { [name] = true }; an empty set for nil.
 T.protected(x, y, z, skip) - The name of the first protected area that holds the cell, or nil. `skip`, a name or a list of names, leaves those areas out (see T.guarded).
 T.protections() - The protected areas, as a list of tables with named fields: { name =, x1 =, y1 =, z1 =, x2 =, y2 =, z2 = } (p.name, p.x1, ...; copies: changing one changes nothing).

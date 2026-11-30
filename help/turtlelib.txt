@@ -107,6 +107,11 @@ T.protect(name, x1, y1, z1, x2, y2, z2)
 T.unprotect(name)
     Remove the area called `name`. True, or false and why (none by that name).
 
+T.batchAreas(fn, ...)
+    Run fn(...) with the protected areas' file written once at the end, not after each T.protect and T.unprotect in it.
+
+    Each of those writes the whole list: hundreds of them one by one ran a computer past CC's limit without yielding, in the field. Returns fn's results; an error in fn is raised again, after the write.
+
 T.areaSet(names)
     The names in `names` (one area's name, a list or a set of them) as a set { [name] = true }; an empty set for nil.
 

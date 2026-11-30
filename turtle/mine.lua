@@ -2800,9 +2800,13 @@ end
 -- Let go of every area of this program's (the ones of an earlier run
 -- that was cut off too).
 function releaseHomes()
-    for _, a in ipairs(T.protections()) do
-        if text.startsWith(a.name, HOME_AREA) then T.unprotect(a.name) end
-    end
+    -- (the field, 2026-11-30: one write of the areas' file, not one per area; 300 of them at 153 homes ran
+    -- the computer past CC's limit without yielding)
+    T.batchAreas(function()
+        for _, a in ipairs(T.protections()) do
+            if text.startsWith(a.name, HOME_AREA) then T.unprotect(a.name) end
+        end
+    end)
 end
 
 -- The segment is done: build the next home at its end and move the
@@ -5873,7 +5877,7 @@ if originArg then
     end
 end
 releaseHomes()
-for k = 0, lastHome do protectHome(homeAt(k)) end
+T.batchAreas(function() for k = 0, lastHome do protectHome(homeAt(k)) end end)
 
 stopped = nil
 T.withTool(pickaxe, function()
