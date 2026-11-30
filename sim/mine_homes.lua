@@ -230,8 +230,9 @@ check("--resume, longer now: carried on to 40", logHas("Carrying the finished tu
 --    leaves them for --resume, and `mine haul --supplies` brings them
 fresh(10, 64, { bigStart = true })
 run("2", "2", "24", "--spacing", "8")
+-- (ADR-0028: and home 1's valuables chest, taken back on the walk back: 6 spare and 1)
 check("finished: the spare chests back at the start, none in the last home",
-    count(chestAt(-1, 0, 16), "minecraft:chest") == 0 and count(chestAt(0, 1, 0), "minecraft:chest") == 6
+    count(chestAt(-1, 0, 16), "minecraft:chest") == 0 and count(chestAt(0, 1, 0), "minecraft:chest") == 7
     and logHas("The supplies are at the start"), count(chestAt(0, 1, 0), "minecraft:chest") .. " at the start")
 check("the last home keeps its fuel stock", count(chestAt(-1, 0, 16), "minecraft:coal") == 8,
     tostring(count(chestAt(-1, 0, 16), "minecraft:coal")))
@@ -242,8 +243,9 @@ check("stopped (bedrock): the supplies stay in the last home", jobState() == "st
     and count(chestAt(-1, 0, 16), "minecraft:chest") == 2, tostring(count(chestAt(-1, 0, 16), "minecraft:chest")))
 startAt()
 run("haul", "--supplies")
+-- (ADR-0028: the 2 spare, and home 1's valuables chest, taken back when it stopped)
 check("`mine haul --supplies`: they come to the start", count(chestAt(-1, 0, 16), "minecraft:chest") == 0
-    and count(chestAt(0, 1, 0), "minecraft:chest") == 2 and logHas("The supplies are at the start"),
+    and count(chestAt(0, 1, 0), "minecraft:chest") == 3 and logHas("The supplies are at the start"),
     count(chestAt(0, 1, 0), "minecraft:chest") .. " at the start")
 check("back at the start", atStart())
 
@@ -305,20 +307,22 @@ local hauled = farHaul(never)
 check("far haul, no coal on board: the supplies in its home take it back out, no wait at the start",
     hauled and logHas("Fuel from the homes on the way") and not logHas("put fuel in the start's top chest")
     and jobState() == "done", tostring(jobState()))
-check("...the homes behind keep their stock", homeCoal(1) == 8 and homeCoal(15) == 8, homeCoal(1) .. ", " .. homeCoal(15))
+-- (ADR-0028) the homes behind held only their fuel stock: their valuables chests are taken back, the stock aboard
+check("...the homes behind: their emptied valuables chests taken back, the stock with them",
+    chestAt(-1, 0, 16) == nil and chestAt(-1, 0, 240) == nil and chestAt(0, -1, 16) ~= nil and logHas("Took back 15 emptied"),
+    tostring(chestAt(-1, 0, 16)) .. ", " .. tostring(chestAt(-1, 0, 240)))
 check("back at the start", atStart())
 
 hauled = farHaul(function(k) return k == 16 end)
 check("its home out of fuel too: the stocks along the way take it back out",
     hauled and logHas("Fuel from the homes on the way") and not logHas("put fuel in the start's top chest")
     and jobState() == "done", tostring(jobState()))
-check("...the furthest homes' stock used first, said to be short with none at the start to put back",
-    homeCoal(15) < 8 and homeCoal(1) == 8 and logHas("short of their fuel stock"), homeCoal(15) .. ", " .. homeCoal(1))
+check("...the stocks came aboard with the chests: none short, none to put back", not logHas("short of their fuel stock"))
 
 hauled = farHaul(function(k) return k == 16 end, 64)
-check("...with coal in the start's top chest, the stock is put back on the way out",
-    hauled and logHas("Fuel from the homes on the way") and homeCoal(15) == 8 and not logHas("short of their fuel stock")
-    and jobState() == "done", homeCoal(15) .. " in home 15")
+check("...with coal in the start's top chest too: back out without waiting",
+    hauled and logHas("Fuel from the homes on the way") and not logHas("short of their fuel stock")
+    and not logHas("put fuel in the start's top chest") and jobState() == "done", tostring(jobState()))
 
 hauled = farHaul(function() return true end)
 check("no fuel left in the tunnel: it asks at the start", hauled

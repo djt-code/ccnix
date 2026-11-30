@@ -13,13 +13,19 @@
 --         mine haul              shuttle the valuables in the homes back to
 --                                the start, as many trips as it takes
 --         mine haul --supplies   ...and the supplies in the last home too
+--         mine gather            go back to where it found wood, gather
+--                                it, and craft chests at the last home
+--         mine gather --at x,y,z ...from that world cell first (wood seen
+--                                there before mine noted finds; needs the
+--                                world origin: GPS, or --origin)
 --         mine reset             back to the last home it built, after a
 --                                Ctrl+T or restart (to the start, when the
 --                                tunnel is finished)
 --         mine reset --to-start  back to the start instead
 --         mine reset --here      turtle was put back at the start by hand
 --         mine where             where it is along the tunnel: at which home,
---                                or between which two; the tunnel's homes
+--                                or between which two; the tunnel's homes,
+--                                and what each home's chest held
 --                                (it reads the saved job and position, so it
 --                                works while mine runs, as a service say)
 --
@@ -75,6 +81,10 @@
 --  * A bulk chest full with nothing to grow it: what doesn't fit is
 --    thrown on the floor behind the home (it despawns), and the run goes
 --    on.
+--  * Out of chests for the next home, with a crafting table at hand: it
+--    first goes back to where it found wood (see Gathering), crafts what
+--    it brings into chests, and carries on (`sysctl mine.gather=false`
+--    doesn't).
 --  * Out of chests for the next home, or of fuel: it goes back to the
 --    start (hauling on the way, and taking fuel from the homes it passes),
 --    says what it needs (and tells the player, with mine.report), and
@@ -173,6 +183,28 @@
 --    to the end of its run, and with a Geo Scanner one a scan shows is
 --    fetched from anywhere in the scan.  It notes what its working home
 --    holds each time it's there.
+--  * Gathering: it notes the wood (logs, planks) and rails it sees
+--    outside the tunnel, and the openings past its walls (a cave, a
+--    mineshaft), segment by segment (mine.finds).  Out of chests, or with
+--    `mine gather`, it goes back to the nearest of those places (three at
+--    most), out from the tunnel to the find, and gathers there, spending
+--    up to 400 fuel at each and going no further than 24 blocks from it:
+--    without a Geo Scanner, through the open cells only, looking round
+--    each and digging the wood it sees (and a rail or cobweb in its way);
+--    with one, it scans and takes what the scan shows, wood first, then
+--    rails, coal and ore, then moves on through the open cells to the one
+--    farthest from the tunnel and scans again (three scans).  It comes back
+--    the way it went, and stops once there's wood for 8 homes' chests.
+--  * The ledger: what each home's valuables chest held when it last read
+--    it (mine.ledger; `mine where` lists it), so the walks out and back
+--    pass a home without turning to its chest when there's nothing there
+--    for them (`sysctl mine.ledger=false` reads every chest).  On the walk
+--    back, a home's valuables chest that's left with nothing but its fuel
+--    stock is taken back (not the working home's or the last home's): the
+--    fuel comes aboard, the wall is filled, and the chest goes to the start
+--    to build homes with (`sysctl mine.takeBack=false` leaves them).  A trip
+--    that wants the chest there again puts one back from the chests it
+--    carries.
 --  * Stopping: the start's chest full, a home chest missing, or something
 --    it can't dig through (and, with mine.wait or mine.haul off, out of
 --    chests or fuel, or a home's valuables chest full).  Then (or once
@@ -370,11 +402,19 @@ end
 
 -- (T.options: a negative size, -3, is a size, not an option)
 opts, args = T.options({ ... }, { here = true, resume = true, new = true, ["no-lights"] = true,
-    spacing = "=", home = "=", ["to-start"] = true, origin = "=", supplies = true })
+    spacing = "=", home = "=", ["to-start"] = true, origin = "=", supplies = true, at = "=" })
 if not opts then
     print("mine: " .. args)
     args, badOption = {}, true                  -- (the usage, below)
     opts = {}
+end
+-- `mine gather --at x,y,z`: a world cell to gather from (ADR-0028)
+if opts.at then
+    atArg, atWhy = parseOrigin(opts.at)
+    if not atArg then
+        print("mine: --at: " .. atWhy)
+        badOption = true
+    end
 end
 if opts.origin then
     originArg, originWhy = parseOrigin(opts.origin)
@@ -392,10 +432,14 @@ keepMap = T.setting("mine.map", true, "Keep mine's Geo Scanner scans in the map 
 haulWhenFull = false ~= T.setting("mine.haul", true, "A home's valuables chest full: haul them all to the start and carry on (false: stop)")
 haulEvery = tonumber(T.setting("mine.haulEvery", 0, "Haul the valuables to the start after every N homes built (0: only when a chest is full)")) or 0
 waitSupplies = false ~= T.setting("mine.wait", true, "Out of chests or fuel: wait at the start for more, looking every minute (false: stop)")
+useLedger = false ~= T.setting("mine.ledger", true, "Pass a home without reading its chest when mine's ledger says there's nothing there for it (false: read every chest)")
+takeBackOn = false ~= T.setting("mine.takeBack", true, "On the walk back, take back the valuables chest of a home left with nothing but its fuel stock (not the last home's)")
+gatherOn = false ~= T.setting("mine.gather", true, "Out of chests: gather wood from the places it found some, and craft chests, before waiting at the start")
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
 doReset = args[1] == "reset"
 doHaul = args[1] == "haul"
 doWhere = args[1] == "where"
+doGather = args[1] == "gather"
 WIDTH, HEIGHT, LENGTH = tonumber(args[1]), tonumber(args[2]), tonumber(args[3])
 SET = {
     width = T.setting("mine.width", 3, "Tunnel width for mine: + right, - left"),
@@ -403,12 +447,12 @@ SET = {
     length = T.setting("mine.length", 32, "Tunnel length for mine; 0 = until it can't go on"),
     spacing = T.setting("mine.spacing", 0, "Blocks between mine's homes; 0 = chosen from the size"),
 }
-if not (doReset or doHaul or doWhere) and args[1] == nil then
+if not (doReset or doHaul or doWhere or doGather) and args[1] == nil then
     -- no size given: the settings' tunnel
     WIDTH, HEIGHT = SET.width, SET.height
     LENGTH = SET.length ~= 0 and SET.length or nil
     if not spacingArg and SET.spacing ~= 0 then spacingArg = SET.spacing end
-elseif not (doReset or doHaul or doWhere or resume) and WIDTH and HEIGHT then
+elseif not (doReset or doHaul or doWhere or doGather or resume) and WIDTH and HEIGHT then
     local keep = { ["mine.width"] = WIDTH, ["mine.height"] = HEIGHT, ["mine.length"] = LENGTH or 0 }
     if spacingArg then keep["mine.spacing"] = spacingArg end
     savedSize = keep                   -- saved once the size is checked
@@ -416,11 +460,11 @@ end
 
 function usage()
     print("Usage: mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here] [--origin x,y,z[,facing]]")
-    print("       mine --resume | mine haul [--supplies] | mine where | mine reset [--home N | --to-start | --here]")
+    print("       mine --resume | mine haul [--supplies] | mine gather [--at x,y,z] | mine where | mine reset [--home N | --to-start | --here]")
     print("width: + right / - left; height: + up / - down;")
     print("no length: dig until out of chests, fuel or room")
 end
-if badOption or not (doReset or resume or doHaul or doWhere) and (not (WIDTH and HEIGHT) or WIDTH == 0 or HEIGHT == 0
+if badOption or not (doReset or resume or doHaul or doWhere or doGather) and (not (WIDTH and HEIGHT) or WIDTH == 0 or HEIGHT == 0
         or (args[3] and not (LENGTH and LENGTH >= 1))) then
     usage()
     return
@@ -673,6 +717,7 @@ function isTarget(data) return isOre(data) or (woodNeed > 0 and isWoodBlock(data
 function updateWoodNeed(atHome)
     if atHome then
         homeStock = chestCounts(home.val)
+        if home.k > 0 and containerOn(home.val) then noteChest(home, homeStock) end
         canCraft = (homeStock[CRAFTING_TABLE] or 0) > 0 or T.equipped("left") == CRAFTING_TABLE
             or T.equipped("right") == CRAFTING_TABLE
     end
@@ -775,6 +820,144 @@ function clearGrown()
     if fs.exists(GROWN_FILE) then fs.delete(GROWN_FILE) end
 end
 
+-- (ADR-0028) The ledger: what each home's valuables chest held when the
+-- turtle last read it (counts by name), or "gone" once it took the chest
+-- back (see takeBack).  A line a home, "k name count name count ..." or
+-- "k gone".  The walks pass a home without turning to its chest when the
+-- ledger says there's nothing there for them (mine.ledger off: they read
+-- every chest).
+LEDGER_FILE = T.dataPath("mine.ledger")
+ledger = {}
+function saveLedger()
+    local lines = {}
+    for _, k in ipairs(tables.sortedKeys(ledger)) do
+        local e = ledger[k]
+        if e == "gone" then lines[#lines + 1] = k .. " gone"
+        else
+            local parts = { tostring(k) }
+            for _, name in ipairs(tables.sortedKeys(e)) do parts[#parts + 1] = name .. " " .. e[name] end
+            lines[#lines + 1] = table.concat(parts, " ")
+        end
+    end
+    if #lines == 0 then clearLedger() else fileio.write(LEDGER_FILE, table.concat(lines, "\n") .. "\n") end
+end
+
+function loadLedger()
+    local out, saved = {}, fileio.read(LEDGER_FILE)
+    for _, line in ipairs(saved and text.lines(saved) or {}) do
+        local w = text.words(line)
+        if scan.isUnsigned(w[1] or "") then
+            local k = tonumber(w[1])
+            if w[2] == "gone" then out[k] = "gone"
+            else
+                local e = {}
+                for i = 2, #w - 1, 2 do
+                    if scan.isUnsigned(w[i + 1]) then e[w[i]] = tonumber(w[i + 1]) end
+                end
+                out[k] = e
+            end
+        end
+    end
+    return out
+end
+
+function clearLedger()
+    ledger = {}
+    if fs.exists(LEDGER_FILE) then fs.delete(LEDGER_FILE) end
+end
+
+-- Home h's valuables chest read (or `counts`, read already): into the ledger.
+function noteChest(h, counts)
+    if h.k == 0 then return end
+    ledger[h.k] = counts or chestCounts(h.val)
+    saveLedger()
+end
+
+function ledgerGone(k) return ledger[k] == "gone" end
+
+-- (ADR-0028) The finds: wood (logs, planks) and rails it saw outside the
+-- tunnel, and openings (an empty cell past a wall it looked at), by
+-- segment (s: from home s on), so a gather knows where to go back to.  A
+-- line each, "s kind x y z"; "s done" once gathered from.  At most
+-- FINDS_KEEP of each kind a segment.
+FINDS_FILE = T.dataPath("mine.finds")
+FINDS_KEEP = { wood = 8, rail = 4, open = 4 }
+finds = {}           -- s -> { cells = { { x, y, z, kind } }, wood = n, rail = n, open = n, done = bool }
+
+function saveFinds()
+    local lines = {}
+    for _, s in ipairs(tables.sortedKeys(finds)) do
+        local e = finds[s]
+        for _, c in ipairs(e.cells) do lines[#lines + 1] = string.format("%d %s %d %d %d", s, c.kind, c.x, c.y, c.z) end
+        if e.done then lines[#lines + 1] = s .. " done" end
+    end
+    if #lines == 0 then clearFinds() else fileio.write(FINDS_FILE, table.concat(lines, "\n") .. "\n") end
+end
+
+function loadFinds()
+    local out, saved = {}, fileio.read(FINDS_FILE)
+    for _, line in ipairs(saved and text.lines(saved) or {}) do
+        local w = text.words(line)
+        if scan.isUnsigned(w[1] or "") then
+            local s = tonumber(w[1])
+            local e = out[s] or { cells = {} }
+            out[s] = e
+            if w[2] == "done" then e.done = true
+            elseif FINDS_KEEP[w[2]] and scan.isInteger(w[3] or "") and scan.isInteger(w[4] or "") and scan.isInteger(w[5] or "") then
+                e.cells[#e.cells + 1] = { kind = w[2], x = tonumber(w[3]), y = tonumber(w[4]), z = tonumber(w[5]) }
+                e[w[2]] = (e[w[2]] or 0) + 1
+            end
+        end
+    end
+    return out
+end
+
+function clearFinds()
+    finds = {}
+    if fs.exists(FINDS_FILE) then fs.delete(FINDS_FILE) end
+end
+
+-- The kind of find a block is, or nil: "wood", "rail" (nil: an opening).
+function findKind(name)
+    if name == nil then return "open" end
+    if isWoodBlock(name) then return "wood" end
+    if text.endsWith(name, "rail") then return "rail" end
+end
+
+-- Note a find at p (a block named `name` there, nil for an opening), once.
+function noteFind(p, name)
+    local kind = findKind(name)
+    if not kind or p.z < 1 or p.z > (segEnd or math.huge) then return end
+    local s = math.max(0, math.floor((p.z - 1) / SPACING))
+    local e = finds[s] or { cells = {} }
+    finds[s] = e
+    if (e[kind] or 0) >= FINDS_KEEP[kind] then return end
+    for _, c in ipairs(e.cells) do
+        if c.x == p.x and c.y == p.y and c.z == p.z then return end
+    end
+    e.cells[#e.cells + 1] = { kind = kind, x = p.x, y = p.y, z = p.z }
+    e[kind] = (e[kind] or 0) + 1
+    saveFinds()
+end
+
+-- Whether the ledger says home k's valuables chest holds no supplies
+-- beyond its fuel stock (the walk out passes it), and whether it holds
+-- valuables (the walk back stops for them).  Unread: nil (it's read).
+function ledgerHas(k)
+    local e = ledger[k]
+    if not useLedger or e == nil then return nil end
+    if e == "gone" then return { gone = true } end
+    local fuel, has = 0, {}
+    for name, n in pairs(e) do
+        if T.fuel[name] then fuel = fuel + n
+        elseif isSupply(name) then has.supplies = true
+        elseif not isBulk({ name = name }) then has.valuables = true end
+    end
+    has.fuel = fuel
+    if fuel > FUEL_STOCK then has.supplies = true end
+    return has
+end
+
 loadJob = T.loadMineJob
 
 --------------------------------------------------------------------------
@@ -812,7 +995,7 @@ filled = {}          -- blocks it has put back where it dug (floors, seals, ches
 fillerDry = false    -- no filler on board, at its home or behind: don't go looking again till it unloads
 fillerKeep = FILLER_KEEP  -- FILLER_KEEP_WET once water has used it up
 stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, homes = 0, fetched = 0, wet = 0,
-          wood = 0, lava = 0, grown = 0, pickedUp = 0, thrown = 0, hauls = 0, waits = 0,
+          wood = 0, lava = 0, grown = 0, pickedUp = 0, takenBack = 0, gathered = 0, thrown = 0, hauls = 0, waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
@@ -1531,6 +1714,7 @@ function clearCell(d)
         room()                     -- first: a trip changes what's there
         local ok, data = look(d)
         if not ok then break end
+        noteFind(n, data.name)
         if isTarget(data) then mineVein(d); break end
         if FLUID[data.name] then
             if digLimit then break end
@@ -1554,6 +1738,7 @@ function examine(d)
     local n = neighbour(d)
     if opened[key(n)] or not inReach(n) then return end
     local ok, data = look(d)
+    noteFind(n, ok and data.name or nil)   -- (ADR-0028: wood, a rail, an opening past the wall)
     if not ok then opened[key(n)] = true
     elseif isTarget(data) then mineVein(d)
     elseif leaky(data) then seal(d)
@@ -1594,6 +1779,7 @@ function mineVein(d)
         if not best then break end
         local e = table.remove(todo, best)
         local ok, data = look(e)
+        if ok then noteFind(neighbour(e), data.name) end
         if not ok then opened[key(neighbour(e))] = true
         elseif isTarget(data) and (near or goesFar(data.name)) then mineVein(e)
         elseif FLUID[data.name] or waterIn(data) then seal(e); wet = true
@@ -1991,6 +2177,21 @@ end
 -- limits it to "bulk", or makes it "everything".  Returns true if
 -- everything fit.
 function unload(only)
+    -- (ADR-0028) a valuables chest it took back, wanted again: one put back from those it carries
+    if not containerOn(home.val) and ledgerGone(home.k) and containerOn(home.bulk) and home.val == "front" then
+        T.face(home.face)
+        local placed
+        if guardHomes then         -- (the filled cell is still the home's protected chest area)
+            placed = T.withUnprotected(HOME_AREA .. home.k .. " chest", placeChest, home.face)
+        else
+            placed = placeChest(home.face)
+        end
+        if placed then
+            print(string.format("Put a valuables chest back at home %d.", home.k))
+            ledger[home.k] = {}
+            saveLedger()
+        end
+    end
     if not (containerOn(home.val) and containerOn(home.bulk)) then return false, "missing" end
     fillerDry = false                    -- (what it brings may be filler, or the chest may have some now)
     local fits, kept, torches, fuel, buckets = true, 0, 0, 0, 0
@@ -2034,7 +2235,7 @@ function unload(only)
     T.tidyInventory()
     if home.val ~= "front" or home.face == T.dir then T.compactContainer(home.val) end
     if home.bulk ~= home.val and (home.bulk ~= "front" or home.face == T.dir) then T.compactContainer(home.bulk) end
-    if only == nil then restockKit() end
+    if only == nil then restockKit() else noteChest(home) end
     if only ~= "everything" then keepRoom() end
     return fits, "full"
 end
@@ -2580,6 +2781,11 @@ function advance(tries)
     local exists = next.k <= lastHome  -- going over the tunnel again (resumed from an earlier home)
     if not exists and suppliesLow() then craftSupplies() end
     local plan, have = craftPlan(atHand())
+    -- (ADR-0028) out of chests: wood from where it found some, crafted into chests, first
+    if have.chests < 2 and not exists and gatherOn and gather("Out of chests to build the next home") then
+        craftSupplies()
+        plan, have = craftPlan(atHand())
+    end
     -- out of chests or fuel: back to the start to wait for more (mine.wait),
     -- then on (again, if what it brought out wasn't enough, up to 3 times)
     if have.chests < 2 and not exists then
@@ -2601,6 +2807,7 @@ function advance(tries)
     local built = false
     while true do
         local took, more = takeSupplies()
+        if home.k > 0 and containerOn(home.val) then noteChest(home) end
         alongAxis("z", next.z)
         if not built then
             if not (placeChest(next.face) and placeChest(T.sideDir(next.bulk))) then
@@ -2613,6 +2820,7 @@ function advance(tries)
         if not leaveSupplies() then
             stop(string.format("Home %d's valuables chest isn't there (z=%d).", next.k, next.z))
         end
+        noteChest(next)
         if not more then break end
         if took == 0 then
             print("Can't carry the rest of the supplies (no room); leaving them in home " .. home.k .. ".")
@@ -3047,6 +3255,7 @@ function record(blocks, z1, z2, toCell)
         if kind ~= "rock" then scanned[k], scannedAt[k] = kind, p end
         local out = outside(p)
         if out == 1 then known[k] = kind end
+        if out >= 1 and findKind(e.name) then noteFind(p, e.name) end
         local zTop = z2 == LENGTH and z2 + SCAN_REACH or z2
         if kind == "ore" and out >= 1 and p.z >= z1 and p.z <= zTop and not opened[k]
                 and (inReach(p) or goesFar(e.name)) then
@@ -3058,7 +3267,10 @@ function record(blocks, z1, z2, toCell)
     local function air(x, y, z)
         if math.abs(x - T.pos.x) > SCAN_RADIUS or math.abs(y - T.pos.y) > SCAN_RADIUS then return end
         local k = key({ x = x, y = y, z = z })
-        if not seen[k] then known[k] = "air" end
+        if not seen[k] then
+            known[k] = "air"
+            noteFind({ x = x, y = y, z = z }, nil)
+        end
     end
     for z = math.max(z1, T.pos.z - SCAN_RADIUS), math.min(z2, T.pos.z + SCAN_RADIUS) do
         for y = Y0, Y1 do air(X0 - 1, y, z); air(X1 + 1, y, z) end
@@ -4616,6 +4828,32 @@ function collect(side)
     return left
 end
 
+-- (ADR-0028) Home h's valuables chest, its valuables collected, taken
+-- back: what's left in it (fuel, no more than the home's stock) comes
+-- aboard, the chest is dug and its wall cell filled.  The turtle is at
+-- the home, facing the chest.  Not a grown chest (pickUpGrown first), and
+-- only with room for the chest and the fuel.  True if it was.
+function takeBack(h)
+    if grown[h.k] and type(grown[h.k].val) == "number" then return false end
+    local counts, items = chestCounts("front"), 0
+    for name, n in pairs(counts) do
+        if not T.fuel[name] then return false end
+        items = items + n
+    end
+    if items > FUEL_STOCK or T.freeSlots() < 3 then return false end
+    for name, n in pairs(counts) do
+        T.restockFrom("front", name, T.countItem(name) + n, { quiet = true, room = 1 })
+    end
+    if next(chestCounts("front")) ~= nil then return false end
+    if T.countItem(function(n) return FILLER[n] end) == 0 and containerOn(h.bulk) then restockSet(h.bulk, FILLER, 1) end
+    if not digChestAt(h.face, HOME_AREA .. h.k .. " chest") then return false end
+    putFiller(h.face)
+    ledger[h.k] = "gone"
+    saveLedger()
+    stats.takenBack = stats.takenBack + 1
+    return true
+end
+
 -- A slot free for fuel from the chest in front (T.refuelFrom takes it into
 -- one): with the inventory full of valuables, the cheapest stack goes into
 -- that chest (the next haul brings it).
@@ -4640,25 +4878,38 @@ function walkBackCollecting(keep)
     leftBehind = {}
     print("Walking back to the start, collecting valuables.")
     local was, took = turtle.getFuelLevel(), 0
+    local working = home.k
     for k = home.k, 1, -1 do
         local h = homeAt(k)
         alongAxis("x", 0); alongAxis("y", 0)
         alongAxis("z", h.z)
         if not T.at(h) then goRound(h) end
-        T.face(h.face)
-        leaveBulk(h, k > 1)                -- (home 1: the last of it; none goes to the start)
-        if containerOn("front") then
-            bulkOutOfValuables(h)
-            if keep and was ~= "unlimited" and not T.hasFuel(h.z + T.cfg.fuelMargin + keep) then
-                local before = turtle.getFuelLevel()     -- (before the valuables fill the inventory)
-                roomForFuel()
-                T.refuelFrom("front", h.z + T.cfg.fuelMargin + keep)
-                took = took + turtle.getFuelLevel() - before
-                if drained and fuelIn("front") < FUEL_STOCK then drained[k] = true end
+        local needFuel = keep and was ~= "unlimited" and not T.hasFuel(h.z + T.cfg.fuelMargin + keep)
+        -- (ADR-0028) the ledger says there's nothing there for it (no chest; or no valuables, no fuel it needs, and
+        -- not a chest it takes back): passed without turning to the chest
+        local has = ledgerHas(k)
+        local takeable = takeBackOn and k ~= working and k ~= lastHome
+        if has and (has.gone or not (has.valuables or (needFuel and has.fuel > 0) or (takeable and not has.supplies)
+                or (grown[k] and type(grown[k].val) == "number"))) then
+            leaveBulk(h, k > 1)
+        else
+            T.face(h.face)
+            leaveBulk(h, k > 1)                -- (home 1: the last of it; none goes to the start)
+            if containerOn("front") then
+                bulkOutOfValuables(h)
+                if needFuel then
+                    local before = turtle.getFuelLevel()     -- (before the valuables fill the inventory)
+                    roomForFuel()
+                    T.refuelFrom("front", h.z + T.cfg.fuelMargin + keep)
+                    took = took + turtle.getFuelLevel() - before
+                    if drained and fuelIn("front") < FUEL_STOCK then drained[k] = true end
+                end
+                local left = collect("front")
+                if left > 0 then leftBehind[k] = left end
+                if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) end
+                noteChest(h)
+                if left == 0 and takeable then takeBack(h) end
             end
-            local left = collect("front")
-            if left > 0 then leftBehind[k] = left end
-            if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) end
         end
     end
     if took > 0 then
@@ -4902,6 +5153,285 @@ function haul()
 end
 
 --------------------------------------------------------------------------
+-- Gathering (ADR-0028): back to where it found wood, for chests.  Without
+-- a Geo Scanner it goes for wood only, through open cells; with one, it
+-- takes what the scans show, wood first, then rails, coal and ore.
+--------------------------------------------------------------------------
+GATHER_SPOTS = 3     -- finds one gather goes to at most
+GATHER_FUEL = 400    -- fuel it spends at one find, from the tunnel and back to it
+GATHER_RADIUS = 24   -- how far from the find it goes
+GATHER_HOPS = 3      -- scans at one find, with a Geo Scanner
+
+-- Wood blocks on board (logs and planks), to count what a gather got.
+function woodOnBoard() return T.countItem(isWoodBlock) end
+
+-- The segments to gather from, the nearest the working home first: wood
+-- found there (with a scanner, a rail or an opening will do), not done.
+function gatherSpots()
+    local list = {}
+    for s, e in pairs(finds) do
+        if not e.done and ((e.wood or 0) > 0 or (hasScanner and ((e.rail or 0) + (e.open or 0)) > 0)) then
+            list[#list + 1] = s
+        end
+    end
+    local function far(s) return math.abs((s + 0.5) * SPACING - home.z) end
+    table.sort(list, function(a, b)
+        if far(a) ~= far(b) then return far(a) < far(b) end
+        return a < b
+    end)
+    return list
+end
+
+-- The find in a segment to go out to: wood (without a scanner, only
+-- wood), then a rail, then an opening; the nearest the tunnel first.
+function gatherCell(e)
+    local best, bestRank
+    for _, c in ipairs(e.cells) do
+        local rank = ({ wood = 0, rail = 1, open = 2 })[c.kind]
+        if not hasScanner and rank > 0 then rank = nil end
+        if rank and (not best or rank < bestRank or (rank == bestRank and outside(c) < outside(best))) then
+            best, bestRank = c, rank
+        end
+    end
+    return best
+end
+
+-- Without a scanner: from `origin`, through open cells (and the wood it
+-- digs, and a rail or cobweb in the way), looking round each, digging the
+-- wood it sees, within GATHER_RADIUS of it, till over() says stop; then
+-- back to origin.
+function gatherWalking(origin, over)
+    local seen, base = { [key(origin)] = true }, #trail
+    while not over() do
+        local step
+        local order = { "up", "down", 0, 1, 2, 3 }
+        table.sort(order, function(a, b)
+            local ta = (a == "up" or a == "down") and -1 or turnsTo(a)
+            local tb = (b == "up" or b == "down") and -1 or turnsTo(b)
+            if ta ~= tb then return ta < tb end
+            return tostring(a) < tostring(b)
+        end)
+        -- wood first: a wood block beside it is dug before an open cell is walked into
+        local open
+        for _, e in ipairs(order) do
+            local m = neighbour(e)
+            local km = key(m)
+            if not seen[km] then
+                seen[km] = true
+                if not (inBox(m) or m.z < 1 or dist(m, origin) > GATHER_RADIUS or T.guarded(m.x, m.y, m.z)) then
+                    local ok, data = look(e)
+                    if ok then noteFind(m, data.name) end
+                    if ok and isWoodBlock(data.name) then step = e; break end
+                    if not open and (not ok or (soft(data) and not FLUID[data.name] and not waterIn(data))) then
+                        open = e
+                    end
+                end
+            end
+        end
+        step = step or open
+        if step and go(step) then
+            trail[#trail + 1] = step
+        elseif not step then
+            if #trail <= base then break end
+            local d = trail[#trail]
+            retreat(d)
+            trail[#trail] = nil
+        end
+    end
+    while #trail > base do
+        local d = trail[#trail]
+        retreat(d)
+        trail[#trail] = nil
+    end
+end
+
+-- A scan from here, as cells of the tunnel's frame with name and tags;
+-- nil if there's none (no scanner, or it can't be lined up).
+function scanCells()
+    local blocks = scanBlocks()
+    if blocks then blocks = relative(blocks) end
+    if not blocks then return nil end
+    local toCell
+    if blocks[1] and blocks[1].f and blocks[1].r and blocks[1].u then
+        local ahead, right = DELTA[T.dir], DELTA[(T.dir + 1) % 4]
+        toCell = function(e)
+            return { x = T.pos.x + e.f * ahead[1] + e.r * right[1], y = T.pos.y + e.u,
+                     z = T.pos.z + e.f * ahead[3] + e.r * right[3] }
+        end
+    elseif facing then
+        toCell = function(e) return toTunnel(facing, e) end
+    else
+        return nil
+    end
+    mapScan(blocks)
+    local out = {}
+    for _, e in ipairs(blocks) do
+        local p = toCell(e)
+        if not T.at(p) then
+            p.name, p.tags = e.name, tagSet(e.tags)
+            out[#out + 1] = p
+        end
+    end
+    return out
+end
+
+-- The order a scanner's gather takes things in: wood, rails, coal, ore.
+function gatherRank(c)
+    if isWoodBlock(c.name) then return 1 end
+    if text.endsWith(c.name, "rail") then return 2 end
+    if text.contains(c.name, "coal") and isOre(c) then return 3 end
+    if isOre(c) then return 4 end
+end
+
+-- With a scanner: scan, take what it shows in gatherRank's order
+-- (tunnelling to each), then on to the open cell of the scan farthest from
+-- the tunnel, through open cells, and scan again; GATHER_HOPS scans.  Then
+-- back to origin.
+function gatherScanning(origin, over)
+    local base = #trail
+    for _ = 1, GATHER_HOPS do
+        if over() then break end
+        local cells = scanCells()
+        if not cells then
+            if #trail == base then gatherWalking(origin, over) end
+            break
+        end
+        local solid, list = {}, {}
+        for _, c in ipairs(cells) do
+            solid[key(c)] = true
+            local r = gatherRank(c)
+            if r and not inBox(c) and c.z >= 1 and dist(c, origin) <= GATHER_RADIUS and not T.guarded(c.x, c.y, c.z) then
+                list[#list + 1] = { c = c, r = r }
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.r ~= b.r then return a.r < b.r end
+            local da, db = dist(T.pos, a.c), dist(T.pos, b.c)
+            if da ~= db then return da < db end
+            return key(a.c) < key(b.c)
+        end)
+        for _, t in ipairs(list) do
+            for _ = 1, 3 * SCAN_RADIUS do
+                if over() or T.at(t.c) then break end
+                local d = stepToward(t.c)
+                local ok, data = look(d)
+                if ok and (FLUID[data.name] or waterIn(data) or protected(data.name)) then break end
+                if not go(d) then break end
+                trail[#trail + 1] = d
+            end
+            if over() then break end
+        end
+        -- on: the open cell farthest from the tunnel this scan shows, reached through open cells
+        local from, best = here(), nil
+        local parent, queue, head = { [key(from)] = false }, { from }, 1
+        while head <= #queue do
+            local p = queue[head]
+            head = head + 1
+            if not best or outside(p) > outside(best) then best = p end
+            for _, d in ipairs({ "up", "down", 0, 1, 2, 3 }) do
+                local v = DELTA[d]
+                local m = { x = p.x + v[1], y = p.y + v[2], z = p.z + v[3] }
+                local km = key(m)
+                if parent[km] == nil and not solid[km] and not inBox(m) and m.z >= 1
+                        and math.max(math.abs(m.x - from.x), math.abs(m.y - from.y), math.abs(m.z - from.z)) < SCAN_RADIUS
+                        and dist(m, origin) <= GATHER_RADIUS and not T.guarded(m.x, m.y, m.z) then
+                    parent[km] = { p = p, d = d }
+                    queue[#queue + 1] = m
+                end
+            end
+        end
+        if not best or outside(best) < outside(from) + 4 then break end
+        local path, at = {}, best
+        while parent[key(at)] do
+            table.insert(path, 1, parent[key(at)].d)
+            at = parent[key(at)].p
+        end
+        for _, d in ipairs(path) do
+            if over() or not go(d) then break end
+            trail[#trail + 1] = d
+        end
+    end
+    while #trail > base do
+        local d = trail[#trail]
+        retreat(d)
+        trail[#trail] = nil
+    end
+end
+
+-- From the working home out to the find at c, gathering round it, and back
+-- to the home.  The turtle starts and ends at the home.
+function gatherAt(c)
+    local entry = { x = math.max(X0, math.min(X1, c.x)), y = math.max(Y0, math.min(Y1, c.y)), z = math.max(1, c.z) }
+    alongAxis("x", 0); alongAxis("y", 0)
+    alongAxis("z", entry.z)
+    alongAxis("x", entry.x); alongAxis("y", entry.y)
+    local base, startFuel = #trail, turtle.getFuelLevel()
+    local function over()
+        if T.freeSlots() <= ROOM then return true end
+        if startFuel ~= "unlimited" and startFuel - turtle.getFuelLevel() + (#trail - base) >= GATHER_FUEL then return true end
+        updateWoodNeed(false)
+        return woodNeed <= 0
+    end
+    -- out to the find, through what's in the way (not a fluid, nor what it never digs)
+    for _ = 1, 3 * GATHER_RADIUS do
+        if T.at(c) or over() then break end
+        local d = stepToward(c)
+        local ok, data = look(d)
+        if ok and (FLUID[data.name] or waterIn(data) or protected(data.name)) then break end
+        if not go(d) then break end
+        trail[#trail + 1] = d
+    end
+    if T.at(c) and not over() then
+        if hasScanner then gatherScanning(c, over) else gatherWalking(c, over) end
+    end
+    while #trail > base do
+        local d = trail[#trail]
+        retreat(d)
+        trail[#trail] = nil
+    end
+    if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
+end
+
+-- Gather from the finds, from the working home (it starts and ends there):
+-- the wood (and what else it took) goes in the home's chest.  Only with a
+-- crafting table at hand and wood wanted.  True if it brought any wood.
+function gather(why)
+    if home.val == "front" then T.face(home.face) end
+    updateWoodNeed(true)
+    if woodNeed <= 0 then return false end
+    local spots = gatherSpots()
+    if #spots == 0 then return false end
+    print(why .. ": gathering wood from where it found some.")
+    local wasTrip = inTrip
+    inTrip = true
+    local got = 0
+    for i = 1, math.min(GATHER_SPOTS, #spots) do
+        local e = finds[spots[i]]
+        local c = gatherCell(e)
+        if c then
+            if not fuelToGoOn(2 * math.abs(c.z - home.z) + GATHER_FUEL) then
+                print("Not enough fuel to gather any further.")
+                break
+            end
+            print(string.format("Gathering round z=%d (%d wood, %d rails, %d openings seen there).", c.z, e.wood or 0,
+                e.rail or 0, e.open or 0))
+            local before = woodOnBoard()
+            gatherAt(c)
+            got = got + math.max(0, woodOnBoard() - before)
+            e.done = true
+            saveFinds()
+            unload()
+            updateWoodNeed(true)
+            if woodNeed <= 0 then break end
+        end
+    end
+    inTrip = wasTrip
+    stats.gathered = stats.gathered + got
+    print(string.format("Gathered %d blocks of wood.", got))
+    return got > 0
+end
+
+--------------------------------------------------------------------------
 -- Main
 --------------------------------------------------------------------------
 function useJob(job)
@@ -4909,6 +5439,8 @@ function useJob(job)
     setBox()
     blocked = loadBlocked()
     loadWater()
+    ledger = loadLedger()
+    finds = loadFinds()
 end
 
 -- `mine reset` trusts the saved position but checks the heading first:
@@ -4987,13 +5519,33 @@ function where()
         math.abs(WIDTH), math.abs(HEIGHT), job.length and (job.length .. " long") or "no end", SPACING, built,
         built * SPACING, state))
     print("Fuel: " .. tostring(turtle.getFuelLevel()) .. ".")
+    -- (ADR-0028) what each home's valuables chest held when it was last read
+    local lines = {}
+    for k = 1, built do
+        local e = ledger[k]
+        if e == "gone" then lines[#lines + 1] = string.format("  home %d: chest taken back", k)
+        elseif e then
+            local parts = {}
+            for _, name in ipairs(tables.sortedKeys(e)) do
+                parts[#parts + 1] = e[name] .. " " .. text.replace(name, "minecraft:", "")
+            end
+            lines[#lines + 1] = string.format("  home %d: %s", k, #parts > 0 and table.concat(parts, ", ") or "empty")
+        end
+    end
+    if #lines > 0 then
+        print("The homes' valuables chests, as last read:")
+        for _, line in ipairs(lines) do print(line) end
+    end
+    local f = 0
+    for _, s in pairs(finds) do if not s.done and (s.wood or 0) > 0 then f = f + 1 end end
+    if f > 0 then print(string.format("Wood found and not gathered yet in %d segments (`mine gather`).", f)) end
 end
 
 -- Home h's chests where the turtle is (it faces the home's way first).
 function chestsAt(h)
     T.face(h.face)
     if h.k == 0 then return containerOn("top") and containerOn("bottom") end
-    return containerOn("front") and containerOn(h.bulk)
+    return (containerOn("front") or ledgerGone(h.k)) and containerOn(h.bulk)
 end
 
 -- Not at home h's chests where it thinks it is: a block off each way
@@ -5027,7 +5579,7 @@ job = loadJob()
 
 -- a tunnel saved before a re-zero is in the old frame: going back along it or digging on would be in the wrong
 -- place, so it is marked stale and left (a fresh tunnel replaces it)
-if job and job.stale and (doReset or doHaul or resume) then
+if job and job.stale and (doReset or doHaul or doGather or resume) then
     print("The saved tunnel can't be carried on: " .. job.stale .. ".")
     if job.state ~= "stale" then
         job.state = "stale"
@@ -5130,7 +5682,7 @@ function startingHome(fromLast)
     if last then
         T.pos.x, T.pos.y, T.pos.z, T.dir = 0, 0, last.z, saved.dir
         T.face(last.face)
-        if not (containerOn("front") and containerOn(last.bulk)) then
+        if not ((containerOn("front") or ledgerGone(last.k)) and containerOn(last.bulk)) then
             print("Home " .. last.k .. "'s chests are missing.")
             return nil
         end
@@ -5159,6 +5711,59 @@ if doHaul then
     for _, k in ipairs(tables.sortedKeys(leftBehind)) do
         print(string.format("Still %d items in home %d (z=%d).", leftBehind[k], k, homeAt(k).z))
     end
+    return
+end
+
+-- `mine gather` (ADR-0028): from the start or a home, out to the last home
+-- (its supplies and crafting table), gather from the finds there, craft
+-- chests, and back to where it started.
+if doGather then
+    if not (job and job.homes > 0) then print("No homes yet: nothing to gather for."); return end
+    useJob(job)
+    lastHome = job.homes
+    segEnd = math.min(LENGTH or math.huge, (lastHome + 1) * SPACING)
+    home = startingHome(true)
+    if not home then return end
+    grown = loadGrown()
+    hasScanner = T.countItem(isScanner) > 0 or isScanner(T.equipped("left") or "") or isScanner(T.equipped("right") or "")
+    if atArg then
+        local p, why = T.toLocal(atArg.x, atArg.y, atArg.z)
+        if not p then print("Can't place " .. opts.at .. " in the tunnel: " .. tostring(why) .. "."); return end
+        if p.z < 1 or p.z > segEnd or outside(p) > GATHER_RADIUS then
+            print(string.format("%s is at z=%d, %d out from the tunnel: not beside the tunnel dug so far.", opts.at, p.z, outside(p)))
+            return
+        end
+        -- (a find of wood there, not done yet: the gather goes there first, as the nearest)
+        local s = math.max(0, math.floor((p.z - 1) / SPACING))
+        finds[s] = finds[s] or { cells = {} }
+        table.insert(finds[s].cells, 1, { kind = "wood", x = p.x, y = p.y, z = p.z })
+        finds[s].wood, finds[s].done = (finds[s].wood or 0) + 1, nil
+        saveFinds()
+        print(string.format("Gathering from %s first: z=%d, %d out from the tunnel.", opts.at, p.z, outside(p)))
+    end
+    local from, last = home, homeAt(lastHome)
+    T.withTool(pickaxe, function()
+        if from.k == 0 then T.refuelFrom("top", 2 * last.z + T.cfg.fuelMargin + GATHER_FUEL * GATHER_SPOTS) end
+        if not fuelToGoOn(2 * (last.z - from.z) + GATHER_FUEL) then
+            print("Not enough fuel to go out and gather: put fuel in the top chest.")
+            return
+        end
+        inTrip = true
+        alongAxis("x", 0); alongAxis("y", 0); alongAxis("z", last.z)
+        home = last
+        T.face(home.face)
+        if not (containerOn("front") and containerOn(home.bulk)) then
+            print("Home " .. home.k .. "'s chests are missing.")
+        elseif gather("Asked to gather") then
+            craftSupplies()
+        else
+            print("Nothing to gather: no wood found and not gathered yet, or no crafting table, or wood enough already.")
+        end
+        alongAxis("x", 0); alongAxis("y", 0); alongAxis("z", from.z)
+        home = from
+        T.face(from.face)
+        inTrip = false
+    end)
     return
 end
 
@@ -5201,7 +5806,7 @@ elseif job and job.state ~= "done" and not job.stale and job.homes > 0 and not f
 else
     setBox()
 end
-if resume then grown = loadGrown() else clearGrown(); clearBlocked(); bulkheadZ, capZ = nil, nil; saveWater() end
+if resume then grown = loadGrown() else clearGrown(); clearBlocked(); clearLedger(); clearFinds(); bulkheadZ, capZ = nil, nil; saveWater() end
 
 home = startingHome(resume)
 if not home then return end
@@ -5272,12 +5877,19 @@ T.withTool(pickaxe, function()
                 local from = homeAt(k)
                 if k > here.k then
                     -- a home it passes: bulk down into its bulk chest, and
-                    -- what's useful in it along
+                    -- what's useful in it along (ADR-0028: unless the ledger
+                    -- says there's nothing useful in it, or no chest)
                     home = from
-                    T.face(from.face)
-                    if containerOn("front") and containerOn(from.bulk) then
-                        unload("bulk")
-                        takeSupplies(ROOM + 2)
+                    local has = ledgerHas(k)
+                    if has and (has.gone or not has.supplies) then
+                        leaveBulk(from, true)
+                    else
+                        T.face(from.face)
+                        if containerOn("front") and containerOn(from.bulk) then
+                            unload("bulk")
+                            takeSupplies(ROOM + 2)
+                            noteChest(from)
+                        end
                     end
                 end
                 -- bulk blocks for sealing water and filling holes on the way
@@ -5356,6 +5968,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.lava > 0 and string.format(" Burned %d lava sources for fuel.", stats.lava) or "")
     .. (stats.grown > 0 and string.format(" Grew %d home chests into double chests.", stats.grown) or "")
     .. (stats.pickedUp > 0 and string.format(" Picked up %d emptied ones.", stats.pickedUp) or "")
+    .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
+    .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
     .. (stats.hauls > 0 and string.format(" Hauled to the start %d times.", stats.hauls) or "")
     .. (stats.waits > 0 and string.format(" Waited for supplies %d times.", stats.waits) or "")
     .. (stats.thrown > 0 and string.format(" Threw away %d bulk blocks no chest had room for.", stats.thrown) or "")

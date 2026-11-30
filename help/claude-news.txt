@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.62.0
+-- ADR-0028, the owner's design for mine: gathering, the ledger, chests taken back.
+mine (the tunnel miner) notes the wood, rails and openings it passes (mine.finds). Out of chests, with a crafting table at hand, it goes back to them, gathers wood (with a Geo Scanner: rails, coal and ore too), crafts chests and carries on; `mine gather` does it by hand. `mine where` lists what each home's chest held when last read. On the walk back it takes back emptied valuables chests.
+
 == 0.61.0
 -- ADR-0027, from the v10 test pass, report_harness_v12.md and the end of report_harness_v11.md.
 T.replace leaves a block that holds something the map shows (a lantern under it, a torch on it) and says what would drop: "digging 1,-1,4 would drop minecraft:lantern ... (opts.attached = "warn" swaps it anyway)". With "warn" it swaps it, and info.dropped lists what fell. Its false return's why now ends with the first failure's: "0 swapped, 0 with no free side, 1 failed; the first, x,y,z: protected: grovewall".
