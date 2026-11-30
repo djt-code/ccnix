@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.62.1
+-- mine gather from the start takes a crafting table from the start's top chest out with it.
+
 == 0.62.0
 -- ADR-0028, the owner's design for mine: gathering, the ledger, chests taken back.
 mine (the tunnel miner) notes the wood, rails and openings it passes (mine.finds). Out of chests, with a crafting table at hand, it goes back to them, gathers wood (with a Geo Scanner: rails, coal and ore too), crafts chests and carries on; `mine gather` does it by hand. `mine where` lists what each home's chest held when last read. On the walk back it takes back emptied valuables chests.

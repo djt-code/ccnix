@@ -14,7 +14,9 @@
 --                                the start, as many trips as it takes
 --         mine haul --supplies   ...and the supplies in the last home too
 --         mine gather            go back to where it found wood, gather
---                                it, and craft chests at the last home
+--                                it, and craft chests at the last home (a
+--                                crafting table in the start's top chest
+--                                goes out with it)
 --         mine gather --at x,y,z ...from that world cell first (wood seen
 --                                there before mine noted finds; needs the
 --                                world origin: GPS, or --origin)
@@ -5743,7 +5745,15 @@ if doGather then
     end
     local from, last = home, homeAt(lastHome)
     T.withTool(pickaxe, function()
-        if from.k == 0 then T.refuelFrom("top", 2 * last.z + T.cfg.fuelMargin + GATHER_FUEL * GATHER_SPOTS) end
+        if from.k == 0 then
+            T.refuelFrom("top", 2 * last.z + T.cfg.fuelMargin + GATHER_FUEL * GATHER_SPOTS)
+            -- (a crafting table in the start's top chest goes out with it, to the last home's supplies; and the scanner)
+            if T.countItem(CRAFTING_TABLE) == 0 and (chestCounts("top")[CRAFTING_TABLE] or 0) > 0 then
+                T.restockFrom("top", CRAFTING_TABLE, 1, { quiet = true, room = 1 })
+            end
+            takeKit()
+            hasScanner = T.countItem(isScanner) > 0 or isScanner(T.equipped("left") or "") or isScanner(T.equipped("right") or "")
+        end
         if not fuelToGoOn(2 * (last.z - from.z) + GATHER_FUEL) then
             print("Not enough fuel to go out and gather: put fuel in the top chest.")
             return

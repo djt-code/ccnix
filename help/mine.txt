@@ -13,7 +13,7 @@ Usage:  mine [<width> <height> [length]] [--spacing N] [--no-lights] [--here]
         mine haul --supplies
             ...and the supplies in the last home too
         mine gather
-            go back to where it found wood, gather it, and craft chests at the last home
+            go back to where it found wood, gather it, and craft chests at the last home (a crafting table in the start's top chest goes out with it)
         mine gather --at x,y,z
             ...from that world cell first (wood seen there before mine noted finds; needs the world origin: GPS, or --origin)
         mine reset
