@@ -148,7 +148,8 @@
 -- Placement: put the turtle where the tunnel's corner should start,
 -- facing along it.  Put a chest directly ABOVE the start for valuables and
 -- one directly BELOW it for bulk (stone, cobblestone, deepslate, dirt,
--- gravel, sand...).  Stock the top chest with fuel and with CHESTS: the
+-- gravel, sand...; magma blocks and mossy cobblestone are rare, so they
+-- count as valuables).  Stock the top chest with fuel and with CHESTS: the
 -- turtle builds a new home out of two of them every `spacing` blocks.
 -- Torches in it too, and it lights the tunnel (unless --no-lights).  And a
 -- crafting table, so it can craft more chests and torches from wood it
@@ -550,9 +551,11 @@ for _, n in ipairs({ "cobblestone", "cobbled_deepslate", "stone", "deepslate", "
         "red_sandstone", "andesite", "diorite", "granite", "tuff", "calcite",
         "dripstone_block", "pointed_dripstone", "netherrack", "blackstone", "basalt",
         "smooth_basalt", "soul_sand", "soul_soil", "end_stone", "flint", "mud",
-        "clay", "clay_ball", "moss_block", "terracotta", "magma_block" }) do      -- (clay dug gives clay balls)
+        "clay", "clay_ball", "moss_block", "terracotta" }) do                     -- (clay dug gives clay balls)
     BULK["minecraft:" .. n] = true
 end
+-- Rare enough to bring home, whatever their tags say (the owner): mossy cobblestone is one of the c:cobblestones.
+RARE = { ["minecraft:magma_block"] = true, ["minecraft:mossy_cobblestone"] = true }
 BULK_TAGS = {
     ["c:stones"] = true, ["forge:stone"] = true, ["c:cobblestones"] = true,
     ["forge:cobblestone"] = true, ["minecraft:stone_tool_materials"] = true,
@@ -561,6 +564,7 @@ BULK_TAGS = {
     ["forge:sand"] = true, ["minecraft:sand"] = true,
 }
 function isBulk(it)
+    if RARE[it.name] then return false end
     if BULK[it.name] then return true end
     for tag in pairs(it.tags or {}) do
         if BULK_TAGS[tag] then return true end

@@ -103,9 +103,11 @@ function M.inventoryApi(S)
         select = function(s) S.sel = s; return true end,
         getSelectedSlot = function() return S.sel end,
         getItemCount = function(s) local it = S.inv[s or S.sel]; return it and it.count or 0 end,
-        getItemDetail = function(s)
+        getItemDetail = function(s, detailed)
             local it = S.inv[s or S.sel]
-            return it and { name = it.name, count = it.count } or nil
+            if not it then return nil end
+            -- S.itemTags[name]: the tags the game gives that item, which it tells only when asked for details
+            return { name = it.name, count = it.count, tags = detailed and S.itemTags and S.itemTags[it.name] or nil }
         end,
         getItemSpace = function(s)
             local it = S.inv[s or S.sel]
