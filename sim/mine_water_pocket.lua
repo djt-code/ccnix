@@ -103,3 +103,30 @@ end end end
 check("P3: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0,
     leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left " .. table.concat(leftAt, "; "))
 check("P3: back at the start", atStart())
+
+-- P4. (turtle 40, home 22) P3's lake further along the segment, out of the scan from the home's reach: the lanes meet
+--     it, a scan from there says open water, and open water from the home sees none ("Out of the water at z=17")
+--     and leaves at once; the lanes meet it again and round it went, five times.  Now once: the water met after is
+--     sealed as the lanes go.
+kit = stock(6, 256, 128)
+table.insert(kit, 1, { name = SCANNER, count = 1 })
+setup(kit)
+c = chestAt(0, -1, 0)
+for _ = 1, 12 do table.insert(c, { name = "minecraft:cobblestone", count = 64 }) end
+for x = -3, W + 2 do for y = 3, H + 2 do for z = 26, 32 do
+    set(x, y, z, { name = "minecraft:water", level = 0 })
+end end end
+startAt(); Mine.inv, Mine.files = {}, {}
+EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond_pickaxe" }
+FUEL, DRY, PLACED = 20000, 0, 0
+WATERY = true
+settleWater()
+run(tostring(W), tostring(H), "32", "--spacing", "16")
+WATERY = false
+local rounds = 0
+for _, l in ipairs(Mine.log) do if l:find("^Out of the water at z=17:") then rounds = rounds + 1 end end
+check("P4: finished", logHas("^Done"), Mine.moves .. " moves")
+check("P4: open water from the home that found none, once at most", rounds <= 1, rounds .. " times")
+check("P4: the tunnel is dry", wetIn(1, 32) == 0, wetIn(1, 32) .. " blocks of water")
+check("P4: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0, leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left")
+check("P4: back at the start", atStart())

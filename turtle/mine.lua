@@ -4914,7 +4914,10 @@ function mineSegment(z1, z2, from)
         saveProgress(1, za)
         if za == z1 then tunnelHome() end
         via = nil
+        local startedAt = za
         local upTo = openWater(za, z2, { bulkhead = true, seg = { z1, z2 } })
+        -- nothing there to work as open water: water met in startedAt..z2 again is sealed as the lanes go (no loop)
+        if upTo and upTo < startedAt then calm = { startedAt, z2 } end
         if not upTo then                       -- (something in the way: the rest as ever)
             tunnelHome()
             digLanes(lanes, za, z2, { from = carryOn(left, za, z2) })
