@@ -2,6 +2,8 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.68.2
+-- Turtle 40 under an ocean: out of a fetch's path for room, the path stayed open while it was away, and water ran down it into the tunnel (the owner's screenshot; 62 blocks in the sim).  Each step out seals behind now, and each fetch step looks up and down for water the scan didn't see.
 == 0.68.1
 -- Turtle 40, home 22: water over the ceiling at a segment's far end; a scan there said open water, open water from the home found none and left at once, and the lanes met the water again, five times (73 in the sim).  Now once, then the lanes seal as they go.
 == 0.68.0
