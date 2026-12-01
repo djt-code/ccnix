@@ -1739,10 +1739,17 @@ setup(stock(10, 64))
 MIXED_ROCK = true
 set(1, 1, 20, ore("minecraft:copper_ore")); set(1, 1, 30, ore("minecraft:lapis_ore"))
 set(1, 1, 40, ore("minecraft:redstone_ore"))
+-- a magma block and two of mossy cobblestone in the tunnel's way: rare, so valuables, though the game tags mossy
+-- cobblestone as cobblestone (bulk by its tag)
+set(1, 1, 10, { name = "minecraft:magma_block" })
+set(0, 1, 26, { name = "minecraft:mossy_cobblestone" }); set(2, 1, 44, { name = "minecraft:mossy_cobblestone" })
+local COBBLE_TAGS = { ["c:cobblestones"] = true, ["minecraft:stone_crafting_materials"] = true }
+Mine.itemTags = { ["minecraft:cobblestone"] = COBBLE_TAGS,
+                  ["minecraft:mossy_cobblestone"] = { ["c:cobblestones"] = true, ["c:cobblestones/mossy"] = true } }
 startAt(); Mine.inv, Mine.files = {}, {}
 FUEL, LOWEST, DRY = 3000, 3000, 0
 run("3", "3", "48", "--spacing", "16")
-MIXED_ROCK = nil
+MIXED_ROCK, Mine.itemTags = nil, nil
 local clayDug = false
 for z = 1, 48 do for x = 0, 2 do for y = 0, 2 do if get(x, y, z) == nil then clayDug = true end end end end
 local _, top19 = contents(chestAt(0, 1, 0))
@@ -1759,6 +1766,9 @@ for _, z in ipairs({ 0, 16, 32 }) do
     end
 end
 check("...none of what the patches give in a valuables chest or at the start", #stray == 0, table.concat(stray, ", "))
+check("...the magma block and the 2 mossy cobblestone at the start, as valuables",
+    (top19["minecraft:magma_block"] or 0) == 1 and (top19["minecraft:mossy_cobblestone"] or 0) == 2,
+    (contents(chestAt(0, 1, 0))))
 check("...done, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
 
 -- 20. the computer goes down (a chunk unloading) right after a move,
