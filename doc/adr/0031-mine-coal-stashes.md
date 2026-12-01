@@ -65,3 +65,11 @@ excess back at every unload, costs a short walk each time.
 4. [x] Out from the start: at least a round trip's fuel, plus the stashes' shortfall; the stashes topped up.
 5. [x] Sims: a coal-rich tunnel (the cap, the overflow, the stashes, the excess at the start).
 6. [ ] In game: turtle 40.
+
+## Amendment (2026-12-01, 0.70.0)
+
+The SampleWorld sim of 0.69.0 (a 6x6 with shafts) ran out of fuel at home 52 and walked to the start and back 46
+times; 0.64 had reached home 71. The cap stopped the turtle going back for more fuel after one load, and a load is only
+what fits aboard beside the chests, torches and filler: the leading homes got a third of their fuel. The cap is reached
+now when the fuel taken forward over all the loads comes within a coal block of it. The same run to z=1950 then
+finishes, burning 3% less fuel than 0.64.

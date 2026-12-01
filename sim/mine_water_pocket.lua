@@ -199,7 +199,9 @@ EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond
 FUEL, DRY, PLACED = 50000, 0, 0
 WATERY = true
 settleWater()
+INGRESS = 0
 run(tostring(OW), tostring(OH), "72", "--spacing", "36")
+local ingress6 = INGRESS
 WATERY = false
 local traces = 0
 for _, l in ipairs(Mine.log) do if l:find("^Traced the water") or l:find("still coming") then traces = traces + 1 end end
@@ -209,5 +211,10 @@ for x = 0, OW - 1 do for y = 0, OH - 1 do for z = 1, 72 do
     if isWater(b) then wet6 = wet6 + 1 elseif b then left6 = left6 + 1 end
 end end end
 check("P6: under an ocean, no tracing: a block over each hole", traces == 0, traces .. " traced or filled, " .. Mine.moves .. " moves")
-check("P6: no more moves than 1900 (2348 tracing)", Mine.moves <= 1900, Mine.moves .. " moves")
+check("P6: no more moves than 2100 (2348 tracing; 1652 plugging as water came in, 2000 sealing over the top row)",
+    Mine.moves <= 2100, Mine.moves .. " moves, water flowed in " .. ingress6 .. " times")
+-- (the owner, 2026-12-01: in game the ocean poured in at each block of the top row dug, before it was plugged, and the
+-- turtle hunted it; the sim's water doesn't spread between the turtle's actions, so it shows no difference)
+check("P6: it went up into each top-row block under the water as it dug it (174 under it), to seal over it",
+    logHas("Went up to seal the water over 1%d%d blocks of the top row"), (Mine.log[#Mine.log - 1] or ""):sub(1, 120))
 check("P6: the tunnel dry and dug to the end", wet6 == 0 and left6 == 0 and logHas("^Done"), wet6 .. " water, " .. left6 .. " left")
