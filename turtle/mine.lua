@@ -1493,6 +1493,37 @@ function stem(level)
     return sealed
 end
 
+-- (with a scanner) The scans saw water spread wide over the cell m above the ceiling: WIDE_WATER or more of the 75
+-- cells within 2 across and 2 up of it (an ocean or a lake, where each source filled leaves another; a stream
+-- falling from a cave is a column or two, and is traced as below).  This segment's scans, else the map (every scan
+-- kept, mine.map).
+WIDE_WATER = 24
+waterScanAt = {}     -- z of the scans taken for water from above (one covers SCAN_RADIUS either side)
+function waterAbove(m)
+    if not hasScanner then return false end
+    -- (no scan has seen it yet, as in a segment's lanes before its survey: one now, if none was tried near here)
+    if scanSays(m) == nil then
+        local near = false
+        for z in pairs(waterScanAt) do if math.abs(z - m.z) <= SCAN_RADIUS then near = true end end
+        if not near then
+            waterScanAt[T.pos.z] = true
+            takeScan(home.z + 1, segEnd or (home.z + SPACING))
+        end
+    end
+    local n = 0
+    for dx = -2, 2 do for dz = -2, 2 do for dy = 0, 2 do
+        local p = { x = m.x + dx, y = m.y + dy, z = m.z + dz }
+        local said = scanSays(p)
+        if said == "fluid" then
+            n = n + 1
+        elseif said == nil and keepMap then
+            local name = T.map.get(p.x, p.y, p.z)
+            if name == WATER then n = n + 1 end
+        end
+    end end end
+    return n >= WIDE_WATER
+end
+
 -- Water from outside the tunnel (ADR-0022's amendment).  Plugging the
 -- block it comes in by isn't the end of water from above: it lands on the
 -- plug, spreads along the top of the ceiling and comes in somewhere else.
@@ -1643,6 +1674,9 @@ end
 function traceIn(d)
     -- (water under the floor doesn't flow up into the tunnel: it's draining out)
     if d == "down" or waterMode or digLimit or tracing or #trail > 0 or not inBox(T.pos) then return false end
+    -- (the owner, 2026-12-01: under an ocean every trace found another source) water from above where the scans saw
+    -- it spread wide over the hole gets a block put in over the tunnel where it comes in, no tracing
+    if d == "up" and waterAbove(neighbour(d)) then return false end
     local m = neighbour(d)
     if inBox(m) or tracedAt[key(m)] then return false end
     local ok, data = look(d)
