@@ -19,6 +19,7 @@ local setup, stock = Mine.setup, Mine.stock
 local startAt, atStart = Mine.startAt, Mine.atStart
 local check, logHas, leftIn = Mine.check, Mine.logHas, Mine.leftIn
 local settleWater, isWater = Mine.settleWater, Mine.isWater
+local flow = Mine.flow
 
 local W, H = 10, 10
 
@@ -130,3 +131,50 @@ check("P4: open water from the home that found none, once at most", rounds <= 1,
 check("P4: the tunnel is dry", wetIn(1, 32) == 0, wetIn(1, 32) .. " blocks of water")
 check("P4: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0, leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left")
 check("P4: back at the start", atStart())
+
+-- P5. (turtle 40, under an ocean) out of a fetch's path for room: water reaches the path's far end as it leaves (a
+--     source put over it the moment it says "Inventory nearly full"), and the path, left open while it was away,
+--     ran the water down into the tunnel.  Now each step out seals behind: the tunnel stays dry while it's away.
+local PW, PH = 6, 6
+kit = stock(6, 256, 128)
+table.insert(kit, 1, { name = SCANNER, count = 1 })
+setup(kit)
+set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))          -- (room at the start for 30 kinds)
+set(0, -1, 0, Mine.bigChest(chestAt(0, -1, 0)))
+c = chestAt(0, -1, 0)
+for _ = 1, 12 do table.insert(c, { name = "minecraft:cobblestone", count = 64 }) end
+local n = 0
+for z = 3, 12 do for y = 2, 4 do
+    n = n + 1
+    set(8, y, z, { name = "modded:gem" .. n .. "_ore" })        -- (30 kinds: the inventory fills on the way)
+end end
+startAt(); Mine.inv, Mine.files = {}, {}
+EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond_pickaxe" }
+FUEL, DRY, PLACED = 20000, 0, 0
+WATERY = true
+local poured, wetWhileAway = nil, 0
+ONPRINT = function(line)
+    local x, y, z = line:match("^Inventory nearly full at %((%-?%d+),(%-?%d+),(%-?%d+)%)")
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if x and not poured and x > PW then
+        poured = { x, y + 1, z }
+        set(x, y + 1, z, { name = "minecraft:water", level = 0 })
+        flow(x, y + 1, z)
+    end
+end
+ONMOVE = function(_, _, _, nx, ny, nz)
+    if poured and nz == 0 and nx == 0 and ny == 0 and wetWhileAway == 0 then     -- (home: how much got in on the way)
+        for x = 0, PW - 1 do for y = 0, PH - 1 do for z = 1, 16 do
+            if isWater(get(x, y, z)) then wetWhileAway = wetWhileAway + 1 end
+        end end end
+        wetWhileAway = wetWhileAway + 0.5                     -- (counted once)
+    end
+end
+run(tostring(PW), tostring(PH), "16", "--spacing", "16")
+ONPRINT, ONMOVE = nil, nil
+WATERY = false
+check("P5: the water put over the path as it left for room", poured ~= nil, tostring(poured and table.concat(poured, ",")))
+check("P5: none of it in the tunnel by the time it was home", wetWhileAway == 0.5, (wetWhileAway - 0.5) .. " blocks of water")
+local wet5 = 0
+for x = 0, PW - 1 do for y = 0, PH - 1 do for z = 1, 16 do if isWater(get(x, y, z)) then wet5 = wet5 + 1 end end end end
+check("P5: finished, the tunnel dry", logHas("^Done") and wet5 == 0, wet5 .. " blocks of water")
