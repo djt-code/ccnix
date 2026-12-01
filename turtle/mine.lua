@@ -2718,7 +2718,12 @@ function trip(why)
     local back, facing = here(), T.dir
     local path = trail
     print(string.format("%s at %s: back to home %d.", why, T.posString(), home.k))
-    for i = #path, 1, -1 do retreat(path[i]) end
+    -- (turtle 40, under an ocean: out of a fetch's path for room, the path stayed open while it was away, and water
+    -- that reached its far end ran down it into the tunnel) each step out sealed behind, as stepping back does
+    for i = #path, 1, -1 do
+        retreat(path[i])
+        sealBehind(path[i])
+    end
     trail = {}                     -- out of the vein (also if the job stops here)
     local spot = here()
     if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
@@ -3708,8 +3713,9 @@ function fetchTargets(which, near)
             if not go(d) then break end
             trail[#trail + 1] = d
             way[out()] = here()
+            -- (above and below looked at, no turning needed: water that came since the scan, as under an ocean)
             eachAround(OPP[d], function(e)
-                if scanSays(neighbour(e)) == "fluid" then cutOff(e) end
+                if e == "up" or e == "down" or scanSays(neighbour(e)) == "fluid" then cutOff(e) end
             end)
         end
         bound = nil
