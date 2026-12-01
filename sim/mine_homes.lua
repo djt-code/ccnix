@@ -524,3 +524,23 @@ for k = 1, 3 do
 end
 check("...the other homes behind keep no more than their stock", #over == 0, table.concat(over, ", "))
 check("...done, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
+
+-- 15b. (ADR-0031, the SampleWorld sim of 0.69.0) the cap is 9 stacks of coal, but a load is only what fits aboard
+--      beside the chests and the rest: capped, it took one load forward and never went back for more, and a 6x6 with
+--      shafts ran out at the front, walking back to the start 46 times (home 52, where 0.64 reached 71).  Here home 1
+--      gets 16 stacks of coal: home 2 should get 9 stacks, in as many loads as it takes, and no more.
+fresh(20, 64, { bigStart = true })
+local home2Fuel
+ONPRINT = function(line)
+    if line:find("^Built home 1 ") then
+        for _ = 1, 16 do table.insert(chestAt(-1, 0, 32), { name = "minecraft:coal", count = 64 }) end
+        -- (and supplies that fill most of a load, as in the field: 8 stacks of chests)
+        for _ = 1, 8 do table.insert(chestAt(-1, 0, 32), { name = "minecraft:chest", count = 64 }) end
+    elseif line:find("^Built home 2 ") then
+        home2Fuel = fuelIn(chestAt(-1, 0, 64))
+    end
+end
+withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 0 }, function() run("2", "2", "96", "--spacing", "32") end)
+ONPRINT = nil
+check("(ADR-0031) plain coal: the new leading home gets its 9 stacks, in as many loads as it takes, no more",
+    home2Fuel ~= nil and home2Fuel >= 8 * 64 * 80 and home2Fuel <= 46080, tostring(home2Fuel))

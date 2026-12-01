@@ -1139,7 +1139,7 @@ filled = {}          -- blocks it has put back where it dug (floors, seals, ches
 fillerDry = false    -- no filler on board, at its home or behind: don't go looking again till it unloads
 fillerKeep = FILLER_KEEP  -- FILLER_KEEP_WET once water has used it up
 stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, homes = 0, fetched = 0, wet = 0,
-          wood = 0, lava = 0, grown = 0, pickedUp = 0, shrunk = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
+          wood = 0, lava = 0, grown = 0, pickedUp = 0, shrunk = 0, overChecked = 0, sealedOver = 0, takenBack = 0, bulkBack = 0, gathered = 0, thrown = 0, hauls = 0,
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0 }
@@ -1499,29 +1499,48 @@ end
 -- kept, mine.map).
 WIDE_WATER = 24
 waterScanAt = {}     -- z of the scans taken for water from above (one covers SCAN_RADIUS either side)
+-- (no scan has seen p yet, as in a segment's lanes before its survey: one now, if none was tried near here)
+function scanFor(p)
+    if scanSays(p) ~= nil then return end
+    for z in pairs(waterScanAt) do if math.abs(z - p.z) <= SCAN_RADIUS then return end end
+    waterScanAt[T.pos.z] = true
+    takeScan(home.z + 1, segEnd or (home.z + SPACING))
+end
+-- The scans (this segment's, else the map) say water at p.
+function seenWater(p)
+    local said = scanSays(p)
+    if said == "fluid" then return true end
+    return said == nil and keepMap and T.map.get(p.x, p.y, p.z) == WATER
+end
 function waterAbove(m)
     if not hasScanner then return false end
-    -- (no scan has seen it yet, as in a segment's lanes before its survey: one now, if none was tried near here)
-    if scanSays(m) == nil then
-        local near = false
-        for z in pairs(waterScanAt) do if math.abs(z - m.z) <= SCAN_RADIUS then near = true end end
-        if not near then
-            waterScanAt[T.pos.z] = true
-            takeScan(home.z + 1, segEnd or (home.z + SPACING))
-        end
-    end
+    overheadWet = true
+    scanFor(m)
     local n = 0
     for dx = -2, 2 do for dz = -2, 2 do for dy = 0, 2 do
-        local p = { x = m.x + dx, y = m.y + dy, z = m.z + dz }
-        local said = scanSays(p)
-        if said == "fluid" then
-            n = n + 1
-        elseif said == nil and keepMap then
-            local name = T.map.get(p.x, p.y, p.z)
-            if name == WATER then n = n + 1 end
-        end
+        if seenWater({ x = m.x + dx, y = m.y + dy, z = m.z + dz }) then n = n + 1 end
     end end end
     return n >= WIDE_WATER
+end
+
+-- (the owner, 2026-12-01: an ocean right over the ceiling poured in at every block of the top row dug, and the turtle
+-- hunted it down a block at a time) n, the top row's block just dug from the lane under it: with water over it, as
+-- the scans have it, the turtle steps up into it and seals over it (a block in; see seal), then back down.  With a
+-- scanner (without one, a lane runs in the top row and looks up as it goes).
+overheadWet = false  -- (this segment has shown water over the ceiling: a scan saw it there, or it came in from above)
+function sealOverTop(n)
+    if not hasScanner then return end
+    local over = { x = n.x, y = n.y + 1, z = n.z }
+    if inBox(over) then return end                -- (not the top row)
+    if overheadWet then scanFor(over) end         -- (a scan for it only where there's been water overhead)
+    if not seenWater(over) then return end
+    overheadWet = true
+    if not go("up") then return end
+    -- (in game the water comes a few ticks after the dig: the turtle could look, see air and move on, and it poured in
+    -- behind; here it doesn't wait to see it.  In the sims water flows at the dig, so it's sealed already.)
+    stats.overChecked = stats.overChecked + 1
+    if cutOff("up") then stats.sealedOver = stats.sealedOver + 1 end
+    go("down")
 end
 
 -- Water from outside the tunnel (ADR-0022's amendment).  Plugging the
@@ -2826,8 +2845,11 @@ function takeSupplies(room, fuelNeed, fuelCap)
             end
         end
     end
-    -- (ADR-0031 D3) fuel up to `fuelNeed` taken: what's over it isn't more to come back for
-    local capped = fuelCap or (fuelNeed and fuelLeft <= 0)
+    -- (ADR-0031 D3) fuel up to `fuelNeed` taken: what's over it isn't more to come back for.  A cap is reached when
+    -- not another coal block's worth fits under it; short of that (a load is only what fits beside the rest), the fuel
+    -- left is more to come back for.  (The SampleWorld sim of 0.69.0: capped after one load, the leading homes got a
+    -- third of their fuel, the front ran dry at home 52 and it walked to the start and back 46 times.)
+    local capped = (fuelCap and fuelLeft < 800) or (fuelNeed and fuelLeft <= 0)
     counts, stock = chestCounts(home.val), home.k > 0 and FUEL_STOCK or 0
     for _, name in ipairs(tables.sortedKeys(counts)) do
         if isSupply(name) and not (capped and T.fuel[name]) and counts[name] > leaveOf(name, counts[name]) then
@@ -3121,9 +3143,11 @@ function advance(tries)
     end
     inTrip = true                  -- no unloading trips while carrying supplies
     local built = false
+    local moved = 0                -- (ADR-0031) fuel taken forward to the new home so far, over the loads
     while true do
-        -- (ADR-0031 D3) no more than LEAD_FUEL forward: the rest stays here for the next walk back
-        local took, more = takeSupplies(nil, LEAD_FUEL, true)
+        -- (ADR-0031 D3) no more than LEAD_FUEL forward, in as many loads as it takes: the rest stays here for the next
+        -- walk back
+        local took, more = takeSupplies(nil, function() return LEAD_FUEL - moved end, true)
         -- leaving this home for good: its valuables chest back to a single chest, if what's in it fits
         if not more and home.k > 0 then shrinkGrown(home) end
         if home.k > 0 and containerOn(home.val) then noteChest(home) end
@@ -3136,6 +3160,10 @@ function advance(tries)
         end
         roomAboveChest(next)               -- (homes built before this get it too)
         T.face(next.face)
+        for sl = 1, 16 do                  -- (what this load brings: it all goes in the chest)
+            local it = turtle.getItemDetail(sl)
+            if it and T.fuel[it.name] then moved = moved + it.count * (T.FUEL_VALUE[it.name] or 0) end
+        end
         if not leaveSupplies() then
             stop(string.format("Home %d's valuables chest isn't there (z=%d).", next.k, next.z))
         end
@@ -3256,7 +3284,10 @@ function scanHere()
             -- ceiling is one) is left for when the turtle is in it, so it
             -- can seal what's beyond before fluid gets in
             if inBox(n) then
-                if not laneAt[n.x .. "," .. n.y] then clearCell(d) end
+                if not laneAt[n.x .. "," .. n.y] then
+                    clearCell(d)
+                    if d == "up" then sealOverTop(n) end
+                end
             else examine(d) end
         end
         if isFloor(n) then fill(d) end    -- something to walk on
@@ -4883,7 +4914,7 @@ laneCount = 0        -- lanes in this segment's plan (saved with the progress)
 -- keeps the order it was begun in ("lane N" of the other order is another lane).
 rowsFirst = bottomUp
 function mineSegment(z1, z2, from)
-    rowsFirst = bottomUp
+    rowsFirst, overheadWet = bottomUp, false
     if from then rowsFirst = from.rows end
     local lanes = planLanes()
     laneCount = #lanes
@@ -6536,6 +6567,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.shrunk > 0 and string.format(" Made %d double valuables chests single again on leaving their homes.",
         stats.shrunk) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
+    .. (stats.overChecked > 0 and string.format(" Went up to seal the water over %d blocks of the top row as it dug them (%d needed it then).",
+        stats.overChecked, stats.sealedOver) or "")
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
     .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
     .. (stats.hauls > 0 and string.format(" Hauled to the start %d times.", stats.hauls) or "")
