@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.70.0
+-- The SampleWorld sim of 0.69.0 ran dry at home 52 (one load of fuel to each new home, the cap stopping the rest); and the owner: an ocean right over the ceiling poured in at each top-row block dug.
+mine takes the leading home's fuel forward in as many loads as it takes, up to the cap; and with a scanner, a top-row block dug under water the scans show is sealed over from inside it at once.
 == 0.69.0
 -- The owner: under an ocean, each trace of water from above found another source; put a block over the tunnel where it comes in.  In the sim: 174 traces, 2348 moves before; none, 1652 now.
 mine, with a Geo Scanner, seals water coming in from above with a block over the tunnel where it comes in when the scans see water spread wide over the hole (an ocean, a lake), taking a scan for it if none has seen there; a stream from a cave is still traced to its source.
