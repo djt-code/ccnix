@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.69.0
+-- The owner: under an ocean, each trace of water from above found another source; put a block over the tunnel where it comes in.  In the sim: 174 traces, 2348 moves before; none, 1652 now.
+mine, with a Geo Scanner, seals water coming in from above with a block over the tunnel where it comes in when the scans see water spread wide over the hole (an ocean, a lake), taking a scan for it if none has seen there; a stream from a cave is still traced to its source.
 == 0.68.2
 -- Turtle 40 under an ocean: out of a fetch's path for room, the path stayed open while it was away, and water ran down it into the tunnel (the owner's screenshot; 62 blocks in the sim).  Each step out seals behind now, and each fetch step looks up and down for water the scan didn't see.
 == 0.68.1
