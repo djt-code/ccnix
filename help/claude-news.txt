@@ -2,6 +2,8 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.68.1
+-- Turtle 40, home 22: water over the ceiling at a segment's far end; a scan there said open water, open water from the home found none and left at once, and the lanes met the water again, five times (73 in the sim).  Now once, then the lanes seal as they go.
 == 0.68.0
 -- The owner: dig from the bottom up, so water through the ceiling comes in last.  In the sim of the owner's world it was 5 to 6% fewer moves (1.5% with shafts); the water met was about the same.
 mine digs each segment a row at a time, the floor's first and the ceiling's last (sysctl mine.bottomUp=false: a column at a time, as before); a segment stopped part way carries on in the order it was begun in.
