@@ -178,3 +178,36 @@ check("P5: none of it in the tunnel by the time it was home", wetWhileAway == 0.
 local wet5 = 0
 for x = 0, PW - 1 do for y = 0, PH - 1 do for z = 1, 16 do if isWater(get(x, y, z)) then wet5 = wet5 + 1 end end end end
 check("P5: finished, the tunnel dry", logHas("^Done") and wet5 == 0, wet5 .. " blocks of water")
+
+-- P6. (turtle 40, the owner, 2026-12-01) under an ocean: water two blocks over the ceiling, falling from sources above
+--     it, across the whole width and on past both sides, for z=22..50.  Each source traced and filled left another:
+--     348 traces and fills, 2348 moves.  Where the scans see water spread wide over the hole, a block goes in over the
+--     tunnel where it comes in, no tracing (a scan taken for it if none has seen there yet).  A stream falling from a
+--     cave (mine_above) is still traced.
+local OW, OH = 6, 6
+kit = stock(16, 256, 128)
+table.insert(kit, 1, { name = SCANNER, count = 1 })
+setup(kit)
+c = chestAt(0, -1, 0)
+for _ = 1, 12 do table.insert(c, { name = "minecraft:cobblestone", count = 64 }) end
+for x = -3, OW + 2 do for z = 22, 50 do
+    for y = OH, OH + 1 do set(x, y, z, { name = "minecraft:water", level = 8 }) end
+    for y = OH + 2, OH + 3 do set(x, y, z, { name = "minecraft:water", level = 0 }) end
+end end
+startAt(); Mine.inv, Mine.files = {}, {}
+EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond_pickaxe" }
+FUEL, DRY, PLACED = 50000, 0, 0
+WATERY = true
+settleWater()
+run(tostring(OW), tostring(OH), "72", "--spacing", "36")
+WATERY = false
+local traces = 0
+for _, l in ipairs(Mine.log) do if l:find("^Traced the water") or l:find("still coming") then traces = traces + 1 end end
+local wet6, left6 = 0, 0
+for x = 0, OW - 1 do for y = 0, OH - 1 do for z = 1, 72 do
+    local b = get(x, y, z)
+    if isWater(b) then wet6 = wet6 + 1 elseif b then left6 = left6 + 1 end
+end end end
+check("P6: under an ocean, no tracing: a block over each hole", traces == 0, traces .. " traced or filled, " .. Mine.moves .. " moves")
+check("P6: no more moves than 1900 (2348 tracing)", Mine.moves <= 1900, Mine.moves .. " moves")
+check("P6: the tunnel dry and dug to the end", wet6 == 0 and left6 == 0 and logHas("^Done"), wet6 .. " water, " .. left6 .. " left")
