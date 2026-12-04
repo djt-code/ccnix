@@ -187,3 +187,44 @@ check("W5: no probe, no open water, no bulkhead",
 check("W5: the tunnel is dry", wetIn(1, 32) == 0, wetIn(1, 32) .. " blocks of water")
 check("W5: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0, leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left")
 check("W5: back at the start", atStart())
+
+-- W6. W1's lake, where the bulk blocks run out: as it first goes back
+--     for more for the shell, a sorting system empties the start's bottom
+--     chest and home 1's bulk chest.  Out of them for the shell, with none in reach,
+--     it goes back to the start for them and waits there (it stopped the
+--     job before): the owner puts cobblestone in the start's bottom chest,
+--     and it takes it back out and finishes
+setup(stock(4, 128))
+bulkAtStart(20)
+lake(-2, W + 1, -2, H + 1, 20, 40)
+startAt(); Mine.inv, Mine.files = {}, {}
+EQ = { left = "advancedperipherals:chunk_controller", right = "minecraft:diamond_pickaxe" }
+FUEL, DRY, PLACED = 20000, 0, 0
+WATERY = true
+settleWater()
+local function empty(c)
+    for i in pairs(c or {}) do if type(i) == "number" then c[i] = nil end end
+end
+ONPRINT = function(line)
+    if line:find("^Out of blocks for the shell") then
+        empty(chestAt(0, -1, 0)); empty(chestAt(0, -1, 16))
+        ONPRINT = nil
+    end
+end
+local waitedAt
+ONSLEEP = function()
+    waitedAt = Mine.P.z
+    bulkAtStart(20)
+    ONSLEEP = nil
+end
+run(tostring(W), tostring(H), "32", "--spacing", "16", "--no-lights")
+ONSLEEP, ONPRINT = nil, nil
+WATERY = false
+check("W6: out of bulk blocks: waited at the start for them, once, not stopped",
+    logHas("^Out of bulk blocks for the shell at z=%d+: it needs %d+ more bulk blocks; put cobblestone")
+    and logHas("Waiting at the start") and SLEPT == 60 and waitedAt == 0
+    and not logHas("^Stopping: Out of bulk blocks"), tostring(SLEPT) .. " s, at z=" .. tostring(waitedAt))
+check("W6: then finished, the tunnel dry and sealed", logHas("^Done") and wetIn(1, 32) == 0 and wetOpen(32) == 0,
+    wetIn(1, 32) .. " blocks of water, " .. wetOpen(32) .. " open faces")
+check("W6: dug to the end", leftIn(0, W - 1, 0, H - 1, 1, 32) == 0, leftIn(0, W - 1, 0, H - 1, 1, 32) .. " blocks left")
+check("W6: back at the start", atStart())

@@ -115,7 +115,11 @@
 -- behind the home keeps the tunnel behind it dry, and a segment that
 -- ends in water gets an end cap, which the next one starts from.  It
 -- needs bulk blocks for that (cobblestone, from the homes behind, then
--- the start's bottom chest).  With a Geo Scanner, the scans say where
+-- the start's bottom chest).  With none in the homes it can reach, it
+-- goes back to the start for them, hauling the valuables, and takes them
+-- from the start's bottom chest or the homes' bulk chests on the way out;
+-- with none anywhere, it waits at the start for some (mine.wait; else it
+-- stops).  With a Geo Scanner, the scans say where
 -- that is and how much of it is water.  Without one, it counts the water
 -- it digs next to, by where it is across the tunnel (a source counts
 -- far more than flowing water), so that a few stray sources don't count
@@ -2786,6 +2790,13 @@ function trip(why)
     if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
     unloadOrStop()
     fillerFromBehind()
+    -- (the sim, 2026-12-04: a lake at z=8,640 stopped the job asking for 36 cobblestone the start's bottom chest held,
+    -- 8,640 blocks back, beyond what the tank could walk to and back) short of the bulk blocks for the shell, with none
+    -- in the homes behind it could reach: back to the start for them, as for chests (waiting there for some if none)
+    if fillerWant and waitSupplies and T.countItem(isFiller) < math.min(fillerWant, 64) then
+        viaStart(string.format("Out of bulk blocks for the shell at z=%d", back.z), { filler = fillerWant })
+        fillerDry = T.countItem(isFiller) == 0
+    end
     refuel()
     -- (the sim, 2026-11-30) the way back out to the spot and the path from it, and home again, on top of the work:
     -- deep in a shaft's fetch that's hundreds of moves, and without it a trip for fuel came back to the spot short
@@ -5573,9 +5584,17 @@ drained = nil
 -- On the way back out (from the start, facing along the tunnel), the
 -- fuel stock taken from the homes before `upTo` put back, from the fuel
 -- it brings from the start's top chest, as far as that goes.
-function refillStocks(upTo)
+function refillStocks(upTo, filler)
     local short = 0
     for k = 1, upTo - 1 do
+        -- (filler: bulk blocks wanted for a shell) from each bulk chest it passes, till it has them
+        local bulk = filler and hasBulkStore(k) and T.countItem(isFiller) < filler
+        if bulk then
+            local h = homeAt(k)
+            alongAxis("z", h.z)
+            T.face(h.face)
+            if containerOn(h.bulk) then restockSet(h.bulk, FILLER, filler, ROOM) end
+        end
         -- (ADR-0031) and every stash, topped up to its STASH_FUEL
         if (drained and drained[k]) or isStash(k) then
             local h = homeAt(k)
@@ -5616,6 +5635,22 @@ function stashShort(upTo)
         end
     end
     return short
+end
+
+-- None of the bulk blocks a shell wants at the start or in the bulk chests
+-- on the way out: back to the start, and waited for in its bottom chest
+-- (mine.wait; or the job stops), `want` taken from there, at least a stack.
+function fillerAtStart(why, want)
+    alongAxis("z", 0)
+    T.face(0)
+    local enough, told = math.min(want, 64), false
+    while true do
+        restockSet("bottom", FILLER, want, ROOM)
+        if T.countItem(isFiller) >= enough then return end
+        waitOrStop(string.format("%s: it needs %d more bulk blocks; put cobblestone (or any bulk block) in the start's"
+            .. " bottom chest.", why, enough - T.countItem(isFiller)), told)
+        told = true
+    end
 end
 
 -- From the home it works from, back to the start hauling every home's
@@ -5667,8 +5702,13 @@ function viaStart(why, need)
     home = homeAt(0)
     takeSupplies(ROOM + 2, function() return fuelToCarry(working) + stashShort(working.k) end)
     takeKit()
+    if need.filler then restockSet("bottom", FILLER, need.filler, ROOM) end
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
-    refillStocks(working.k)
+    refillStocks(working.k, need.filler)
+    if need.filler and T.countItem(isFiller) < math.min(need.filler, 64) then
+        fillerAtStart(why, need.filler)
+        fuelAtStart(outAndBack, why)
+    end
     alongAxis("z", working.z)
     T.face(working.face)
     home = working
