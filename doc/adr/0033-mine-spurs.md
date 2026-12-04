@@ -1,0 +1,106 @@
+# ADR-0033: mine digs spurs for bulk blocks and fuel
+
+**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D4 are open for the owner to change.
+**Date:** 2026-12-04
+**Deciders:** Dan Theisen
+
+## Context
+
+ADR-0032's far run in the sim of the owner's world (SampleWorld: a 6x6 tunnel at y=40, a Geo Scanner, shafts, a
+bucket) reached a lake at z=9,212. Two things then cost the most:
+
+- **Bulk blocks.** The lake had used every bulk block in the homes' chests. 0.70.2 sends the turtle to the start for
+  more. It went back three times, and each walk out and back cost about 18,500 fuel.
+- **Fuel.** Those walks burnt the coal it had brought back. At z=9,252 it waited at the start for fuel: it needed
+  18,696 and had 3,872.
+
+Both are in the rock beside the tunnel. The segment before a lake is dry rock: every block dug there is a bulk block.
+The Geo Scanner sees only 8 blocks round the turtle, so the tunnel's scans see a band 8 blocks either side of it.
+Past that band, the ore and coal are unseen and unmined.
+
+## Decision (the owner's)
+
+A **spur** is a tunnel one block wide, dug sideways out of a finished segment, from its right or left wall. It starts
+half way along the segment, clear of the homes' chests.
+
+### Spurs for bulk blocks
+
+- **When:** the turtle is short of bulk blocks for a shell in open water, and the homes it can reach have none.
+- **Where:** in the nearest dry segment behind, the one before the lake. A segment where open water was worked is never
+  used (it is noted in `mine.spurs`).
+- **How:** three high, so each step out digs three blocks of rock. It goes out until it has what it wants, at most 64
+  steps. It goes further only while the fuel to go on and get back allows.
+- **After:** the foot of the spur is filled again.
+
+### Spurs for fuel
+
+- **When:** the turtle has a Geo Scanner and is short of fuel.
+- **How:** out past the band the tunnel's scans saw, `2 * SCAN_RADIUS + 1` blocks (17 with the scanner's free radius).
+  A scan from its end sees a cube no scan has seen.
+- **What it takes:** the lava the scan shows, with a bucket, and the coal. Then the other ore, while the fuel found so far
+  pays for the moves.
+- **A spur used again:** it goes on another 17 blocks, to the next unseen cube. The new end must be more than 2R from the
+  end of every earlier fuel spur.
+
+### The hunt never spends more than it finds
+
+Each fuel spur's net is counted, less the walk to and from it: the fuel found against the fuel spent.
+
+- **The next spur is dug only while it can pay.** The hunt's average so far must beat the spur's cost (1,600 before the
+  first spur is measured).
+- **The hunt ends** once a spur finds less than it spent.
+
+### Water
+
+Water met on the way out is sealed, and the spur is given up. It may be ahead, above or below, or in the next block as
+the scans showed it. That place is noted as bad and never used again, and the next place is tried:
+
+- for bulk: ±4 and ±8 blocks along the segment, then the other wall;
+- for fuel: the other wall, then the segments further behind.
+
+A spur that met water doesn't count in the fuel hunt.
+
+### Depth
+
+Deep in the tunnel (past `mine.spurDeep`, 500 blocks from the start), a spur comes first:
+
+- **for bulk:** before the trip to the start;
+- **for fuel:** before the homes behind and the start, and also at the end of a segment when the fuel to go on runs
+  short.
+
+Nearer the start, the start gives the blocks, and a spur for fuel comes after the homes behind, before the start.
+
+### Settings
+
+- `mine.spurs` (on): `false` digs none.
+- `mine.spurDeep` (500).
+
+## Open choices (D1 to D4)
+
+These were taken without the owner's word, and are theirs to change:
+
+- **D1: `mine.spurDeep` = 500.** Below that, a walk to the start is cheaper than a spur. 0 makes spurs always come
+  first. The sims run with 0.
+- **D2: bulk spurs three high.** A 1x1 spur digs a third as much rock for each step, and leaves less open.
+- **D3: at most 64 steps out for bulk.** That's 192 blocks, three stacks.
+- **D4: the side cells are checked only by scans and the looks up and down.** The turtle doesn't turn to look at the
+  spur's walls. Water beside a spur, unscanned, stays in the rock, since the spur's wall is left standing.
+
+## Consequences
+
+- A lake far from the start no longer means walks to the start for bulk blocks.
+- Fuel comes from unseen rock rather than from the start.
+- The rock beside the tunnel gets holes. Each is one block wide, with its foot filled, so water in them stays out of the
+  tunnel.
+- `mine.spurs` is a new data file. A new job clears it, and `--resume` keeps it.
+- What to watch in game:
+  - a bulk spur before a real lake;
+  - a fuel spur's scan and fetch;
+  - water met by a spur.
+
+## Action items
+
+1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S5: bulk, bulk past water, fuel, fuel past
+   water, no fuel out there): 0.74.0.
+2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
+3. [ ] An in-game check issue.

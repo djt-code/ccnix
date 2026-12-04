@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.74.0
+-- ADR-0033, the owner's design: in the SampleWorld sim a lake at z=9,212 had used every bulk block in the homes, and the walks to the start for more (about 18,500 fuel each) burnt the coal it had brought back; it waited at the start for fuel at z=9,252.
+mine digs spurs: tunnels one block wide sideways out of a finished segment. Out of bulk blocks for a shell in open water, a spur three high in the dry segment before the water gives the rock; short of fuel, with a Geo Scanner, a spur 17 out (past what the tunnel's scans saw) scans an unseen cube and fetches its coal and lava, and the hunt stops once a spur finds less fuel than it spent. Water met on the way out is sealed and the spur given up for another place. Deep in the tunnel (sysctl mine.spurDeep, 500) a spur comes before the walk to the start; sysctl mine.spurs=false digs none.
 == 0.73.1
 -- ADR-0032 Part 4: past z=9,935 a haul's walk out and back is more than the tank's 20,000; fuelAtStart wanted it all in the tank, and the turtle would have waited at the start for ever with fuel in the chest.
 mine's walks longer than the tank holds carry the rest of their fuel as fuel items, burnt as the tank runs down: at the start, on the walk back, and for hauls, fetching what was left, and resumes.

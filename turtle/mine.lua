@@ -110,6 +110,18 @@
 --  * Out of fuel at the home it works from: it takes the fuel the homes
 --    behind keep (their stocks and stashes), the nearest first, and
 --    carries on; the next trip out from the start puts it back.
+--  * Spurs (`sysctl mine.spurs=false` digs none): a spur is a tunnel one
+--    block wide dug sideways out of a finished segment, half way along.
+--    Out of bulk blocks for a shell in open water, it digs one three high
+--    in the dry segment before the water, for the rock.  Short of fuel,
+--    with a Geo Scanner, it digs one out past what the tunnel's scans saw
+--    (17 blocks), scans the cube there no scan has seen, and fetches its
+--    coal (and lava, with a bucket); once a spur finds less fuel than it
+--    spent, it hunts no further.  Water met on the way out is sealed and
+--    the spur given up for another place.  Deep in the tunnel (past
+--    `mine.spurDeep`, 500 blocks) a spur comes before the start, and for
+--    fuel before the homes behind too; nearer the start, the start gives
+--    the blocks, and a spur for fuel comes after the homes behind.
 --  * Out of chests for the next home, or of fuel with none in the homes
 --    behind either: it goes back to the
 --    start (hauling on the way, and taking fuel from the homes it passes),
@@ -156,7 +168,7 @@
 -- ends in water gets an end cap, which the next one starts from.  It
 -- needs bulk blocks for that (cobblestone, from the homes behind, then
 -- the start's bottom chest).  With none in the homes it can reach, it
--- goes back to the start for them, hauling the valuables, and takes them
+-- digs a spur for them (above), or goes back to the start for them, hauling the valuables, and takes them
 -- from the start's bottom chest or the homes' bulk chests on the way out;
 -- with none anywhere, it waits at the start for some (mine.wait; else it
 -- stops).  With a Geo Scanner, the scans say where
