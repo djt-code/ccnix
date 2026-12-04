@@ -1,6 +1,7 @@
 # ADR-0031: mine sends its excess coal home, and keeps fuel stashes along the tunnel
 
-**Status:** Accepted (2026-11-30). The owner gave the design and chose D1 to D3.
+**Status:** Accepted (2026-11-30). The owner gave the design and chose D1 to D3. Amended by ADR-0032 (D1: the spare
+coal goes back only while the start's chest has room; D2: the stashes' fuel is used for work too).
 **Date:** 2026-11-30
 **Deciders:** Dan Theisen
 
