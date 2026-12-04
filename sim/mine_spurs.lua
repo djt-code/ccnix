@@ -134,6 +134,9 @@ end
 --    seam is fetched from the left wall's spur instead (mirrored).
 -- 5. No coal out there: the spur finds less than it spent, and it hunts no
 --    further (one spur), but goes to the start.
+-- 7. A spawner 2 out from the right wall (something it won't dig), the seam
+--    on both sides: that spur is given up, not counted as a hunt that found
+--    nothing, and the left wall's spur fetches the coal.
 --------------------------------------------------------------------------
 local function seam(x0, x1)
     local n = 0
@@ -150,13 +153,19 @@ local function coalLeft(x0, x1)
     end end end
     return n
 end
-for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "5", none = true } }) do
+for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "5", none = true },
+                        { name = "7", blocked = true } }) do
     local kit = stock(8, 0)
     kit[#kit + 1] = { name = SCANNER, count = 1 }
     setup(kit)
     local x0, x1 = 20, 24
     if case.water then
         lake(7, 9, -2, 2, 14, 18)
+        x0, x1 = -24, -20
+    end
+    if case.blocked then
+        set(4, 0, 16, { name = "minecraft:spawner" })
+        seam(20, 24)
         x0, x1 = -24, -20
     end
     local placed = case.none and 0 or seam(x0, x1)
@@ -180,7 +189,12 @@ for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "
             logCount("^Spur for fuel at") .. " fuel spurs")
         check(S .. "...then the start, for fuel", logHas("^Low on fuel: back to the start") or logHas("Waiting at the start"))
     else
-        local wall = case.water and "left" or "right"
+        local wall = (case.water or case.blocked) and "left" or "right"
+        if case.blocked then
+            check(S .. "the right wall's spur met a spawner: given up, another place",
+                logHas("^Spur at z=16 %(right wall%) blocked 2 out: given up") and get(4, 0, 16) ~= nil
+                and get(4, 0, 16).name == "minecraft:spawner")
+        end
         if case.water then
             check(S .. "the right wall's spur met water: sealed, given up",
                 logHas("^Spur at z=16 %(right wall%) met water %d+ out: sealed, and given up")
@@ -193,7 +207,7 @@ for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "
         check(S .. "...no trip to the start for fuel, the tunnel done", not logHas("^Low on fuel: back to the start")
             and jobState() == "done" and atStart() and leftIn(0, 2, 0, 2, 1, 64) == 0,
             tostring(jobState()) .. ", " .. leftIn(0, 2, 0, 2, 1, 64) .. " left")
-        local mx = case.water and -1 or 3
+        local mx = (case.water or case.blocked) and -1 or 3
         check(S .. "...the spur's foot filled again", get(mx, 0, 16) ~= nil)
     end
 end

@@ -6519,6 +6519,7 @@ function bulkSpurs(want, working)
                             or (why == "blocked" and " (something it won't dig)" or "")))
                     end
                     if len > 0 then spurs[place.id] = { len = len, kind = "bulk" } end
+                    if why == "blocked" and len == 0 then spurBad[place.id] = true end
                     saveSpurs()
                     stats.spurs = stats.spurs + 1
                     stats.spurBulk = stats.spurBulk + got
@@ -6570,7 +6571,11 @@ function fuelSpur(place)
         spurBad[place.id] = true
         print(string.format("Spur at z=%d (%s wall) met water %d out: sealed, and given up; another place.", place.z,
             sideName(place.side), out + 1))
-    elseif not why and takeScan(place.z - R, place.z + R) then
+    elseif why then                   -- (something it won't dig, or couldn't move past: no measure of the rock either)
+        spurBad[place.id] = true
+        print(string.format("Spur at z=%d (%s wall) blocked %d out: given up; another place.", place.z,
+            sideName(place.side), out + 1))
+    elseif takeScan(place.z - R, place.z + R) then
         local this = scans
         local dx = place.side == 1 and 1 or -1
         local x1, x2 = via.x + dx, via.x + dx * out
@@ -6608,7 +6613,7 @@ function fuelSpur(place)
     local net = fuelAboard() - before
     stats.spurs = stats.spurs + 1
     stats.spurFuel = stats.spurFuel + net
-    if why ~= "water" then
+    if not why then
         print(string.format("Spur for fuel at z=%d (%s wall): %d out, fuel %+d net (%s now).", place.z,
             sideName(place.side), out, net, tostring(fuelAboard())))
     end
@@ -6629,7 +6634,8 @@ function fuelSpurs(need, working, just)
     local tries = 0
     for _, seg in ipairs(segs) do
         if fuelToGoOn(need) or tries >= 4 then break end
-        for _, place in ipairs(spurPlaces(seg, "fuel")) do
+        -- (the SampleWorld sim: spurs out of a lake's segments met its water a block out, every one)
+        for _, place in ipairs(wetSeg[seg.k] and {} or spurPlaces(seg, "fuel")) do
             if fuelToGoOn(need) or tries >= 4 then break end
             local s = spurs[place.id]
             local len = (s and s.len or 0) + 2 * R + 1
@@ -6642,8 +6648,8 @@ function fuelSpurs(need, working, just)
                 tries = tries + 1
                 if toSpur(place, Y0) then
                     local net, why = fuelSpur(place)
-                    -- (water: no measure of the rock out there; the next place is tried)
-                    if why ~= "water" then
+                    -- (water, or blocked: no measure of the rock out there; the next place is tried)
+                    if not why then
                         net = net - 2 * math.abs(T.pos.z - working.z)
                         spurHunt.n, spurHunt.found = spurHunt.n + 1, spurHunt.found + net
                         if net <= 0 then tries = 4 end    -- (it found less than it spent: no more hunting now)
