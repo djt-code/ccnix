@@ -2924,6 +2924,10 @@ function takeWetStore(h, out)
     putFiller(d)
     wet[k] = false
     stats.wetBack = stats.wetBack + 1
+    if front and out then
+        print(string.format("Took back the wet store at home %d: %d bulk blocks aboard, on to the depot at home %d.", k,
+            T.countItem(isFiller), wetFrom))
+    end
     return true
 end
 
@@ -8003,6 +8007,36 @@ function viaStart(why, need)
     T.cfg.lowFuel, T.fuelTrip, inTrip = was.lowFuel, was.fuelTrip, was.inTrip
     refuel()
     restockKit()
+    stockDepot()
+end
+
+-- (ADR-0034) Back out at the wet front from the start: the filler brought out over the turtle's keep in the depot's
+-- bulk chest (what doesn't fit stays aboard), and what the depot holds said.  The turtle is at its home, facing the
+-- valuables chest.
+function stockDepot()
+    if not wetFront(home.k) then return end
+    T.face(home.face)
+    if containerOn(home.bulk) or wetStore() then
+        local kept = 0
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and FILLER[it.name] then
+                local keep = math.min(it.count, math.max(0, fillerKeep - kept))
+                kept = kept + keep
+                if it.count > keep then
+                    turtle.select(s)
+                    dropSide(home.bulk, it.count - keep)
+                end
+            end
+        end
+        turtle.select(1)
+    end
+    local bulk = 0
+    for name, n in pairs(chestCounts(home.bulk)) do
+        if FILLER[name] then bulk = bulk + n end
+    end
+    print(string.format("The depot at home %d (the wet front): %d fuel, %d bulk blocks in its chests.", home.k,
+        fuelWorthIn("front"), bulk))
 end
 
 -- The supplies in the last home (chests, fuel, torches, wood, the crafting
