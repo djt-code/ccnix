@@ -123,7 +123,13 @@
 --    further till the tunnel is 8 segments on, in fresh rock.  Deep in the tunnel, with
 --    the homes behind out of fuel, it hunts while less than 4 segments'
 --    fuel is at hand.  Water met on the way out is sealed and the spur
---    given up for another place.  Deep in the tunnel (past
+--    given up for another place.  A spur from the ceiling leaves the
+--    ground's surface whole: it stops short of grass, snow, sand or a
+--    tree, and where it opens the ground's top from below (open air over
+--    it, grass beside it) it puts dirt back in the hole; no ore is
+--    fetched near the ground a scan shows.  With the world's y known (GPS
+--    or --origin), none is dug that would end at y=60 or above.  Deep in
+--    the tunnel (past
 --    `mine.spurDeep`, 500 blocks) a spur for bulk blocks comes before the
 --    start; nearer the start, the start gives them.  Short of fuel, it
 --    takes the homes behind first, as far back as their fuel is worth the
@@ -1411,6 +1417,8 @@ scannedAt = {}             -- key -> the cell, for each entry in scanned
 -- And, with a bucket aboard and shafts to dig: the lava this segment's scans showed outside the tunnel (key -> the
 -- cell; a source or flowing, a scan can't tell), for the shaft to fill the tank from (see fetchLava).
 lavaSeen = {}
+-- And, the whole job long: where the scans saw the ground's surface (key -> the cell; see GROUND).
+groundSeen = {}
 -- What this segment's scans say is at p: "ore" or "fluid", "clear" (a
 -- scan covered it and saw neither), or nil (none covered it).
 function scanSays(p)
@@ -4688,6 +4696,7 @@ function record(blocks, z1, z2, toCell)
         local k = key(p)
         seen[k] = true
         if noteLava and e.name == LAVA and not inBox(p) then lavaSeen[k] = { x = p.x, y = p.y, z = p.z, from = from } end
+        if groundSign(e.name) then groundSeen[k] = { x = p.x, y = p.y, z = p.z } end
         local data = { name = e.name, tags = tagSet(e.tags), state = e.state }
         local kind = isTarget(data) and "ore" or (leaky(data) and "fluid") or "rock"
         if kind ~= "rock" then scanned[k], scannedAt[k] = kind, p end
@@ -6381,6 +6390,22 @@ SPUR_BULK_MAX = 64   -- steps out for bulk blocks at most
 SPUR_FUEL_GUESS = 1600   -- fuel a hunt expects from a spur till one has been measured (20 coal)
 SPUR_FUEL_AHEAD = 4      -- deep in the tunnel, segments' fuel (fuelGoal) kept at hand by spurs
 SPUR_RETRY = 8           -- segments on from a spur that found less than it spent, before the rock is tried afresh
+-- (the owner: ground level is usually 60 to 70, so spurs up have a range that depends on the depth; no holes in the
+-- surface, and a surface isn't a cave) The blocks that say the ground's surface is there: grass and its like, snow,
+-- sand, a tree.  A spur from the ceiling stops short of one; where the cell it dug has one beside it and open air
+-- above, it opened the ground from below, and the cell is filled again, with dirt where it has some.  No ore is
+-- fetched near the ground a scan shows.  With the world's y known (GPS or --origin), no spur from the ceiling ends at
+-- GROUND_Y or above.
+GROUND_Y = 60
+GROUND = {}
+for _, n in ipairs({ "grass_block", "podzol", "mycelium", "snow", "snow_block", "powder_snow", "short_grass", "grass",
+        "tall_grass", "fern", "large_fern", "moss_carpet", "sand", "red_sand" }) do
+    GROUND["minecraft:" .. n] = true
+end
+function groundSign(name)
+    return name ~= nil and (GROUND[name] or text.contains(name, "_leaves") or text.contains(name, "_log")) and true or false
+end
+DIRT = { ["minecraft:dirt"] = true, ["minecraft:coarse_dirt"] = true, ["minecraft:rooted_dirt"] = true }
 SPURS_FILE = T.dataPath("mine.spurs")
 spurs, spurBad, wetSeg = {}, {}, {}     -- "z side" -> { len, kind }; "z side" -> true; home k -> true (open water)
 shaftsDug = {}                           -- a shaft's z -> its bottom's y: what its scans saw (see spurUnseen)
@@ -6531,8 +6556,32 @@ function spurWater(d)
     return true
 end
 
+-- Is the ground's surface beside the turtle (a look round, no move)?  With open air over it, the cell the turtle is in
+-- was the ground's top layer: a surface, not a cave (the owner: look for the grass beside it).
+function besideGround()
+    local was, found = T.dir, false
+    for d = 0, 3 do
+        local ok, data = look(d)
+        if ok and groundSign(data.name) then found = true; break end
+    end
+    T.face(was)
+    return found
+end
+
+-- The dirt (else a bulk block) put in direction d: the ground made whole again.
+function putDirt(d)
+    if T.selectItem(function(n) return DIRT[n] end) then
+        local ok = placeDir(d)
+        turtle.select(1)
+        if ok then filledIn(d); return true end
+    end
+    return putFiller(d)
+end
+
 -- One step out along a spur, direction d (1 or 3, or "up" or "down"), digging `up`/`down` too.  Nil, or why it
--- stopped: "water" (met and sealed), "blocked" (what it won't dig), "room" (no room for what it digs).
+-- stopped: "water" (met and sealed), "blocked" (what it won't dig), "room" (no room for what it digs), and up:
+-- "ground" (the ground's surface next: not dug) or "opened" (the cell it's in has the surface beside it and open air
+-- over it: see GROUND).
 function spurStep(d, up, down)
     local n = neighbour(d)
     if hasScanner then             -- (what this segment's scans showed beside the block ahead: no closer than that)
@@ -6545,6 +6594,10 @@ function spurStep(d, up, down)
     end
     if spurWater(d) then return "water" end
     local ok, data = look(d)
+    if d == "up" then
+        if ok and groundSign(data.name) then return "ground" end           -- (the ground over it: left whole)
+        if not ok and besideGround() then return "opened" end              -- (open air over the ground's top layer)
+    end
     if ok and not FLUID[data.name] then
         if protected(data.name) then return "blocked" end
         if not digDir(d) then return "blocked" end
@@ -6725,6 +6778,32 @@ function spurUnseen(p)
     return true
 end
 
+-- Is ore at t clear of the ground's surface the scans saw (see GROUND): below the lowest of it within a scan's reach,
+-- by more than a block, so the way to it and back leaves the ground whole?
+function underGround(t)
+    for _, g in pairs(groundSeen) do
+        if math.abs(g.x - t.x) <= SCAN_RADIUS and math.abs(g.z - t.z) <= SCAN_RADIUS and t.y >= g.y - 2 then
+            return false
+        end
+    end
+    return true
+end
+
+-- May a spur at `place`, `len` out, be dug for the ground (see GROUND)?  One from the ceiling: its end below GROUND_Y,
+-- where the world's y is known, and no ground the scans saw within a scan's reach over it.
+function clearOfGround(place, len)
+    if place.side ~= SPUR_UP then return true end
+    local e = spurEnd(place, len)
+    local w = T.toWorld(e.x, e.y, e.z)
+    if w and w.y >= GROUND_Y then return false end
+    for _, g in pairs(groundSeen) do
+        if math.abs(g.x - e.x) <= SCAN_RADIUS and math.abs(g.z - e.z) <= SCAN_RADIUS and g.y <= e.y + SCAN_RADIUS then
+            return false
+        end
+    end
+    return true
+end
+
 -- One spur for fuel at `place` (see above), from its foot at row Y0: out to a cube no scan has seen, the scan there,
 -- its coal and lava fetched, then its other ore while the fuel found pays for the moves; back to the foot, its first
 -- block filled.  Returns the fuel it gained, net of what it spent (negative: it found less than it spent), and
@@ -6743,7 +6822,14 @@ function fuelSpur(place)
         spurBad[place.id] = true
         print(string.format("Spur at z=%d (%s) met water %d out: sealed, and given up; another place.", place.z,
             sideName(place.side), out + 1))
-    elseif why then                   -- (something it won't dig, or couldn't move past: no measure of the rock either)
+    elseif why == "ground" or why == "opened" then
+        -- (the owner: no holes in the surface; dirt back where one was made)
+        spurBad[place.id] = true
+        local filled = false
+        if why == "opened" and out > 0 and moveDir("down") then filled = putDirt("up") end
+        print(string.format("Spur at z=%d (%s) met the ground's surface %d up: given up%s; another place.", place.z,
+            sideName(place.side), out + 1, filled and " (the hole filled with dirt)" or ""))
+    elseif why then                  -- (something it won't dig, or couldn't move past: no measure of the rock either)
         spurBad[place.id] = true
         print(string.format("Spur at z=%d (%s) blocked %d out: given up; another place.", place.z,
             sideName(place.side), out + 1))
@@ -6756,13 +6842,13 @@ function fuelSpur(place)
             return math.abs(t.z - place.z) <= R and math.abs(t.x - b.x) <= R and math.abs(t.y - b.y) <= R
         end
         fetchLava(near, lake)
-        fetchTargets(function(t) return t.coal and t.scan == this end, near)
+        fetchTargets(function(t) return t.coal and t.scan == this and underGround(t) end, near)
         -- (the owner) the other ore only while the fuel found pays for the moves: the nearest first, each costing
         -- the way there and back
         local spare = fuelAboard() - before + 2 * out
         local pay = {}
         for _, t in pairs(targets) do
-            if t.scan == this and not t.coal and not opened[key(t)] then pay[#pay + 1] = t end
+            if t.scan == this and not t.coal and not opened[key(t)] and underGround(t) then pay[#pay + 1] = t end
         end
         table.sort(pay, function(a, b)
             local da, db = dist(T.pos, a), dist(T.pos, b)
@@ -6811,7 +6897,7 @@ function fuelSpurs(need, working, just)
             if fuelToGoOn(need) or tries >= 4 then break end
             local s = spurs[place.id]
             local len = (s and s.len or 0) + 2 * R + 1
-            if spurUnseen(spurEnd(place, len)) then
+            if spurUnseen(spurEnd(place, len)) and clearOfGround(place, len) then
                 local expect = spurHunt.n > 0 and spurHunt.found / spurHunt.n or SPUR_FUEL_GUESS
                 local cost = 2 * math.abs(T.pos.z - place.z) + 2 * len + 2 * math.abs(X1 - X0) + 2 * math.abs(Y1 - Y0)
                 if expect <= cost then

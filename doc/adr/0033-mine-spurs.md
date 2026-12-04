@@ -95,6 +95,23 @@ A spur that met water doesn't count in the fuel hunt.
 A spur stopped by something it won't dig (a spawner, say) is given up the same way. It doesn't count in the hunt either,
 since it says nothing about the rock out there.
 
+### The ground (the owner)
+
+Ground level is usually at y 60 to 70, so a spur from the ceiling has a range that depends on the tunnel's depth. On
+the wide strip, the tunnel's top is at y=45, and a spur 17 up ends at y=62. The owner's rules: no holes in the surface;
+dirt put back where one is made; and a surface isn't a cave (look for the grass beside it).
+
+- **Grass and its like say the surface is there:** grass, podzol, mycelium, snow, sand, a tree's leaves or logs. A
+  cave's open air isn't the surface, and neither is dirt underground.
+- **A spur from the ceiling stops short of one** and is given up, as for water. The ground stays whole (sim S19).
+- **Open air over the cell it dug, with grass beside it,** means it opened the ground's top from below. It steps back
+  and puts dirt (else a bulk block) back in the hole (sim S20).
+- **No ore near the ground a scan shows is fetched:** none within 2 blocks of its lowest grass, so the way to it
+  leaves the ground whole.
+- **No ceiling spur where the ground was seen** within a scan's reach over its end.
+- **With the world's y known** (GPS or `--origin`), no spur from the ceiling ends at y=60 or above (sim S21). Without
+  it, the turtle doesn't know its depth, and the stops above are what keep the surface whole.
+
 ### Depth
 
 Deep in the tunnel (past `mine.spurDeep`, 500 blocks from the start), a spur for bulk comes before the trip to the
@@ -199,7 +216,8 @@ blocks of width; that's where they go, so they see real rock too.
    water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
    shell's blocks, a spur begun a few blocks short, a spur short of fuel, the homes' coal before a fuel spur, the
    homes' fuel on the way out from the start) and S14 to S17 (a fuel spur from the ceiling, from the floor, several
-   in a segment with no scans overlapping, none where a shaft's scans saw) and S18 (a hunt that's ahead goes on past
-   a spur that found less than it spent): 0.74.0.
+   in a segment with no scans overlapping, none where a shaft's scans saw), S18 (a hunt that's ahead goes on past
+   a spur that found less than it spent) and S19 to S21 (the ground: stopped short of grass, dirt back in a hole
+   opened, none ending at y=60 or above): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.

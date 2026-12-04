@@ -646,3 +646,76 @@ do
         up ~= nil and up > 0 and coalLeft(-1, 3, 20, 24) <= placed / 4,
         tostring(up) .. " net, " .. coalLeft(-1, 3, 20, 24) .. " of " .. placed .. " coal ore left")
 end
+
+--------------------------------------------------------------------------
+-- 19. (the owner: no holes in the surface) S14's water at both walls, and
+--    over the ceiling the ground: dirt from y=10, grass at y=14, open air
+--    over it; the coal under the floor.  The ceiling's spur digs up
+--    through the dirt and stops short of the grass, which stays whole.
+-- 20. (the owner: a surface isn't a cave; look for the grass beside it)
+--    The same with a stone top at y=12 in the spur's column, grass round
+--    it, open air over: the spur digs the stone, finds open air with
+--    grass beside it, and puts dirt back in the hole.
+-- 21. (the owner: ground level is usually 60 to 70) S14's water at both
+--    walls, the coal under the floor, and --origin putting the tunnel at
+--    y=50: a spur from the ceiling would end at y=69, so none is dug.
+--------------------------------------------------------------------------
+for _, case in ipairs({ { name = "19", grass = true }, { name = "20", opened = true }, { name = "21", origin = true } }) do
+    local kit = stock(8, 0)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    lake(7, 9, -2, 2, 6, 10)
+    lake(-7, -5, -2, 2, 6, 10)
+    if case.grass then
+        for x = -6, 8 do for z = 0, 16 do
+            for y = 10, 13 do set(x, y, z, { name = "minecraft:dirt" }) end
+            set(x, 14, z, { name = "minecraft:grass_block" })
+            for y = 15, 30 do set(x, y, z, false) end
+        end end
+    end
+    if case.opened then
+        for y = 9, 11 do set(1, y, 8, { name = "minecraft:dirt" }) end
+        for _, c in ipairs({ { 0, 8 }, { 2, 8 }, { 1, 7 }, { 1, 9 } }) do
+            set(c[1], 12, c[2], { name = "minecraft:grass_block" })
+        end
+        for x = -6, 8 do for z = 0, 16 do for y = 13, 30 do set(x, y, z, false) end end end
+    end
+    for x = -1, 3 do for y = -24, -20 do for z = 5, 11 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 400, 400, 0
+    WATERY = true
+    settleWater()
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    local argv = { "3", "3", "64", "--spacing", "32", "--no-lights" }
+    if case.origin then argv[#argv + 1] = "--origin"; argv[#argv + 1] = "0,50,0,north" end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run(table.unpack(argv)) end)
+    ONSLEEP = nil
+    WATERY = false
+    local S = "S" .. case.name .. ": "
+    if case.grass then
+        local grass = 0
+        for x = -6, 8 do for z = 0, 16 do
+            local b = get(x, 14, z)
+            if b and b.name == "minecraft:grass_block" then grass = grass + 1 end
+        end end
+        check(S .. "the ceiling's spur stopped short of the grass, the ground whole",
+            logHas("^Spur at z=8 %(ceiling%) met the ground's surface 12 up: given up; another place") and grass == 15 * 17,
+            grass .. " of " .. 15 * 17 .. " grass blocks")
+    elseif case.opened then
+        local b = get(1, 12, 8)
+        check(S .. "the ceiling's spur opened the ground's top: dirt put back in the hole",
+            logHas("^Spur at z=8 %(ceiling%) met the ground's surface %d+ up: given up %(the hole filled with dirt%)")
+            and b ~= nil and b ~= false and b.name == "minecraft:dirt", tostring(b and b.name))
+    else
+        check(S .. "the tunnel at y=50: no spur from the ceiling", logHas("^World origin") and logCount("%(ceiling%)") == 0,
+            logCount("%(ceiling%)") .. " ceiling spurs")
+    end
+    check(S .. "...the floor's spur fetched the coal", logHas("^Spur for fuel at z=8 %(floor%): 17 out, fuel %+"))
+end
