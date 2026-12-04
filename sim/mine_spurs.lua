@@ -1,0 +1,191 @@
+-- sim/mine_spurs.lua
+--
+-- `mine` digging spurs (ADR-0033): tunnels one block wide dug sideways out
+-- of a finished segment.  Short of bulk blocks for a shell in a lake, with
+-- none in the homes or at the start, it digs a spur three high in the dry
+-- segment before the lake rather than going back to the start.  Short of
+-- fuel, with a Geo Scanner, it digs a spur out past what the tunnel's
+-- scans saw, scans a cube no scan has seen and fetches its coal; a spur
+-- that finds less fuel than it spent ends the hunt.  Water met on the way
+-- out is sealed, the spur given up, and another place tried.  These run
+-- with mine.spurDeep=0 (spurs first, as deep in a tunnel).
+local PROJ = ...
+package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
+local Mine = require("mineworld")
+local run = Mine.runner(PROJ)
+local get, set, chestAt = Mine.get, Mine.set, Mine.chestAt
+local setup, stock = Mine.setup, Mine.stock
+local startAt, atStart, jobState = Mine.startAt, Mine.atStart, Mine.jobState
+local check, logHas, leftIn = Mine.check, Mine.logHas, Mine.leftIn
+local settleWater, isWater = Mine.settleWater, Mine.isWater
+local SCANNER = "advancedperipherals:geo_scanner"
+
+local function withSettings(chosen, fn)
+    local defaults = {}
+    settings = { define = function(name, o) defaults[name] = o.default end,
+                 get = function(name) if chosen[name] ~= nil then return chosen[name] end return defaults[name] end,
+                 set = function() end, save = function() end }
+    fn()
+    settings = nil
+end
+
+local function logCount(pat)
+    local n = 0
+    for _, l in ipairs(Mine.log) do if l:find(pat) then n = n + 1 end end
+    return n
+end
+
+-- A body of water sources x0..x1, y0..y1, z0..z1.
+local function lake(x0, x1, y0, y1, z0, z1)
+    for x = x0, x1 do for y = y0, y1 do for z = z0, z1 do
+        set(x, y, z, { name = "minecraft:water", level = 0 })
+    end end end
+end
+
+-- Water in the box x0..x1, y0..y1, z1..z2.
+local function wetIn(x0, x1, y0, y1, z1, z2)
+    local n = 0
+    for x = x0, x1 do for y = y0, y1 do for z = z1, z2 do
+        if isWater(get(x, y, z)) then n = n + 1 end
+    end end end
+    return n
+end
+
+-- Every bulk block out of the tunnel's chests (the start's and the homes'): a sorting system took them.
+local function noBulkAnywhere()
+    for _, c in ipairs(Mine.chests()) do
+        for i, it in pairs(c.inv) do
+            if type(i) == "number" and it.name:find("cobble") then c.inv[i] = nil end
+        end
+    end
+end
+
+--------------------------------------------------------------------------
+-- 1. Bulk blocks from a spur: a 3x3 tunnel 160 long, homes every 32; a
+--    lake from z=100 (home 3's segment, 97..127) on past the end.  As it
+--    first runs short of blocks for the shell, every chest's bulk is taken
+--    away.  It digs a spur three high half way along home 2's segment
+--    (z=80), the dry one before the lake, takes the blocks it digs, fills
+--    the spur's foot, and finishes; it never goes back to the start for them.
+-- 2. The same with water 4 out from the right wall at z=80: that spur is
+--    sealed off and given up, and the next place (the left wall) gives
+--    the blocks.
+--------------------------------------------------------------------------
+for _, case in ipairs({ { name = "1", pocket = false }, { name = "2", pocket = true } }) do
+    setup(stock(8, 256))
+    table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
+    lake(-3, 5, -3, 5, 100, 170)
+    if case.pocket then lake(6, 9, -1, 3, 78, 82) end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, PLACED = 20000, 20000, 0, 0
+    WATERY = true
+    settleWater()
+    ONPRINT = function(line)
+        if line:find("^Out of blocks for the shell") then noBulkAnywhere() end
+    end
+    ONSLEEP = function()           -- (a wait at the start: the run ends there)
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "160", "--spacing", "32", "--no-lights") end)
+    ONPRINT, ONSLEEP = nil, nil
+    WATERY = false
+    local S = "S" .. case.name .. ": "
+    if case.pocket then
+        check(S .. "the spur at z=80 (right wall) met the water: sealed and given up, the place noted",
+            logHas("^Spur at z=80 %(right wall%) met water %d+ out: sealed, and given up")
+            and (Mine.files["mine.spurs"] or ""):find("bad 80 1", 1, true) ~= nil, Mine.files["mine.spurs"])
+        check(S .. "...the left wall's spur gave the blocks", logHas("^Spur for bulk blocks at z=80 %(left wall%): %d+ out, [1-9]%d* bulk"))
+        check(S .. "...no water got into the tunnel by the spur: its foot filled", wetIn(0, 2, 0, 2, 1, 96) == 0
+            and get(3, 0, 80) ~= nil and get(3, 1, 80) ~= nil and get(3, 2, 80) ~= nil,
+            wetIn(0, 2, 0, 2, 1, 96) .. " blocks of water in the tunnel")
+    else
+        check(S .. "out of bulk blocks in the lake: a spur in the dry segment before it (z=80), not a trip to the start",
+            logHas("^Spur for bulk blocks at z=80 %(right wall%): %d+ out, [1-9]%d* bulk blocks")
+            and not logHas("^Out of bulk blocks for the shell at z=%d+: back to the start"),
+            tostring(logCount("^Spur for bulk")) .. " bulk spurs")
+        check(S .. "...dug three high, its foot filled again", get(4, 0, 80) == nil and get(4, 1, 80) == nil
+            and get(4, 2, 80) == nil and get(3, 0, 80) ~= nil and get(3, 1, 80) ~= nil and get(3, 2, 80) ~= nil)
+    end
+    check(S .. "...the tunnel finished, dry, back at the start", jobState() == "done" and atStart()
+        and leftIn(0, 2, 0, 2, 1, 160) == 0 and wetIn(0, 2, 0, 2, 1, 160) == 0,
+        tostring(jobState()) .. ", " .. leftIn(0, 2, 0, 2, 1, 160) .. " left, " .. wetIn(0, 2, 0, 2, 1, 160) .. " water")
+    check(S .. "...never waited at the start", (SLEPT or 0) == 0, tostring(SLEPT) .. " s")
+end
+
+--------------------------------------------------------------------------
+-- 3. Fuel from a spur: a 3x3 tunnel 64 long with a Geo Scanner, homes
+--    every 32, no coal in the kit and little in the tank.  A seam of coal
+--    lies 18 to 22 blocks out from the right wall by the first segment's
+--    middle (z=16), past what the tunnel's scans see.  Short of fuel at
+--    the segment's end, it digs a spur 17 out from z=16, scans there,
+--    fetches the coal, fills the spur's foot and goes on: more fuel than
+--    it spent, and no trip to the start for fuel.
+-- 4. The same with water 5 out from the right wall: given up, and the
+--    seam is fetched from the left wall's spur instead (mirrored).
+-- 5. No coal out there: the spur finds less than it spent, and it hunts no
+--    further (one spur), but goes to the start.
+--------------------------------------------------------------------------
+local function seam(x0, x1)
+    local n = 0
+    for x = x0, x1 do for y = -2, 2 do for z = 13, 19 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }); n = n + 1 end
+    end end end
+    return n
+end
+local function coalLeft(x0, x1)
+    local n = 0
+    for x = x0, x1 do for y = -2, 2 do for z = 13, 19 do
+        local b = get(x, y, z)
+        if b and b.name == "minecraft:coal_ore" then n = n + 1 end
+    end end end
+    return n
+end
+for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "5", none = true } }) do
+    local kit = stock(8, 0)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    local x0, x1 = 20, 24
+    if case.water then
+        lake(7, 9, -2, 2, 14, 18)
+        x0, x1 = -24, -20
+    end
+    local placed = case.none and 0 or seam(x0, x1)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 260, 260, 0
+    WATERY = case.water or false
+    if case.water then settleWater() end
+    ONSLEEP = function()           -- (a wait at the start ends the run; the scanner's cooldown doesn't)
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "64", "--spacing", "32", "--no-lights") end)
+    ONSLEEP = nil
+    WATERY = false
+    local S = "S" .. case.name .. ": "
+    if case.none then
+        check(S .. "a spur with no coal out there: fuel spent, not found, and no more hunting",
+            logCount("^Spur for fuel at") == 1 and logHas("^Spur for fuel at z=16 %(right wall%): 17 out, fuel %-%d+ net"),
+            logCount("^Spur for fuel at") .. " fuel spurs")
+        check(S .. "...then the start, for fuel", logHas("^Low on fuel: back to the start") or logHas("Waiting at the start"))
+    else
+        local wall = case.water and "left" or "right"
+        if case.water then
+            check(S .. "the right wall's spur met water: sealed, given up",
+                logHas("^Spur at z=16 %(right wall%) met water %d+ out: sealed, and given up")
+                and wetIn(0, 2, 0, 2, 1, 64) == 0, wetIn(0, 2, 0, 2, 1, 64) .. " water in the tunnel")
+        end
+        local net = tonumber((table.concat(Mine.log, "\n"):match("Spur for fuel at z=16 %(" .. wall .. " wall%): 17 out, fuel %+(%d+) net")))
+        check(S .. "short of fuel: a spur 17 out from the " .. wall .. " wall at z=16, its coal fetched, more fuel than it spent",
+            net ~= nil and net > 0 and coalLeft(x0, x1) <= placed / 4,
+            tostring(net) .. " fuel net, " .. coalLeft(x0, x1) .. " of " .. placed .. " coal ore left")
+        check(S .. "...no trip to the start for fuel, the tunnel done", not logHas("^Low on fuel: back to the start")
+            and jobState() == "done" and atStart() and leftIn(0, 2, 0, 2, 1, 64) == 0,
+            tostring(jobState()) .. ", " .. leftIn(0, 2, 0, 2, 1, 64) .. " left")
+        local mx = case.water and -1 or 3
+        check(S .. "...the spur's foot filled again", get(mx, 0, 16) ~= nil)
+    end
+end
