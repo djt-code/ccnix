@@ -20,8 +20,9 @@ Past that band, the ore and coal are unseen and unmined.
 
 ## Decision (the owner's)
 
-A **spur** is a tunnel one block wide, dug sideways out of a finished segment, from its right or left wall. It starts
-half way along the segment, clear of the homes' chests.
+A **spur** is a tunnel one block wide, dug out of a finished segment, clear of the homes' chests. A spur for bulk blocks
+goes sideways from the right or left wall, half way along the segment. A spur for fuel goes from any of the tunnel's
+four sides.
 
 ### Spurs for bulk blocks
 
@@ -44,13 +45,22 @@ half way along the segment, clear of the homes' chests.
 
 ### Spurs for fuel
 
-- **When:** the turtle has a Geo Scanner, is short of fuel, and the homes behind can't give it (the owner: the coal in
-  the chests first, a hunt only once it's gone). On a trip for fuel, that's after their fuel, before the start. Deep in
+- **When:** the turtle has a Geo Scanner, is short of fuel, and the homes behind that pay for the walk can't give it
+  (the owner: the coal in the chests first, a hunt only once it's gone; see Depth). On a trip for fuel, that's after their fuel, before the start. Deep in
   the tunnel, it's also at a segment's end, with less than four segments' fuel at hand (aboard and in the home's stock)
   and less than that in the homes behind, while there is still fuel to dig with. A trip forced by low fuel leaves too
   little to dig a spur, so in the sim's first runs none was ever dug from one.
 - **Where:** not in a segment where open water was worked: in the far run's first try, every spur there met water a
   block out.
+- **Which sides (the owner):** all four: the right wall, the left, the ceiling and the floor. A segment may have
+  more than one fuel spur. The places along it are `2 * SCAN_RADIUS + 1` apart, centred in the segment and clear of
+  the homes' chests; a segment 32 long has two, so eight places in all.
+- **No scans overlapping (the owner):** a spur is dug only where the cube its end's scan sees overlaps no other scan's:
+  - the tunnel's band (8 blocks round its cross-section);
+  - a shaft's, down to its bottom (`mine.spurs` records each shaft's depth, so `--resume` knows it);
+  - every earlier fuel spur's end.
+
+  A spur from the floor beside a shaft is skipped, and the next place tried (sim S17).
 - **How:** out past the band the tunnel's scans saw, `2 * SCAN_RADIUS + 1` blocks (17 with the scanner's free radius).
   A scan from its end sees a cube no scan has seen.
 - **What it takes:** the lava the scan shows, with a bucket, and the coal. Then the other ore, while the fuel found so far
@@ -75,7 +85,7 @@ Water met on the way out is sealed, and the spur is given up. It may be ahead, a
 the scans showed it. That place is noted as bad and never used again, and the next place is tried:
 
 - for bulk: ±4 and ±8 blocks along the segment, then the other wall;
-- for fuel: the other wall, then the segments further behind.
+- for fuel: the other sides and places in the segment, then the segments further behind.
 
 A spur that met water doesn't count in the fuel hunt.
 
@@ -89,6 +99,17 @@ start. Nearer the start, the start gives the blocks.
 
 A spur for fuel comes after the homes behind at any depth. At first it came before them deep in the tunnel. On the wide
 strip, the far run then dug a spur at z=9,666 that lost 1,260 fuel, with about 180,000 in the homes' chests behind.
+
+But only the homes behind that pay for the walk come first: a reach of homes whose walk there and back is at most half
+the fuel they hold (`PAY_SHARE` = 2). The order is:
+
+1. the homes behind, as far as they pay;
+2. spurs for fuel;
+3. the homes further back;
+4. the start.
+
+With every home behind first, the lean run walked back to home 20 and to home 4 for about 19,000 fuel each, and the
+walks cost nearly all of it. Its deep spurs for fuel never came.
 
 ### Fuel at the start
 
@@ -128,13 +149,16 @@ In the 0.73.1 far run, a trip to the start for fuel, made while the turtle carri
 in the start's bottom chest. Back at work it stopped for them, then ran dry walking back (#571). The trip for fuel now
 brings them back out (sim S9).
 
-## The sim's limit
+## The sim's strip
 
-The SampleWorld strip is 57 blocks wide: x from −24 to 32, the tunnel at 0 to 5. Past that the sim gives plain rock,
-with no ore and no water. A spur further out than about 26 blocks scans that rock. So in the runs, fuel spurs that
-went out along an old bulk spur (60 or more out) found nothing, and bulk spurs past the edge met no water. In the
-first runs with spurs, every fuel spur scanning inside the strip found more than it spent (3 spurs, +6,498), and every
-one scanning outside it found none (9 spurs, −1,170). The runs understate fuel spurs and flatter bulk spurs.
+The SampleWorld strip was 57 blocks wide: x from −24 to 32, the tunnel at 0 to 5. Past that the sim gave plain rock,
+with no ore and no water. In the first runs with spurs, every fuel spur scanning inside the strip found more than it
+spent (3 spurs, +6,498), and every one scanning outside it found none (9 spurs, −1,170).
+
+So the runs now read a second, wide band at the tunnel's height beside the tall strip: x from −104 to 109, y from
+−12 to 17 (relative to the tunnel's floor). Spurs from the walls see the owner's real rock and water all the way out.
+Spurs from the ceiling and the floor reach past that band's height into the tall strip, which covers only its 57
+blocks of width; that's where they go, so they see real rock too.
 
 ## Consequences
 
@@ -153,6 +177,7 @@ one scanning outside it found none (9 spurs, −1,170). The runs understate fuel
 1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S13: bulk, bulk past water, fuel, fuel past
    water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
    shell's blocks, a spur begun a few blocks short, a spur short of fuel, the homes' coal before a fuel spur, the
-   homes' fuel on the way out from the start): 0.74.0.
+   homes' fuel on the way out from the start) and S14 to S17 (a fuel spur from the ceiling, from the floor, several
+   in a segment with no scans overlapping, none where a shaft's scans saw): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.

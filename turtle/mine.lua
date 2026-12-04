@@ -111,19 +111,24 @@
 --    behind keep (their stocks and stashes), the nearest first, and
 --    carries on; the next trip out from the start puts it back.
 --  * Spurs (`sysctl mine.spurs=false` digs none): a spur is a tunnel one
---    block wide dug sideways out of a finished segment, half way along.
---    Out of bulk blocks for a shell in open water, it digs one three high
---    in the dry segment before the water, for the rock.  Short of fuel,
---    with a Geo Scanner, it digs one out past what the tunnel's scans saw
---    (17 blocks), scans the cube there no scan has seen, and fetches its
---    coal (and lava, with a bucket); once a spur finds less fuel than it
---    spent, it hunts no further till the tunnel is 8 segments on, in
---    fresh rock.  Deep in the tunnel, with the homes behind out of fuel,
---    it hunts while less than 4 segments' fuel is at hand.  Water met on the way out is sealed and
---    the spur given up for another place.  Deep in the tunnel (past
+--    block wide dug out of a finished segment.  Out of bulk blocks for a
+--    shell in open water, it digs one three high sideways from a wall,
+--    half way along the dry segment before the water, for the rock.
+--    Short of fuel, with a Geo Scanner, it digs one out past what the
+--    tunnel's scans saw (17 blocks), from either wall, the ceiling or the
+--    floor, and from as many places along a segment as fit with no two
+--    scans overlapping (nor a shaft's); it scans the cube there no scan
+--    has seen, and fetches its coal (and lava, with a bucket).  Once a
+--    spur finds less fuel than it spent, it hunts no further till the
+--    tunnel is 8 segments on, in fresh rock.  Deep in the tunnel, with
+--    the homes behind out of fuel, it hunts while less than 4 segments'
+--    fuel is at hand.  Water met on the way out is sealed and the spur
+--    given up for another place.  Deep in the tunnel (past
 --    `mine.spurDeep`, 500 blocks) a spur for bulk blocks comes before the
---    start; nearer the start, the start gives them.  A spur for fuel comes
---    only once the homes behind have none to give, at any depth.
+--    start; nearer the start, the start gives them.  Short of fuel, it
+--    takes the homes behind first, as far back as their fuel is worth the
+--    walk (twice the walk there and back), then spurs, then the homes
+--    further back, then the start.
 --  * Out of chests for the next home, or of fuel with none in the homes
 --    behind either: it goes back to the
 --    start (hauling on the way, and taking fuel from the homes it passes),
