@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.73.1
+-- ADR-0032 Part 4: past z=9,935 a haul's walk out and back is more than the tank's 20,000; fuelAtStart wanted it all in the tank, and the turtle would have waited at the start for ever with fuel in the chest.
+mine's walks longer than the tank holds carry the rest of their fuel as fuel items, burnt as the tank runs down: at the start, on the walk back, and for hauls, fetching what was left, and resumes.
+T.refuelTo ends at the tank's limit (refuel says true with a full tank and burns nothing, as the game's does).
 == 0.73.0
 -- ADR-0032 Part 3, the sim of the owner's world: a trip for room out of a fetch walked the whole way from deposit to deposit back, and out along it again (about 590 moves a trip from a shaft, against 160 from the shaft alone).  400 blocks: 78,080 moves to 63,352; 1,950 blocks: 482,244 to 409,514, the same valuables delivered.
 mine, fetching ore and nearly full between two deposits, winds its way back first (sealing as a step back does) and makes the trip home from the foot of it, the shaft or the tunnel; then on to the next deposit from there (sysctl mine.windBack=false: from where it stands, as before).
