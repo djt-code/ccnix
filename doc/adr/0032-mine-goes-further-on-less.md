@@ -161,10 +161,10 @@ The ore drops a turtle can pack:
 
 ## Action items
 
-1. [ ] Part 1: thrift (sims mine_thrift, mine_homes, mine_tunnel).
-2. [ ] Part 2: packing, with D6 (`mine.unpack` off) and D7 (packs found by trying the craft, never amethyst) (sim
-   mine_pack).
-3. [ ] Part 3: wound-back trips (sim mine_tunnel).
-4. [ ] Part 4: walks past the tank (sim mine_hauls).
-5. [ ] In-game checks: packing and unpacking at a home and the start, the lava fetch, a haul past z=9,935 (or a
-   smaller tank).
+1. [x] Part 1: thrift (sims mine_thrift, mine_homes, mine_tunnel): 0.71.0, #557.
+2. [x] Part 2: packing, with D6 (`mine.unpack` off) and D7 (packs found by trying the craft, never amethyst) (sim
+   mine_pack): 0.72.0, #559.
+3. [x] Part 3: wound-back trips (sim mine_tunnel): 0.73.0, #560.
+4. [x] Part 4: walks past the tank (sim mine_hauls): 0.73.1, #562.
+5. [x] In-game checks filed: #563, with #564 (thrift), #565 (packing), #566 (a modded ore's block) and #567 (wound-back
+   trips). A haul past z=9,935 is the sims' alone.
