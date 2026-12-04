@@ -51,10 +51,11 @@ local function wetIn(x0, x1, y0, y1, z1, z2)
     return n
 end
 
--- Every bulk block out of the tunnel's chests (the start's and the homes'): a sorting system took them.
-local function noBulkAnywhere()
+-- Every bulk block out of the tunnel's chests (the start's and the homes'): a sorting system took them.  `keepStart`:
+-- the start's stay.
+local function noBulkAnywhere(keepStart)
     for _, c in ipairs(Mine.chests()) do
-        for i, it in pairs(c.inv) do
+        for i, it in pairs(keepStart and c.z == 0 and {} or c.inv) do
             if type(i) == "number" and it.name:find("cobble") then c.inv[i] = nil end
         end
     end
@@ -70,8 +71,11 @@ end
 -- 2. The same with water 4 out from the right wall at z=80: that spur is
 --    sealed off and given up, and the next place (the left wall) gives
 --    the blocks.
+-- 6. The same as 1, with the start's bulk chest still full: the spur comes
+--    before the walk back past the dry segment (the SampleWorld sim: a walk
+--    back 2,000 blocks through empty homes burnt the fuel the spur needed).
 --------------------------------------------------------------------------
-for _, case in ipairs({ { name = "1", pocket = false }, { name = "2", pocket = true } }) do
+for _, case in ipairs({ { name = "1", pocket = false }, { name = "2", pocket = true }, { name = "6", keepStart = true } }) do
     setup(stock(8, 256))
     table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
     lake(-3, 5, -3, 5, 100, 170)
@@ -81,7 +85,7 @@ for _, case in ipairs({ { name = "1", pocket = false }, { name = "2", pocket = t
     WATERY = true
     settleWater()
     ONPRINT = function(line)
-        if line:find("^Out of blocks for the shell") then noBulkAnywhere() end
+        if line:find("^Out of blocks for the shell") then noBulkAnywhere(case.keepStart) end
     end
     ONSLEEP = function()           -- (a wait at the start: the run ends there)
         ONSLEEP = nil
@@ -105,6 +109,10 @@ for _, case in ipairs({ { name = "1", pocket = false }, { name = "2", pocket = t
             logHas("^Spur for bulk blocks at z=80 %(right wall%): %d+ out, [1-9]%d* bulk blocks")
             and not logHas("^Out of bulk blocks for the shell at z=%d+: back to the start"),
             tostring(logCount("^Spur for bulk")) .. " bulk spurs")
+        if case.keepStart then
+            check(S .. "...before the walk back to the start's bulk chest, past the dry segment",
+                not logHas("^Took %d+ bulk blocks from home 0"))
+        end
         check(S .. "...dug three high, its foot filled again", get(4, 0, 80) == nil and get(4, 1, 80) == nil
             and get(4, 2, 80) == nil and get(3, 0, 80) ~= nil and get(3, 1, 80) ~= nil and get(3, 2, 80) ~= nil)
     end

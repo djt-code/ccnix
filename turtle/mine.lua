@@ -2932,13 +2932,14 @@ end
 -- Take a load from the homes behind, the nearest first, and come back.
 -- Found none anywhere: fillerDry, so filling the floor doesn't send it
 -- looking again for every hole (till it next unloads).
+-- `downTo`: no further back than home `downTo` (a spur comes before the homes past it).
 fillerWant = nil     -- (open water) how many it needs: fetched from behind if the home is short
-function fillerFromBehind()
+function fillerFromBehind(downTo)
     local function isFiller(n) return FILLER[n] end
     local want = fillerWant or 1
     if T.countItem(isFiller) >= want then return end
     local working = home
-    for k = working.k - 1, 0, -1 do
+    for k = working.k - 1, downTo or 0, -1 do
         if not fuelToGoOn(2 * (working.z - homeAt(k).z)) then break end
         home = homeAt(k)
         if not tunnelHome() then break end
@@ -3326,14 +3327,20 @@ function trip(why)
     local spot = here()
     if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
     unloadOrStop()
-    fillerFromBehind()
     -- (the sim, 2026-12-04: a lake at z=8,640 stopped the job asking for 36 cobblestone the start's bottom chest held,
     -- 8,640 blocks back, beyond what the tank could walk to and back) short of the bulk blocks for the shell, with none
     -- in the homes behind it could reach: back to the start for them, as for chests (waiting there for some if none)
     -- (ADR-0033) deep in the tunnel (or with no waiting at the start), a spur for them first, from the dry segment
-    -- before the lake
+    -- before the lake: the homes behind only as far back as that, then the spur, then the homes past it.  (The
+    -- SampleWorld sim: in a lake 2,000 blocks of homes behind had no bulk left, and the walk to look burnt the fuel
+    -- a spur needed.)
     local function fillerShort() return fillerWant and T.countItem(isFiller) < math.min(fillerWant, 64) end
-    if fillerShort() and (deepAt(home) or not waitSupplies) then bulkSpurs(fillerWant, home) end
+    local spurFirst = fillerWant and spursOn and (deepAt(home) or not waitSupplies)
+    fillerFromBehind(spurFirst and nearestDrySegment(home) or nil)
+    if fillerShort() and spurFirst then
+        bulkSpurs(fillerWant, home)
+        if fillerShort() then fillerFromBehind() end
+    end
     if fillerShort() and waitSupplies then
         viaStart(string.format("Out of bulk blocks for the shell at z=%d", back.z), { filler = fillerWant })
     end
@@ -6050,9 +6057,12 @@ function mineSegment(z1, z2, from)
     if hasScanner then survey(z1, z2) end
     fetchTargets()                         -- the scanner's ore further out
     if hasScanner and SHAFT_DEPTH > 0 then digShaft(z1, z2) end
-    -- (ADR-0033) deep in the tunnel and short of the next segment's fuel: a spur for it before a trip is forced
-    if hasScanner and spursOn and deepAt(home) and not fuelToGoOn(fuelGoal) then
-        fuelSpurs(fuelGoal, home, { k = home.k, z1 = z1, z2 = z2 })
+    -- (ADR-0033) deep in the tunnel with less than SPUR_FUEL_AHEAD segments' fuel at hand: spurs for it while
+    -- there's fuel to dig them (the SampleWorld sim: waiting for a trip to force it, there never was; the homes
+    -- behind gave it, 2,500 blocks back)
+    local ahead = SPUR_FUEL_AHEAD * fuelGoal
+    if hasScanner and spursOn and deepAt(home) and fuelAtHand(home) < home.z + T.cfg.fuelMargin + ahead then
+        fuelSpurs(ahead, home, { k = home.k, z1 = z1, z2 = z2 })
     end
     relight()                              -- what veins knocked off
     -- water got in while it dug (walls aren't looked at till the survey):
@@ -6279,6 +6289,7 @@ end
 -- either.  Nearer the start, the homes behind and the start come first, a spur for fuel only before the start.
 SPUR_BULK_MAX = 64   -- steps out for bulk blocks at most
 SPUR_FUEL_GUESS = 1600   -- fuel a hunt expects from a spur till one has been measured (20 coal)
+SPUR_FUEL_AHEAD = 4      -- deep in the tunnel, segments' fuel (fuelGoal) kept at hand by spurs
 SPURS_FILE = T.dataPath("mine.spurs")
 spurs, spurBad, wetSeg = {}, {}, {}     -- "z side" -> { len, kind }; "z side" -> true; home k -> true (open water)
 spurHunt = { n = 0, found = 0 }          -- the fuel hunts' spurs: how many, and the fuel they found (net of the walk)
@@ -6319,6 +6330,14 @@ end
 
 -- Is the start more than mine.spurDeep blocks back from home h?
 function deepAt(h) return h.z >= spurDeep end
+
+-- The nearest segment behind home `working` no open water was worked in (its home's number), or 0.
+function nearestDrySegment(working)
+    for k = working.k - 1, 0, -1 do
+        if not wetSeg[k] then return k end
+    end
+    return 0
+end
 
 -- The segments behind home `working` (finished: dug from wall to wall), the nearest first: { k, z1, z2 } each.
 function segmentsBehind(working)
@@ -6515,6 +6534,12 @@ end
 
 -- The fuel aboard: the tank and the fuel items.
 function fuelAboard() return T.totalFuelAvailable() end
+
+-- The fuel at hand at home h: aboard, and in the home's own stock by the ledger.
+function fuelAtHand(h)
+    local has = useLedger and ledgerHas(h.k)
+    return fuelAboard() + (has and not has.gone and has.fuelWorth or 0)
+end
 
 -- Is the cube a scan from p would see clear of every scan a spur took before (more than 2 * SCAN_RADIUS from each)?
 function spurUnseen(p)
