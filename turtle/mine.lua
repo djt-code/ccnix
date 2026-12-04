@@ -2878,6 +2878,14 @@ function takeWetStore(h, out)
     -- (on the walk back the valuables of the homes still to come want the slots: three free, as takeBack asks)
     if T.freeSlots() < (out and 1 or 3) then return false end
     local function isFiller(n) return FILLER[n] end
+    -- (ADR-0034) working at the wet front: its filler goes on to the depot there, in the room the way out leaves; so
+    -- not on the walk back (its slots are the valuables'), where it would be thrown away
+    local front = wetFront(wetFrom)
+    if front and not out then
+        for name in pairs(chestCounts(h.bulk)) do
+            if FILLER[name] then return false end
+        end
+    end
     local d, facing = T.sideDir(h.bulk), T.dir
     T.face(2)                              -- (thrown back along the tunnel, as throwAway does)
     local emptied = false
@@ -2897,7 +2905,8 @@ function takeWetStore(h, out)
             local it = got > 0 and turtle.getItemDetail(s, true)
             if it and isBulk(it) then
                 -- filler it's short of stays aboard, while that leaves a slot to work through
-                local keep = FILLER[it.name] and T.countItem(isFiller) - got < FILLER_KEEP and T.freeSlots() >= 2
+                local keep = FILLER[it.name] and (front and out and T.freeSlots() >= UNLOAD_ROOM
+                    or T.countItem(isFiller) - got < FILLER_KEEP and T.freeSlots() >= 2)
                 if not keep then
                     turtle.select(s)
                     turtle.drop(got)
@@ -2954,11 +2963,13 @@ function fillerFromBehind(downTo)
     local want = fillerWant or 1
     if T.countItem(isFiller) >= want then return end
     local working = home
+    -- (ADR-0034) at the wet front, a full load from each home it walks to: the rest waits in the working home's chest
+    local load = wetFront(working.k) and math.huge or fillerKeep
     for k = working.k - 1, downTo or 0, -1 do
         if not fuelToGoOn(2 * (working.z - homeAt(k).z)) then break end
         home = homeAt(k)
         if not tunnelHome() then break end
-        restockSet(home.bulk, FILLER, fillerKeep, UNLOAD_ROOM)
+        restockSet(home.bulk, FILLER, load, UNLOAD_ROOM)
         if T.countItem(isFiller) >= want then
             print(string.format("Took %d bulk blocks from home %d.", T.countItem(isFiller), k))
             break
@@ -3417,7 +3428,7 @@ function trip(why)
     local spurFirst = fillerWant and spursOn and (deepAt(home) or not waitSupplies)
     fillerFromBehind(spurFirst and nearestDrySegment(home) or nil)
     if fillerShort() and spurFirst then
-        bulkSpurs(fillerWant, home)
+        bulkSpurs(fillerLoad(fillerWant, home.k), home)
         -- (the SampleWorld sim: 6 fuel short of the spur's walk, it walked 18,000 blocks to the start for the blocks,
         -- with fuel in the homes behind) the fuel from the homes behind, and the spur again
         -- (and a lake's run of segments: the nearest with a place left, 750 blocks further back than the nearest dry)
@@ -3429,7 +3440,7 @@ function trip(why)
             -- for 10,000 of walking) the fuel as a trip for fuel takes it: the homes behind that pay, then spurs
             if not fuelToGoOn(spurFuel) then
                 if fuelInTunnel(spurFuel, working) then
-                    bulkSpurs(fillerWant, home)
+                    bulkSpurs(fillerLoad(fillerWant, home.k), home)
                 elseif home ~= working then
                     home = working
                     if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
@@ -6459,6 +6470,34 @@ function noteWetSegment(k)
     if not wetSeg[k] then wetSeg[k] = true; saveSpurs() end
 end
 
+-- (ADR-0034, the owner: extra bulk and fuel always brought into chests and stored near the waterlogged sections being
+-- worked)  The wet front: open water worked in home k's segment or in one of the bulkEvery() - 1 before it (about 128
+-- blocks).  There the working home is a depot: its bulk chest (a wet store, see wetStore) holds the shell's blocks,
+-- fetched a full load at a time (fillerLoad), and its valuables chest the fuel of a leading home (LEAD_FUEL), topped
+-- up on every walk out from the start (depotShort).  (The traced far bench of 0.74.0, 7,500 to 10,200: 873 trips for
+-- the shell's blocks, most to homes behind that had none, while the wet stores behind were taken back and their bulk
+-- thrown away; and walks of 3,000 to 9,000 blocks back for 12,000 to 17,000 fuel, half of it burnt on the way.)
+function wetFront(k)
+    if not k or k < 1 then return false end
+    for i = k, math.max(1, k - bulkEvery() + 1), -1 do
+        if wetSeg[i] then return true end
+    end
+    return false
+end
+-- The filler a fetch for the shell takes, working from home k: at the wet front a full load (every slot but
+-- UNLOAD_ROOM), what's over the wall's need going in the working home's bulk chest at the next unload; else `want`.
+function fillerLoad(want, k)
+    if not wetFront(k) then return want end
+    return math.max(want or 0, T.countItem(isFiller) + math.max(0, T.freeSlots() - UNLOAD_ROOM) * 64)
+end
+-- The fuel the depot at home `working` is short of (in fuel), by the ledger: carried out from the start for it.
+function depotShort(working)
+    if not (useLedger and wetFront(working.k)) then return 0 end
+    local has = ledgerHas(working.k)
+    local worth = has and not has.gone and has.fuelWorth or 0
+    return math.max(0, LEAD_FUEL - worth)
+end
+
 -- Is the start more than mine.spurDeep blocks back from home h?
 function deepAt(h) return h.z >= spurDeep end
 
@@ -7554,6 +7593,15 @@ function fuelAtStart(need, why, upTo)
                 T.totalFuelAvailable()))
             return
         end
+        -- (ADR-0034) the depot at the wet front pays for the way back from it, once the turtle is there
+        local has = upTo and wetFront(upTo) and ledgerHas(upTo)
+        local depot = has and not has.gone and has.fuelWorth or 0
+        local out = upTo and T.totalFuelAvailable() + fuelBehind(upTo, T.totalFuelAvailable())
+        if depot > 0 and out >= homeAt(upTo).z + T.cfg.fuelMargin + FUEL_WORK and out + depot >= need then
+            print(string.format("%s: it needs %d fuel and has %d; the rest from the homes on the way out and the depot at"
+                .. " home %d.", why, need, T.totalFuelAvailable(), upTo))
+            return
+        end
         waitOrStop(string.format("%s: it needs %d fuel and has %d; put fuel in the start's top chest.", why, need,
             T.totalFuelAvailable()), told)
         told = true
@@ -7663,6 +7711,9 @@ end
 -- hauls have emptied (their fuel stock comes along, not put back).
 function refillStocks(upTo, filler, fuelNeed)
     local short = 0
+    -- (ADR-0034) out to the wet front: the bulk the stores on the way can spare, to the depot there, in the room the
+    -- supplies leave
+    local front = not bulkHaul and wetFront(upTo)
     for k = 1, upTo - 1 do
         local h = homeAt(k)
         local tookFuel = fuelOnTheWay(k, fuelNeed)
@@ -7670,7 +7721,10 @@ function refillStocks(upTo, filler, fuelNeed)
         if filler and hasBulkStore(k) and T.countItem(isFiller) < filler then
             alongAxis("z", h.z)
             T.face(h.face)
-            if containerOn(h.bulk) then restockSet(h.bulk, FILLER, filler, ROOM) end
+            if containerOn(h.bulk) then restockSet(h.bulk, FILLER, front and math.huge or filler, front and UNLOAD_ROOM or ROOM) end
+        elseif front and hasBulkStore(k) and T.freeSlots() > UNLOAD_ROOM then
+            alongAxis("z", h.z)
+            if containerOn(h.bulk) then restockSet(h.bulk, FILLER, math.huge, UNLOAD_ROOM) end
         end
         local back, wetOne = emptiedChest(k, upTo), wetBehind(k, upTo)
         if wetOne then
@@ -7920,16 +7974,17 @@ function viaStart(why, need)
     home = homeAt(0)
     -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead); and what the tank
     -- couldn't hold of the way out and back
+    -- (ADR-0034) and what the depot at the wet front is short of: left there with the rest (leaveSupplies)
     takeSupplies(ROOM + 2, function()
         return math.max(0, fuelToCarry(working) - (packOn and fuelAhead(working.k) or 0)) + stashShort(working.k)
-            + math.max(0, outAndBack - turtle.getFuelLevel())
+            + math.max(0, outAndBack - turtle.getFuelLevel()) + depotShort(working)
     end)
     takeKit()
     -- a few bulk blocks along, to fill the wall where a chest comes out (the walk back left its own at the homes)
     if behind + maybe > 0 and T.countItem(function(n) return FILLER[n] end) == 0 then
         restockSet(home.bulk, FILLER, 16, 1)
     end
-    if need.filler then restockSet("bottom", FILLER, need.filler, ROOM) end
+    if need.filler then restockSet("bottom", FILLER, fillerLoad(need.filler, working.k), ROOM) end
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     local chestsWere = T.countItem(function(n) return CHEST_ITEMS[n] end)
     refillStocks(working.k, need.filler, outAndBack)
