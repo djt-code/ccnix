@@ -74,10 +74,13 @@ Each fuel spur's net is counted, less the walk to and from it: the fuel found ag
 
 - **The next spur is dug only while it can pay.** The hunt's average so far must beat the spur's cost (1,600 before the
   first spur is measured).
-- **The hunt ends** once a spur finds less than it spent.
-- **Fresh rock:** 8 segments on from such a spur, the measure starts again, one spur at a time. In the sim's first lean
-  run, one spur that found 56 less than it spent, at z=6,498, ended the hunting for the rest of the run. So the most
-  that spurs that find nothing can cost is one spur per 8 segments.
+- **The hunt ends** once its spurs together have found less than they spent. At first one spur that found less ended
+  it. The far walk back then came next, and on the wide strip that walk was 5,000 blocks for 15,000 fuel, 10,000 of it
+  burnt on the way. A spur that loses a few hundred is the cheaper risk (the owner: a spur near at hand before the
+  long walk back).
+- **Fresh rock:** 8 segments on from a spur that found less than it spent, the measure starts again, one spur at a
+  time. In the sim's first lean run, one spur that found 56 less than it spent, at z=6,498, ended the hunting for the
+  rest of the run. So the most that spurs that find nothing can cost is one spur per 8 segments.
 
 ### Water
 
@@ -134,14 +137,32 @@ These were taken without the owner's word, and are theirs to change:
 - **D1: `mine.spurDeep` = 500.** Below that, a walk to the start is cheaper than a spur. 0 makes spurs always come
   first. The sims run with 0.
 - **D2: bulk spurs three high.** A 1x1 spur digs a third as much rock for each step, and leaves less open.
-- **D3: at most 64 steps out for bulk.** That's 192 blocks, three stacks.
+- **D3: 64 steps out for bulk, or as far as the room allows.** That's 192 blocks, three stacks, more than the wall at
+  hand wants. In a lake, each wall asks for a few blocks; a spur that dug just those (on the wide strip, 2 out for
+  3 blocks) sent the next wall 900 blocks back to the next spur.
 - **D4: the side cells are checked only by scans and the looks up and down.** The turtle doesn't turn to look at the
   spur's walls. Water beside a spur, unscanned, stays in the rock, since the spur's wall is left standing.
 - **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand,** once the homes behind hold less than
   that. Fewer means hunts less often but each one more pressed; more means hunts sooner. "None at all in the homes"
   was tried: every home keeps a stock of 8 coal, so the hunt never began, and sim S8 waited at the start for fuel.
-- **D6: fresh rock 8 segments on.** That's how often a spur that finds nothing may be risked once one has. Never would
-  keep the owner's rule over the whole run, but one spur that found nothing would end the hunting for good.
+- **D6: fresh rock 8 segments on.** That's how often a spur that finds nothing may be risked once the hunt as a whole
+  has found less than it spent. Never would keep the owner's rule over the whole run, but one bad stretch of rock
+  would end the hunting for good.
+
+## The homes' fuel stock (the owner asked: does it help?)
+
+Every home keeps 8 coal (a stash 64), from ADR-0031. The owner asked whether it helps, as a first attempt at the
+fuel. On the wide strip, the same code with and without it (and the take-back fixed for a stock of 0):
+
+| Run | Reached | Delivered |
+|---|---|---|
+| far, with the stock | z=10,008 | 69,028 |
+| far, none | z=9,288 | 64,456 |
+| lean, with the stock | z=9,288 | 63,506 |
+| lean, none | z=8,496 | 59,069 |
+
+It helps. The stocks are fuel spread along the tunnel, and the walks back out and the fetches from the homes behind
+take it as they pass. So it stays.
 
 ## A fix found on the way
 
@@ -178,6 +199,7 @@ blocks of width; that's where they go, so they see real rock too.
    water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
    shell's blocks, a spur begun a few blocks short, a spur short of fuel, the homes' coal before a fuel spur, the
    homes' fuel on the way out from the start) and S14 to S17 (a fuel spur from the ceiling, from the floor, several
-   in a segment with no scans overlapping, none where a shaft's scans saw): 0.74.0.
+   in a segment with no scans overlapping, none where a shaft's scans saw) and S18 (a hunt that's ahead goes on past
+   a spur that found less than it spent): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.

@@ -118,9 +118,9 @@
 --    tunnel's scans saw (17 blocks), from either wall, the ceiling or the
 --    floor, and from as many places along a segment as fit with no two
 --    scans overlapping (nor a shaft's); it scans the cube there no scan
---    has seen, and fetches its coal (and lava, with a bucket).  Once a
---    spur finds less fuel than it spent, it hunts no further till the
---    tunnel is 8 segments on, in fresh rock.  Deep in the tunnel, with
+--    has seen, and fetches its coal (and lava, with a bucket).  Once its
+--    spurs together have found less fuel than they spent, it hunts no
+--    further till the tunnel is 8 segments on, in fresh rock.  Deep in the tunnel, with
 --    the homes behind out of fuel, it hunts while less than 4 segments'
 --    fuel is at hand.  Water met on the way out is sealed and the spur
 --    given up for another place.  Deep in the tunnel (past
@@ -6792,8 +6792,8 @@ function fuelSpur(place)
     return net, why
 end
 
--- Fuel from spurs (see above), till there's `need` more than the way to the start, or a spur finds less than it
--- spent.  From the segments behind home `working` (and, `just` = { k, z1, z2 }, the one just finished), the nearest
+-- Fuel from spurs (see above), till there's `need` more than the way to the start, or the hunt's spurs together
+-- found less than they spent.  From the segments behind home `working` (and, `just` = { k, z1, z2 }, the one just finished), the nearest
 -- first, each where a spur's expected fuel pays for the walk to it and the spur.  The turtle ends at `working` (or
 -- where it was, with `just`).  True with the fuel to go on.
 function fuelSpurs(need, working, just)
@@ -6828,8 +6828,12 @@ function fuelSpurs(need, working, just)
                     if not why then
                         net = net - 2 * math.abs(T.pos.z - working.z)
                         spurHunt.n, spurHunt.found = spurHunt.n + 1, spurHunt.found + net
-                        if net <= 0 then              -- (it found less than it spent: no more hunting here)
-                            tries, spurHunt.dudZ = 4, working.z
+                        -- (it found less than it spent) the rock here is tried afresh SPUR_RETRY segments on; the
+                        -- hunt ends here only once all its spurs together found less than they spent (the owner: a
+                        -- spur near at hand before a walk of 5,000 blocks back, which one spur's loss used to bring)
+                        if net <= 0 then
+                            spurHunt.dudZ = working.z
+                            if spurHunt.found <= 0 then tries = 4 end
                         end
                     end
                 end

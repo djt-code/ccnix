@@ -5,8 +5,8 @@
 -- none in the homes or at the start, it digs a spur three high in the dry
 -- segment before the lake rather than going back to the start.  Short of
 -- fuel, with a Geo Scanner, it digs a spur out past what the tunnel's
--- scans saw, scans a cube no scan has seen and fetches its coal; a spur
--- that finds less fuel than it spent ends the hunt.  Water met on the way
+-- scans saw, scans a cube no scan has seen and fetches its coal; once its
+-- spurs together found less fuel than they spent, the hunt ends.  Water met on the way
 -- out is sealed, the spur given up, and another place tried.  These run
 -- with mine.spurDeep=0 (spurs first, as deep in a tunnel).
 local PROJ = ...
@@ -609,4 +609,40 @@ do
     check("S17: shafts on: no spur from the floor, where a shaft's scans saw",
         logHas("^Shaft at z=") and logHas("%(ceiling%) met water") and logCount("%(floor%)") == 0,
         logCount("%(floor%)") .. " floor spurs")
+end
+
+--------------------------------------------------------------------------
+-- 18. (the owner: a spur near at hand before a walk far back) One spur
+--    that found less than it spent doesn't end a hunt that's ahead: a
+--    3x3 tunnel 64 long with a Geo Scanner, a little coal out from the
+--    right wall at z=8 (more than that spur spends), none out from the
+--    left, a seam over the ceiling.  The left wall's spur loses, the
+--    hunt is still ahead, and the ceiling's spur is dug and fetches the
+--    seam.
+--------------------------------------------------------------------------
+do
+    local kit = stock(8, 0)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    for x = 21, 22 do for y = -1, 1 do for z = 7, 8 do set(x, y, z, { name = "minecraft:coal_ore" }) end end end
+    local placed = seam(-1, 3, 20, 24)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 260, 260, 0
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "64", "--spacing", "32", "--no-lights") end)
+    ONSLEEP = nil
+    local function net(side)
+        return tonumber((table.concat(Mine.log, "\n"):match("Spur for fuel at z=8 %(" .. side .. "%): 17 out, fuel ([%+%-]%d+) net")))
+    end
+    local right, left, up = net("right wall"), net("left wall"), net("ceiling")
+    check("S18: a spur that found more than it spent, then one that found less",
+        right ~= nil and right > 0 and left ~= nil and left <= 0, tostring(right) .. ", " .. tostring(left))
+    check("S18: ...the hunt still ahead: the ceiling's spur next, its seam fetched",
+        up ~= nil and up > 0 and coalLeft(-1, 3, 20, 24) <= placed / 4,
+        tostring(up) .. " net, " .. coalLeft(-1, 3, 20, 24) .. " of " .. placed .. " coal ore left")
 end
