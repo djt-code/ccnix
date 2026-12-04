@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.73.0
+-- ADR-0032 Part 3, the sim of the owner's world: a trip for room out of a fetch walked the whole way from deposit to deposit back, and out along it again (about 590 moves a trip from a shaft, against 160 from the shaft alone).  400 blocks: 78,080 moves to 63,352; 1,950 blocks: 482,244 to 409,514, the same valuables delivered.
+mine, fetching ore and nearly full between two deposits, winds its way back first (sealing as a step back does) and makes the trip home from the foot of it, the shaft or the tunnel; then on to the next deposit from there (sysctl mine.windBack=false: from where it stands, as before).
 == 0.72.0
 -- ADR-0032 Part 2 (packing), from the SampleWorld sim: hauls carried loose raw ore, many walks back for a few slots of value.  The owner (D6, D7): blocks stay packed at the start (sorting systems and smelters unpack them; a ninth of the chest space); every ore's drop packs 3x3, modded ones too; never amethyst (its block doesn't craft back).
 mine packs for the haul (sysctl mine.pack, on): the valuables go forward with the supplies to the newest home, where every nine of an ore's drop (raw metals, diamonds, emeralds, lapis, redstone) and the spare coal are crafted into blocks at a work chest over the home, and a load of whole stacks goes to the start as soon as the home holds one (mine.packLoad). The blocks go in the start's top chest as blocks (sysctl mine.unpack=true crafts them back first). mine.pack=fuel packs only the coal; mine.pack=false nothing.
