@@ -7240,9 +7240,15 @@ function takeBack(h, out)
     if grown[h.k] and type(grown[h.k].val) == "number" then return false end
     if isStash(h.k) then return false end             -- (ADR-0031) a fuel stash stays
     local counts, worth, big = chestCounts("front"), 0, 0
+    -- (the lean bench of 0.74.0: a cobblestone or two in the valuables chests of homes with no bulk chest to put them
+    -- in (bulkOutOfValuables), which the ledger counts as nothing, so the way out was promised chests it refused, a
+    -- hundred times, and the run waited at the start one chest short)  Bulk comes aboard with the fuel: filler.
     for name, n in pairs(counts) do
-        if not T.fuel[name] then return false end
-        worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
+        if T.fuel[name] then
+            worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
+        elseif not isBulk({ name = name }) or isSupply(name) then
+            return false
+        end
     end
     local slots = 3
     if out then
