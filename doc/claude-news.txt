@@ -5,6 +5,7 @@ When a turtle's ccnix is updated, claude tells the model, with its first goal, t
 == 0.74.0
 -- ADR-0033, the owner's design: in the SampleWorld sim a lake at z=9,212 had used every bulk block in the homes, and the walks to the start for more (about 18,500 fuel each) burnt the coal it had brought back; it waited at the start for fuel at z=9,252.
 mine digs spurs: tunnels one block wide sideways out of a finished segment. Out of bulk blocks for a shell in open water, a spur three high in the dry segment before the water gives the rock; short of fuel, with a Geo Scanner, a spur 17 out (past what the tunnel's scans saw) scans an unseen cube and fetches its coal and lava, and the hunt stops once a spur finds less fuel than it spent (8 segments on, it tries fresh rock again). Water met on the way out is sealed and the spur given up for another place. Deep in the tunnel (sysctl mine.spurDeep, 500) a spur comes before the walk to the start; sysctl mine.spurs=false digs none.
+mine, short of the fuel for a spur for bulk blocks, takes fuel from the homes behind first, then digs it (not the walk to the start).
 mine, going to the start for fuel while it carries bulk blocks for a shell, brings them back out (they stayed in the start's bottom chest, and it stopped for them back at work).
 == 0.73.1
 -- ADR-0032 Part 4: past z=9,935 a haul's walk out and back is more than the tank's 20,000; fuelAtStart wanted it all in the tank, and the turtle would have waited at the start for ever with fuel in the chest.

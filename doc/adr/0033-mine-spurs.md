@@ -31,8 +31,13 @@ half way along the segment, clear of the homes' chests.
 - **Before the long walk back:** deep in the tunnel, the homes behind are searched for bulk blocks only back to that
   segment. The spur comes next, and only then the homes further back and the start. (In the sim's first lean run, the
   walk back through 2,000 blocks of homes the lake had emptied burnt the fuel the spur needed, and no spur was dug.)
-- **How:** three high, so each step out digs three blocks of rock. It goes out until it has what it wants, at most 64
-  steps. It goes further only while the fuel to go on and get back allows.
+- **How:** three high, so each step out digs three blocks of rock. It goes out until it has what it wants and the
+  blocks its foot takes back, at most 64 steps. (In the sim's lean run, a spur begun a few blocks short dug one step,
+  filled its foot with what it had dug, and used up the place for nothing, many times over.) It goes further only
+  while the fuel to go on and get back allows.
+- **Short of the fuel for it:** the fuel from the homes behind first, as a trip for fuel takes it, then the spur. (In
+  the lean run, 6 fuel short of a spur, it walked to the start for the blocks five times, each about 18,000 blocks
+  there and back, with fuel in the homes behind.)
 - **After:** the foot of the spur is filled again.
 
 ### Spurs for fuel
@@ -109,6 +114,14 @@ In the 0.73.1 far run, a trip to the start for fuel, made while the turtle carri
 in the start's bottom chest. Back at work it stopped for them, then ran dry walking back (#571). The trip for fuel now
 brings them back out (sim S9).
 
+## The sim's limit
+
+The SampleWorld strip is 57 blocks wide: x from −24 to 32, the tunnel at 0 to 5. Past that the sim gives plain rock,
+with no ore and no water. A spur further out than about 26 blocks scans that rock. So in the runs, fuel spurs that
+went out along an old bulk spur (60 or more out) found nothing, and bulk spurs past the edge met no water. In the
+first runs with spurs, every fuel spur scanning inside the strip found more than it spent (3 spurs, +6,498), and every
+one scanning outside it found none (9 spurs, −1,170). The runs understate fuel spurs and flatter bulk spurs.
+
 ## Consequences
 
 - A lake far from the start no longer means walks to the start for bulk blocks.
@@ -123,8 +136,8 @@ brings them back out (sim S9).
 
 ## Action items
 
-1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S9: bulk, bulk past water, fuel, fuel past
+1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S11: bulk, bulk past water, fuel, fuel past
    water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
-   shell's blocks): 0.74.0.
+   shell's blocks, a spur begun a few blocks short, a spur short of fuel): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.
