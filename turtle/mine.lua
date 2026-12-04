@@ -3413,8 +3413,10 @@ function trip(why)
         if seg then
             local working = home
             local spurFuel = 2 * (home.z - seg.z2) + 2 * SPUR_BULK_MAX + FUEL_WORK
+            -- (the SampleWorld sim: each bulk spur by a lake at z=10,116 walked 5,000 blocks back for its fuel, 15,000
+            -- for 10,000 of walking) the fuel as a trip for fuel takes it: the homes behind that pay, then spurs
             if not fuelToGoOn(spurFuel) then
-                if fuelFromBehind(spurFuel) then
+                if fuelInTunnel(spurFuel, working) then
                     bulkSpurs(fillerWant, home)
                 elseif home ~= working then
                     home = working
@@ -6362,8 +6364,8 @@ end
 -- A spur is a tunnel one block wide dug sideways out of a finished segment, from the right wall (+x) or the left (-x),
 -- half way along the segment (clear of the homes' chests):
 --  * for bulk blocks, short of them for a shell in open water: in the nearest dry segment behind (one no open water
---    was worked in: the one before the lake), three high, so each step out digs three blocks of rock; out till it has
---    what it wants (SPUR_BULK_MAX at most);
+--    was worked in: the one before the lake), three high, so each step out digs three blocks of rock; out
+--    SPUR_BULK_MAX steps, or as far as the room allows (more than the wall at hand wants: the next ones want more);
 --  * for fuel, with a Geo Scanner, short of fuel: out 2 * SCAN_RADIUS + 1 past the tunnel, from any of its four sides
 --    (the walls, the ceiling, the floor) and as many places along a segment as their scans don't overlap (the owner),
 --    so a scan from its end sees a cube no scan saw (the tunnel's, a shaft's or another spur's: spurUnseen); the coal
@@ -6648,7 +6650,11 @@ function bulkSpurs(want, working)
                     -- (the SampleWorld sim: a spur begun a few blocks short dug one step, then spent what it dug
                     -- filling its foot again, 0 net, and the place was used up) the foot's blocks on top
                     local foot = 1 + (up and 1 or 0) + (down and 1 or 0)
-                    local function full() return T.countItem(isFiller) >= want + foot end
+                    -- (the SampleWorld sim: in a lake each wall asks for a few blocks; a spur dug just those, 2 out
+                    -- for 3 blocks, and the next wall walked 900 blocks to the next spur and back) the whole spur,
+                    -- as far as the room allows: what's left over waits in the homes for the next wall
+                    local fill = math.max(want, 3 * SPUR_BULK_MAX) + foot
+                    local function full() return T.countItem(isFiller) >= fill end
                     local function roomFor()
                         if T.freeSlots() >= ROOM + 1 then return true end
                         for s = 1, 16 do       -- (bulk that isn't filler, gravel and the like, makes the room)
