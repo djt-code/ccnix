@@ -147,7 +147,10 @@
 --    regular store's spacing on (about 128 blocks), a trip to the start
 --    takes it back: emptied (the bulk thrown behind the home), dug, its
 --    floor cell filled.  Not while it works in open water: a lake uses
---    the filler of store after store behind it.  On its way back out
+--    the filler of store after store behind it.  At the wet front (open
+--    water worked in its segment or the three before it), a store holding
+--    bulk is taken only on the way back out, and its bulk goes on to the
+--    depot (below), not thrown away.  On its way back out
 --    from the start, its inventory all but empty, it also takes the
 --    valuables chests the hauls have emptied (the walk back takes one
 --    only with room aboard).  Out of chests, it hauls every home's
@@ -180,7 +183,14 @@
 -- behind the home keeps the tunnel behind it dry, and a segment that
 -- ends in water gets an end cap, which the next one starts from.  It
 -- needs bulk blocks for that (cobblestone, from the homes behind, then
--- the start's bottom chest).  With none in the homes it can reach, it
+-- the start's bottom chest).  At the wet front the home it works from is
+-- a depot: every fetch of bulk blocks for the shell takes a full load
+-- (all the room but six slots), from the homes behind, a spur or the
+-- start, and what the wall doesn't need waits in the home's bulk chest;
+-- every walk out from the start brings the bulk the stores on the way can
+-- spare and tops the home's fuel up to a leading home's (nine stacks of
+-- coal's worth), and at the start that fuel counts for the way back.
+-- With none in the homes it can reach, it
 -- digs a spur for them (above), or goes back to the start for them, hauling the valuables, and takes them
 -- from the start's bottom chest or the homes' bulk chests on the way out;
 -- with none anywhere, it waits at the start for some (mine.wait; else it
