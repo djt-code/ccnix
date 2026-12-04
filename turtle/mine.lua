@@ -117,7 +117,9 @@
 --    with a Geo Scanner, it digs one out past what the tunnel's scans saw
 --    (17 blocks), scans the cube there no scan has seen, and fetches its
 --    coal (and lava, with a bucket); once a spur finds less fuel than it
---    spent, it hunts no further.  Water met on the way out is sealed and
+--    spent, it hunts no further till the tunnel is 8 segments on, in
+--    fresh rock.  Deep in the tunnel it hunts while less than 4
+--    segments' fuel is at hand.  Water met on the way out is sealed and
 --    the spur given up for another place.  Deep in the tunnel (past
 --    `mine.spurDeep`, 500 blocks) a spur comes before the start, and for
 --    fuel before the homes behind too; nearer the start, the start gives
