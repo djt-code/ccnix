@@ -108,10 +108,12 @@ check("back at the start", atStart())
 -- 3. 2x2, homes every 8, 24 long, 30 kinds of ore in the last segment
 --    and 10 chests: home 2's valuables chest (supplies and all) runs out
 --    of slots, grows into a double chest in the wall at z=15, and the
---    run ends done; what the turtle can't carry back stays in it
+--    run ends done; with mine.haul off (one load at the end, as before a
+--    finished tunnel brought every load home: 3f), what the turtle can't
+--    carry back stays in it
 fresh(10, 64, { bigStart = true })
 oreField(17)
-run("2", "2", "24", "--spacing", "8")
+withSettings({ ["mine.haul"] = false }, function() run("2", "2", "24", "--spacing", "8") end)
 local val2, val2b = chestAt(-1, 0, 16), chestAt(-1, 0, 15)
 check("valuables chest grown: a double chest in the wall at z=15 and 16", val2 and val2 == val2b and Mine.sizeOf(val2) == 54
     and logHas("Home 2's valuables chest is a double chest now"))
@@ -135,6 +137,29 @@ check("nothing spilled from it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILL
 check("the chest back at the start", count(chestAt(0, 1, 0), "minecraft:chest") == chestsBefore + 1,
     chestsBefore .. " before, " .. count(chestAt(0, 1, 0), "minecraft:chest") .. " after")
 check("back at the start", atStart())
+
+-- 3f. (the SampleWorld sim of 0.70.0: a finished 400-block tunnel brought one load home and left 11,177 of its
+--     12,658 valuables in the homes) the same tunnel with mine.haul on, as it is unless turned off: finished, it
+--     brings every load home.  The first walk back, then the supplies with valuables in the room they leave, then
+--     out again for the rest; home 2's emptied second chest comes back too, and its wall is filled (with a block
+--     taken along from the start's bulk chest: the supplies trip carries none)
+fresh(10, 64, { bigStart = true })
+oreField(17)
+run("2", "2", "24", "--spacing", "8")
+local gemsLeft = 0
+for _, k in ipairs({ 1, 2 }) do gemsLeft = gemsLeft + oresAt(chestAt(-1, 0, 8 * k)) end
+check("a finished tunnel, more valuables than one load: all 30 kinds at the start, none in the homes",
+    oresAt(chestAt(0, 1, 0)) == KINDS and gemsLeft == 0 and jobState() == "done",
+    oresAt(chestAt(0, 1, 0)) .. " kinds at the start, " .. gemsLeft .. " in the homes")
+check("...in more than one load, and nothing said left behind", logHas("Home 2's valuables chest is a double chest now")
+    and logCount("Walking back to the start") >= 2 and not logHas("No room to bring back"),
+    logCount("Walking back to the start") .. " walks back")
+check("...the supplies at the start too", logHas("The supplies are at the start")
+    and count(chestAt(0, 1, 0), "minecraft:chest") >= 6, count(chestAt(0, 1, 0), "minecraft:chest") .. " chests")
+check("...home 2's second chest picked up, the wall filled, nothing spilled", chestAt(-1, 0, 15) == nil
+    and get(-1, 0, 15) ~= nil and (CHEST_SPILLED or 0) == 0, tostring((get(-1, 0, 15) or {}).name))
+check("back at the start", atStart())
+check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
 
 -- 3s. (the owner, 2026-11-30: a 6x6's homes kept double chests holding a single chest's worth) 27 kinds of ore in
 --     home 2's segment and the supplies are more than one chest holds: home 2's valuables chest grows.  Once home 3
@@ -384,10 +409,60 @@ hauled = farHaul(function(k) return k == 16 end, nil, function() return 4 end)
 check("(field) a periodic haul, the homes holding more than it carries: fuel from the homes after it filled up, "
     .. "none asked for at the start", hauled and logHas("Fuel from the homes on the way")
     and not logHas("put fuel in the start's top chest") and jobState() == "done", tostring(jobState()))
+-- (the tunnel's end is another matter: finished, it goes out again for the rest: 3f)
+local restBefore = false
+for _, l in ipairs(Mine.log) do
+    if l:find("for the rest", 1, true) then restBefore = true end
+    if l:find("Back out to home 16", 1, true) then break end
+end
 check("(field) ...one load: no trips out again for the rest, which stays in the homes for the next haul",
-    not logHas("for the rest") and logHas("stay in their homes for the next haul")
+    not restBefore and logHas("stay in their homes for the next haul")
     and count(chestAt(-1, 0, 256), "minecraft:diamond") == 0, count(chestAt(-1, 0, 256), "minecraft:diamond") .. " diamonds left in home 16")
 check("back at the start", atStart())
+
+-- 10b. (the SampleWorld sim of 0.70.0: its working home dry at z=1584, it walked to the start, where there was no
+--      fuel either, and back out 15 times on what the homes it passed gave it) the working home (9, z=144) dry, no
+--      coal aboard and a tank with the way back and a little: the fuel is in the homes behind (8 coal each).  It
+--      takes theirs, the nearest first, and carries on, with no walk to the start; and the next trip out from the
+--      start (a haul after home 10, coal in the top chest by then) fills home 8, a fuel stash, to its 64 (the other
+--      homes' chests, empty, were taken back on the way)
+fresh(40, 200, { bigStart = true })
+FUEL, LOWEST = 300, 300
+local dried, stashAfter, behindAfter = false, nil, nil
+ONPRINT = function(line)
+    if not dried and line:find("Built home 9 ", 1, true) then
+        dried = true
+        for s = 1, 16 do
+            if Mine.inv[s] and Mine.inv[s].name == "minecraft:coal" then Mine.inv[s] = nil end
+        end
+        local c = chestAt(-1, 0, 144)
+        for s = 1, Mine.SIZE do
+            if c[s] and c[s].name == "minecraft:coal" then c[s] = nil end
+        end
+        FUEL = 144 + 60
+        table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = 64 })
+        table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = 64 })
+    end
+    if line:find("Fuel from the homes behind", 1, true) and not stashAfter then
+        stashAfter, behindAfter = count(chestAt(-1, 0, 128), "minecraft:coal"), count(chestAt(-1, 0, 112), "minecraft:coal")
+    end
+end
+withSettings({ ["mine.haulEvery"] = 10, ["mine.wait"] = false }, function() run("2", "2", "168", "--spacing", "16") end)
+ONPRINT = nil
+local lowWalk = false
+for _, l in ipairs(Mine.log) do
+    if l:find("Low on fuel: back to the start", 1, true) or l:find("Not enough fuel", 1, true) then lowWalk = true end
+end
+check("a dry working home, fuel in the homes behind: taken from them, no walk to the start for it",
+    dried and logHas("Fuel from the homes behind %(8 back to %d+%)") and not lowWalk and jobState() == "done", tostring(jobState()))
+check("...the nearest homes' fuel went into the tank (home 8's and home 7's chests have none)",
+    stashAfter == 0 and behindAfter == 0, tostring(stashAfter) .. " and " .. tostring(behindAfter) .. " coal")
+check("...and the next trip out from the start filled the stash (home 8) to its 64",
+    logHas("Home 10 built %(hauling every 10 homes%)") and count(chestAt(-1, 0, 128), "minecraft:coal") == 64,
+    count(chestAt(-1, 0, 128), "minecraft:coal") .. " coal in home 8")
+check("tunnel dug", leftIn(0, 1, 0, 1, 1, 168) == 0, leftIn(0, 1, 0, 1, 1, 168) .. " blocks left")
+check("back at the start", atStart())
+check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
 
 -- 11. (the field, 2026-11-30) a restart caught the turtle on its walk out, at an earlier home, short of the fuel to
 --     get out to the last home and back; the fuel is at the start: it goes back for it (collecting on the way) and
@@ -544,3 +619,25 @@ withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 0 }, function() run("
 ONPRINT = nil
 check("(ADR-0031) plain coal: the new leading home gets its 9 stacks, in as many loads as it takes, no more",
     home2Fuel ~= nil and home2Fuel >= 8 * 64 * 80 and home2Fuel <= 46080, tostring(home2Fuel))
+
+-- 15c. (the SampleWorld sim, 2026-11-30: with the tank filled from lava, the coal to spare filled the start's top
+--      chest, 50 stacks of it, and the run stopped there: "the chests at the start are full")  15's tunnel again,
+--      the start's top chest holding 44 stacks of coal already, so under START_FREE (20) slots free: the walks back
+--      bring it no more fuel, the excess stays in the homes behind, and the run ends done.
+do
+    fresh(20, 64, { bigStart = true })
+    for z = 1, 96 do for x = 0, 1 do for y = 0, 1 do set(x, y, z, { name = "minecraft:coal_block" }) end end end
+    for _ = 1, 44 do table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = 64 }) end
+    local before = fuelIn(chestAt(0, 1, 0))
+    withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 5 }, function() run("2", "2", "192", "--spacing", "32") end)
+    local after, behind, used = fuelIn(chestAt(0, 1, 0)), 0, 0
+    for k = 1, 5 do
+        local c = chestAt(-1, 0, 32 * k)
+        if c then behind = behind + fuelIn(c) end
+    end
+    for _, it in pairs(chestAt(0, 1, 0)) do if type(it) == "table" and it.name then used = used + 1 end end
+    check("(the start short of room) the fuel to spare stays in the homes behind, not brought to the start",
+        behind > 100000 and after - before < 100000, behind .. " fuel in the homes; at the start " .. before .. " then " .. after)
+    check("...the start's top chest not filled, and the run done", used < 54 and jobState() == "done" and atStart()
+        and not logHas("chests at the start are full"), used .. " of 54 slots, " .. tostring(jobState()))
+end

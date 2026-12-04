@@ -296,7 +296,8 @@ check("never moved on an empty tank", DRY == 0, "tried " .. DRY)
 -- 4b. home 1 holds more than the turtle can carry: 10 stacks of string,
 --     6 of raw iron and 2 of diamonds.  With two more chests it builds one
 --     more home, then on the way back brings the diamonds and the iron and
---     as much string as fits, and says what it left
+--     as much string as fits, and goes back out for the rest of the string
+--     (it used to say what it left, for `mine haul`)
 local h1 = chestAt(-1, 0, 8)
 for i = 1, 10 do table.insert(h1, { name = "minecraft:string", count = 64 }) end
 for i = 1, 6 do table.insert(h1, { name = "minecraft:raw_iron", count = 64 }) end
@@ -308,7 +309,9 @@ local _, got = contents(chestAt(0, 1, 0))
 check("brought back every diamond and all the iron", (got["minecraft:diamond"] or 0) == 128 and (got["minecraft:raw_iron"] or 0) == 384,
     (got["minecraft:diamond"] or 0) .. " diamond, " .. (got["minecraft:raw_iron"] or 0) .. " raw iron, "
     .. (got["minecraft:string"] or 0) .. " string")
-check("said what it left in home 1", logHas("No room to bring back %d+ items from home 1"))
+check("went back out to home 1 for the string that didn't fit: all of it at the start, nothing said left",
+    logHas("Out to home 1 %(z=8%) for the rest") and (got["minecraft:string"] or 0) == 640
+    and not logHas("No room to bring back"), (got["minecraft:string"] or 0) .. " string")
 local h1bulk = 0
 for name, n in pairs(select(2, contents(chestAt(-1, 0, 8)))) do
     if not (name:find("string") or name:find("raw_iron") or name:find("diamond") or name:find("coal")
@@ -318,7 +321,8 @@ check("swapped nothing bulk into home 1's valuables chest to make room", h1bulk 
 check("back at the start", atStart())
 
 -- 4c. `mine haul`: out to the last home (5) and back collecting, as many
---     trips as it takes, until home 1's string is all at the start.  Bulk
+--     trips as it takes (here one: 4b brought the string; mine_homes 3h
+--     has the trips), until everything is at the start.  Bulk
 --     never goes in a valuables chest, nor back to the start: cobblestone
 --     put in home 3's valuables chest goes down into its bulk chest
 local BULK_NAMES = { cobblestone = true, cobbled_deepslate = true, andesite = true, diorite = true,
@@ -347,7 +351,7 @@ check("carried no bulk back to the start", bulkIn(chestAt(0, -1, 0)) == startBul
     and bulkIn(chestAt(0, 1, 0)) == 0, startBulk .. " -> " .. bulkIn(chestAt(0, -1, 0)))
 local _, got2 = contents(chestAt(0, 1, 0))
 local _, h1left = contents(chestAt(-1, 0, 8))
-check("hauled the rest of home 1's string back", (got2["minecraft:string"] or 0) == 640 and not h1left["minecraft:string"],
+check("home 1's string is all at the start", (got2["minecraft:string"] or 0) == 640 and not h1left["minecraft:string"],
     (got2["minecraft:string"] or 0) .. " string at the start")
 check("said everything's at the start", logHas("All the valuables are at the start"))
 local coalOut = 0
@@ -1622,9 +1626,13 @@ woodWorld(4, false, true)
 check("no crafting table: no wood sought, the logs stay",
     logsLeft("minecraft:oak_log", LINE) == 7 and logsLeft("minecraft:spruce_log", APART) == 2)
 
+-- (chests count for the homes' chests, not for the sticks of their torches: with chests enough and no wood it made
+-- no torches, and the SampleWorld sim's tunnel was dark from z=1909)
 woodWorld(64, true, true)
-check("chests enough for many more homes: no wood sought",
-    logsLeft("minecraft:oak_log", LINE) == 7 and logsLeft("minecraft:spruce_log", APART) == 2)
+check("chests enough for many more homes: wood sought only for their torches' sticks (4 logs: 2 planks a home), then "
+    .. "no more", logHas("Dug 4 blocks of wood for chests and torches")
+        and logsLeft("minecraft:oak_log", LINE) + logsLeft("minecraft:spruce_log", APART) > 0,
+    logsLeft("minecraft:oak_log", LINE) .. " oak, " .. logsLeft("minecraft:spruce_log", APART) .. " spruce left")
 
 -- 17. the survey (with a Geo Scanner): the walls aren't looked at while
 --     digging, so every column gets as few lanes as cover its rows (a 6x6:
@@ -1918,4 +1926,117 @@ do
     check("(turtle 40) " .. placed .. " deposits round a shaft: no stretch of over 1M instructions without a yield",
         n < 1000000, n .. " instructions, ended by " .. tostring(what) .. (n >= 1000000 and ("\nat 1M in:" .. tostring(during) .. "\nended:" .. tostring(where)) or ""))
     check("...and every one fetched", left == 0 and logHas("Shaft at z=4"), left .. " left")
+end
+
+-- (the sim of the owner's world, 2026-11-30: 415 of a run's 711 trips for room came up out of a shaft with more
+-- rubble aboard than valuables) rubble thrown where it's dug (mine.dump).  A shaft 50 down from a 3x3 8 long (its
+-- home is the start), with ore of seven kinds three blocks out all the way down, so the slots fill.  With
+-- mine.dump off, the trips for room go up the shaft with the rubble; on (the default), the rubble is thrown away
+-- in the shaft and its fetch: fewer trips, fewer moves, and the same ore at the start.  In the tunnel itself
+-- nothing is thrown: its home (the start) takes bulk.
+do
+    local KINDS = { "minecraft:iron_ore", "minecraft:copper_ore", "minecraft:gold_ore", "minecraft:redstone_ore",
+                    "minecraft:lapis_ore", "minecraft:diamond_ore", "minecraft:emerald_ore" }
+    local SPOTS = { { 5, 2 }, { -1, 6 }, { 5, 6 }, { -1, 2 } }
+    local function rubbleRun(dump)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 } })
+        local i = 0
+        for y = -10, -48, -2 do for _, c in ipairs(SPOTS) do
+            i = i + 1
+            set(c[1], y, c[2], ore(KINDS[i % #KINDS + 1]))
+        end end
+        startAt(); Mine.inv, Mine.files = {}, {}
+        FUEL, LOWEST, DRY, SCANS = 20000, 20000, 0, 0
+        withSettings({ ["mine.shaft"] = 50, ["mine.dump"] = dump, ["mine.quota"] = 0 },
+            function() runMine("3", "3", "8", "--spacing", "8") end)
+        local r = { trips = 0, left = 0, got = 0, inTunnel = 0, moves = Mine.moves, thrown = THROWN or 0, dry = DRY }
+        for _, l in ipairs(Mine.log) do if l:find("Inventory nearly full", 1, true) then r.trips = r.trips + 1 end end
+        for y = -10, -48, -2 do for _, c in ipairs(SPOTS) do
+            if isOreBlock(get(c[1], y, c[2])) then r.left = r.left + 1 end
+        end end
+        local _, top = contents(chestAt(0, 1, 0))
+        for name, n in pairs(top) do
+            if name:find("raw_") or name:find("diamond") or name:find("emerald") or name:find("redstone")
+                    or name:find("lapis") then r.got = r.got + n end
+        end
+        for x = 0, 2 do for y = 0, 2 do for z = 1, 8 do
+            if #(Mine.GROUND[x .. "," .. y .. "," .. z] or {}) > 0 then r.inTunnel = r.inTunnel + 1 end
+        end end end
+        r.done = jobState() == "done" and atStart()
+        return r
+    end
+    local off, on = rubbleRun(false), rubbleRun(nil)
+    check("(mine.dump off) a shaft with rubble: trips for room up the shaft, nothing thrown away", off.trips >= 2
+        and off.thrown == 0 and off.left == 0 and off.done, off.trips .. " trips, " .. off.thrown .. " thrown, "
+        .. off.left .. " ore left, " .. off.moves .. " moves")
+    check("(mine.dump, the default) the rubble thrown where it's dug: fewer trips, fewer moves", on.trips < off.trips
+        and on.moves < off.moves and on.thrown > 0 and on.done, on.trips .. " trips, " .. on.thrown .. " thrown, "
+        .. on.moves .. " moves")
+    check("...the same ore fetched and at the start", on.left == 0 and on.got == off.got and on.got > 0,
+        on.got .. " against " .. off.got .. ", " .. on.left .. " ore left")
+    check("...none of it thrown in the tunnel (its home takes bulk)", on.inTunnel == 0, on.inTunnel .. " cells")
+    check("never moved on an empty tank", on.dry == 0 and off.dry == 0, "tried " .. on.dry .. " and " .. off.dry)
+end
+
+-- (the sim of the owner's world, 2026-11-30: 62 lava sources burned in 44 shafts, with lakes of 41 to 338 within a
+-- scan of four of the first 22) the lava round a shaft fills the tank (mine.lava).  A lake of 24 sources two blocks
+-- from the shaft, 40 down, a bucket in the kit, 3000 fuel: it goes to the lake, takes up source after source
+-- (stepping into what it emptied for the next) till the tank has no room for another, and plugs the way behind it:
+-- no lava left touching what's open to the shaft.  mine.lava off: the lake is left alone.  And with lava that
+-- flows (LAVA_FLOWS, as in game: it follows the turtle in), the same, the shaft's top filled and the tunnel dry.
+do
+    local function lakeRun(lavaOn, flows)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 },
+                { name = "minecraft:bucket", count = 1 } })
+        for x = 4, 7 do for y = -41, -40 do for z = 3, 5 do set(x, y, z, { name = "minecraft:lava", level = 0 }) end end end
+        startAt(); Mine.inv, Mine.files = {}, {}
+        FUEL, LOWEST, DRY, SCANS = 3000, 3000, 0, 0
+        LAVA_FLOWS = flows
+        withSettings({ ["mine.shaft"] = 50, ["mine.lava"] = lavaOn }, function() runMine("3", "3", "8", "--spacing", "8") end)
+        LAVA_FLOWS = nil
+        local r = { burned = 0, sources = 0, fuel = FUEL, dry = DRY, done = jobState() == "done" and atStart() }
+        for _, l in ipairs(Mine.log) do if l:find("Burned a lava source", 1, true) then r.burned = r.burned + 1 end end
+        for x = 4, 7 do for y = -41, -40 do for z = 3, 5 do
+            local b = get(x, y, z)
+            if b and b.name == "minecraft:lava" and b.level == 0 then r.sources = r.sources + 1 end
+        end end end
+        -- what's open to the shaft (air, from its bottom): lava beside any of it?
+        local seen, todo, hot = {}, { { 2, -50, 4 } }, 0
+        while #todo > 0 do
+            local c = table.remove(todo)
+            local k = c[1] .. "," .. c[2] .. "," .. c[3]
+            if not seen[k] and c[2] < 0 and c[2] >= -52 and math.abs(c[1]) <= 12 and math.abs(c[3]) <= 12 then
+                seen[k] = true
+                local b = get(c[1], c[2], c[3])
+                if b and b.name == "minecraft:lava" then hot = hot + 1
+                elseif not b then
+                    for _, d in ipairs({ { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }) do
+                        todo[#todo + 1] = { c[1] + d[1], c[2] + d[2], c[3] + d[3] }
+                    end
+                end
+            end
+        end
+        r.hot = hot
+        r.top = solid(get(2, -1, 4))
+        r.inTunnel = 0
+        for x = 0, 2 do for y = 0, 2 do for z = 1, 8 do
+            local b = get(x, y, z)
+            if b and b.name == "minecraft:lava" then r.inTunnel = r.inTunnel + 1 end
+        end end end
+        return r
+    end
+    local on = lakeRun(nil)
+    check("(mine.lava, the default) a lake by the shaft: the tank filled from it", on.burned >= 16 and on.fuel >= 15000
+        and logHas("Filled the tank from the lava by the shaft") and on.done, on.burned .. " sources burned, fuel "
+        .. on.fuel .. ", " .. on.sources .. " left")
+    check("...the way to it plugged: no lava touching what's open to the shaft; the shaft's top filled",
+        on.hot == 0 and on.top, on.hot .. " lava cells open to the shaft")
+    check("never moved on an empty tank", on.dry == 0, "tried " .. on.dry)
+    local off = lakeRun(false)
+    check("(mine.lava off) the lake is left alone", off.burned == 0 and off.sources == 24 and off.done,
+        off.burned .. " burned, " .. off.sources .. " sources left")
+    local flowing = lakeRun(nil, true)
+    check("(lava that flows) the tank filled, the shaft's top filled, no lava in the tunnel", flowing.burned >= 12
+        and flowing.top and flowing.inTunnel == 0 and flowing.done, flowing.burned .. " burned, fuel " .. flowing.fuel
+        .. ", " .. flowing.inTunnel .. " in the tunnel, " .. flowing.hot .. " lava cells open to the shaft")
 end
