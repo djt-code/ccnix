@@ -6498,7 +6498,10 @@ function bulkSpurs(want, working)
                 tries = tries + 1
                 if toSpur(place, y) then
                     local before = T.countItem(isFiller)
-                    local function full() return T.countItem(isFiller) >= want end
+                    -- (the SampleWorld sim: a spur begun a few blocks short dug one step, then spent what it dug
+                    -- filling its foot again, 0 net, and the place was used up) the foot's blocks on top
+                    local foot = 1 + (up and 1 or 0) + (down and 1 or 0)
+                    local function full() return T.countItem(isFiller) >= want + foot end
                     local function roomFor()
                         if T.freeSlots() >= ROOM + 1 then return true end
                         for s = 1, 16 do       -- (bulk that isn't filler, gravel and the like, makes the room)

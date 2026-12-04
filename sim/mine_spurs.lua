@@ -288,3 +288,51 @@ do
         logHas("^Low on fuel: back to the start") and not logHas("Out of bulk blocks for the shell at z=%d+ %(needs"))
     check("S9: ...the tunnel dry behind the lake", wetIn(0, 2, 0, 2, 1, 99) == 0, wetIn(0, 2, 0, 2, 1, 99) .. " water")
 end
+
+--------------------------------------------------------------------------
+-- 10. (the SampleWorld sim) A spur begun a few blocks short: the lake of 1,
+--    and at the first shortage the turtle is left 187 bulk blocks (three
+--    stacks less 5).  The second spur, a few short, digs on past the blocks
+--    its foot takes: before, it dug a step, filled its foot with what it had
+--    dug, 0 net, and the place was used up (three places in a row here).
+--------------------------------------------------------------------------
+do
+    setup(stock(8, 256))
+    lake(-3, 5, -3, 5, 100, 170)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, PLACED = 20000, 20000, 0, 0
+    WATERY = true
+    settleWater()
+    local done = false
+    ONPRINT = function(line)
+        if not line:find("^Out of blocks for the shell") then return end
+        noBulkAnywhere()
+        if done then return end
+        done = true
+        for s = 1, 16 do
+            if Mine.inv[s] and Mine.inv[s].name:find("cobble") then Mine.inv[s] = nil end
+        end
+        local left = 187
+        for s = 1, 16 do
+            if not Mine.inv[s] and left > 0 then
+                Mine.inv[s] = { name = "minecraft:cobblestone", count = math.min(64, left) }
+                left = left - math.min(64, left)
+            end
+        end
+    end
+    ONSLEEP = function()
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "160", "--spacing", "32", "--no-lights") end)
+    ONPRINT, ONSLEEP = nil, nil
+    WATERY = false
+    check("S10: a spur begun a few blocks short gives blocks past its foot's: none dug for 0 net",
+        logCount("^Spur for bulk blocks at z=%d+ %(%a+ wall%): %d+ out, 0 bulk blocks%.$") == 0
+        and logCount("^Spur for bulk") >= 2,
+        logCount("^Spur for bulk blocks at z=%d+ %(%a+ wall%): %d+ out, 0 bulk blocks%.$") .. " of "
+        .. logCount("^Spur for bulk") .. " bulk spurs for 0 net")
+    check("S10: ...the tunnel finished, never waited at the start", jobState() == "done" and (SLEPT or 0) == 0,
+        tostring(jobState()))
+end
