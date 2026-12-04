@@ -1276,6 +1276,62 @@ function T.craft(name, n, opts)
     return atSpot(spot, opts, function(there) return craftAt(there, name, n, cands, opts) end)
 end
 
+-- The grid's nine slots, for a block of nine.
+local GRID = { 1, 2, 3, 5, 6, 7, 9, 10, 11 }
+
+-- Crafts nine of an item 3x3 at a chest to find what block they make and whether it crafts back (adds both recipes).
+--
+-- For a modded ore's drop, say: the name of its block isn't known till it is made.  At the chest on opts.chest (a side; else in
+-- front, above or below), with a crafting table to hand, as T.craft works: the chest needs nine of the item and room
+-- for the inventory.  Two ways, both recipes are added (T.addRecipe) and it answers the block's name and true.  One
+-- way (the block won't craft back, or crafts into something else), the block (or what it made) is left in the
+-- chest, and it answers the name and false.  No 3x3 recipe: nil and why (the nine are back in the chest).  The recipes are kept in memory only.
+function T.packNine(item, opts)
+    local badOpts = T.checkOpts("packNine", opts, { "chest" })
+    if badOpts then return nil, badOpts end
+    opts = opts or {}
+    if type(item) ~= "string" then return nil, "T.packNine wants an item name, like minecraft:raw_iron" end
+    item = full(item)
+    local side = chestSide(opts)
+    if not side or not readable(side) then return nil, "no container I can read in front, above or below" end
+    if (T.countContainer(side, item) or 0) < 9 then return nil, "the chest has fewer than 9 " .. shortName(item) end
+    local block, back, why
+    local ran, benchWhy = atBench(side, 2, "the block", function(bench)
+        why = workWith(side, function()
+            for _, s in ipairs(GRID) do T.takeInto(side, item, 1, s) end
+            for _, s in ipairs(GRID) do
+                if turtle.getItemCount(s) ~= 1 then why = "couldn't lay nine " .. shortName(item) .. " in the grid"; return end
+            end
+            turtle.select(16)
+            local ok, res = pcall(bench.craft, 1)
+            if ok and res then
+                for s = 1, 16 do
+                    local it = turtle.getItemDetail(s)
+                    if it and it.name ~= item then block = it.name end
+                end
+            end
+            if ok == false and res == "Terminated" then error(res, 0) end
+            stashAll(side)
+            if not block then why = "nine " .. shortName(item) .. " make nothing, 3 by 3"; return end
+            T.takeInto(side, block, 1, 1)
+            turtle.select(16)
+            local before = T.countItem(item)
+            local ok2, res2 = pcall(bench.craft, 1)
+            if ok2 == false and res2 == "Terminated" then error(res2, 0) end
+            back = ok2 and res2 and T.countItem(item) - before == 9 and T.countItem(block) == 0
+            stashAll(side)
+        end) or why
+    end)
+    if not ran then return nil, benchWhy end
+    recount(side)
+    if not block then return nil, why end
+    if back then
+        T.addRecipe({ out = block, count = 1, shape = { "AAA", "AAA", "AAA" }, key = { A = item } })
+        T.addRecipe({ out = item, count = 9, shape = { "B" }, key = { B = block } })
+    end
+    return block, back and true or false
+end
+
 -- The entries of a batch, each { name, n }, from a list of { name, n } (or { name =, n = }, or a bare name for one), or
 -- from a plan's steps; nil and why for one it can't read.
 local function entriesOf(list)

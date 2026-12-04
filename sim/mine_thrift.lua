@@ -170,36 +170,56 @@ check("T2: back at the start", atStart())
 --     from the chests it has, and the craft is done there at once, in the
 --     new chest, before the next segment is dug (0.70.0 tried again only
 --     at the end of that segment, with the chest at its fullest again;
---     here the tunnel ends there, and it never did).
+--     here the tunnel ends there, and it never did).  That is with
+--     mine.pack off.  T3p, with it on (the default): the turtle crafts at
+--     a chest of its own, put down over the home for the moment, so the
+--     full chest doesn't stop it: the torches it is short of are crafted
+--     at home 1, there is never "no room in the chest to work in", and no
+--     work chest is left standing.
 --------------------------------------------------------------------------
-local start = stock(3, 128)
-start[#start + 1] = { name = "minecraft:crafting_table", count = 1 }
-setup(start)
-set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
-set(0, -1, 0, Mine.bigChest())
-startAt(); Mine.inv, Mine.files = {}, {}
-FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
-local leftWhenCrafted
-ONPRINT = function(line)
-    if line:find("^Built home 1 at") then
-        local c, s = chestAt(-1, 0, 8), 1
-        for i = 0, 20 do
-            while c[s] do s = s + 1 end
-            if s > Mine.SIZE then break end
-            c[s] = i == 0 and { name = "minecraft:oak_planks", count = 16 } or { name = "modded:gem" .. i, count = 64 }
+for _, pack in ipairs({ false, true }) do
+    local start = stock(3, 128)
+    start[#start + 1] = { name = "minecraft:crafting_table", count = 1 }
+    setup(start)
+    set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
+    set(0, -1, 0, Mine.bigChest())
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
+    local leftWhenCrafted
+    ONPRINT = function(line)
+        if line:find("^Built home 1 at") then
+            local c, s = chestAt(-1, 0, 8), 1
+            for i = 0, 20 do
+                while c[s] do s = s + 1 end
+                if s > Mine.SIZE then break end
+                c[s] = i == 0 and { name = "minecraft:oak_planks", count = 16 } or { name = "modded:gem" .. i, count = 64 }
+            end
+        elseif line:find("^Crafted 2 chests") and not leftWhenCrafted then
+            leftWhenCrafted = leftIn(0, 1, 0, 1, 17, 24)
         end
-    elseif line:find("^Crafted 2 chests") and not leftWhenCrafted then
-        leftWhenCrafted = leftIn(0, 1, 0, 1, 17, 24)
+    end
+    withSettings({ ["mine.haul"] = false, ["mine.pack"] = pack }, function() run("2", "2", "24", "--spacing", "8") end)
+    ONPRINT = nil
+    if pack then
+        check("T3p: a work chest over the home: never no room in the chest to craft in",
+            not logHas("no room in the chest to work in"))
+        check("T3p: the torches crafted at home 1, its chest full of valuables",
+            logHas("^Crafting 0 chests and 4 torches at home 1") and logHas("^Crafted 0 chests and 4 torches")
+            and (CRAFTED["minecraft:torch"] or 0) == 4, tostring(CRAFTED["minecraft:torch"]) .. " torches crafted")
+        check("T3p: no work chest left over a home, nothing spilled from one", get(0, 1, 8) == nil and get(0, 1, 16) == nil
+            and (CHEST_SPILLED or 0) == 0, tostring((get(0, 1, 8) or get(0, 1, 16) or {}).name) .. ", " .. tostring(CHEST_SPILLED) .. " spilled")
+        check("T3p: the pickaxe back on", EQ.right == "minecraft:diamond_pickaxe", tostring(EQ.right))
+        check("T3p: the tunnel done", jobState() == "done", tostring(jobState()))
+        check("T3p: back at the start", atStart())
+    else
+        check("T3: no room in home 1's chest to craft in", logHas("^Not crafting: no room in the chest to work in"))
+        check("T3: crafted at home 2 as soon as it was built, before its segment was dug",
+            logHas("^Crafting 2 chests and 0 torches at home 2") and leftWhenCrafted == 2 * 2 * 8,
+            tostring(leftWhenCrafted) .. " blocks of the next segment left when it crafted")
+        check("T3: the tunnel done", jobState() == "done", tostring(jobState()))
+        check("T3: back at the start", atStart())
     end
 end
-withSettings({ ["mine.haul"] = false }, function() run("2", "2", "24", "--spacing", "8") end)
-ONPRINT = nil
-check("T3: no room in home 1's chest to craft in", logHas("^Not crafting: no room in the chest to work in"))
-check("T3: crafted at home 2 as soon as it was built, before its segment was dug",
-    logHas("^Crafting 2 chests and 0 torches at home 2") and leftWhenCrafted == 2 * 2 * 8,
-    tostring(leftWhenCrafted) .. " blocks of the next segment left when it crafted")
-check("T3: the tunnel done", jobState() == "done", tostring(jobState()))
-check("T3: back at the start", atStart())
 
 --------------------------------------------------------------------------
 -- T4. little wood, and chests to come from the tunnel behind: 6 chests, a
@@ -210,43 +230,68 @@ check("T3: back at the start", atStart())
 --     are not made into chests and no wood is gathered: it hauls, the way
 --     out brings the chests, and the planks come home with the supplies.
 --     (Before, every plank went into chests, more chests then came back
---     from the tunnel, and the rest of the tunnel was dark.)
+--     from the tunnel, and the rest of the tunnel was dark.)  That is with
+--     mine.pack off.  T4p, with it on (the default): the valuables go
+--     forward with the supplies, so the homes behind are empty as it
+--     leaves them, and at home 4 the chest holds a load of whole stacks
+--     (16 of them: four a home; a load is 14 slots or so, with nothing
+--     carried to unpack at the start with: mine.unpack is off), which goes
+--     to the start at once; the way out brings the chests of homes 1 to 3,
+--     so it never runs out of
+--     chests at all.  The outcome is the same: no wood made into chests,
+--     none gathered, no wait at the start, home 6 built, never out of
+--     torches.
 --------------------------------------------------------------------------
-start = stock(6, 128, 1)
-start[#start + 1] = { name = "minecraft:crafting_table", count = 1 }
-start[#start + 1] = { name = "minecraft:oak_planks", count = 18 }
-setup(start)
-set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
-set(0, -1, 0, Mine.bigChest())
-startAt(); Mine.inv, Mine.files = {}, {}
-FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
-ONPRINT = function(line)
-    local k = tonumber(line:match("^Built home (%d) at"))
-    if not k or k > 5 then return end
-    local c, s = chestAt(-1, 0, 8 * k), 1
-    for i = 1, 4 do
-        while c[s] do s = s + 1 end
-        assert(s <= Mine.SIZE, "no room in home " .. k .. "'s chest for the scenario's valuables")
-        c[s] = { name = "modded:gem" .. (k * 20 + i), count = 64 }
+for _, pack in ipairs({ false, true }) do
+    local T4 = pack and "T4p" or "T4"
+    local start = stock(6, 128, 1)
+    start[#start + 1] = { name = "minecraft:crafting_table", count = 1 }
+    start[#start + 1] = { name = "minecraft:oak_planks", count = 18 }
+    setup(start)
+    set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
+    set(0, -1, 0, Mine.bigChest())
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
+    ONPRINT = function(line)
+        local k = tonumber(line:match("^Built home (%d) at"))
+        if not k or k > 5 then return end
+        local c, s = chestAt(-1, 0, 8 * k), 1
+        for i = 1, 4 do
+            while c[s] do s = s + 1 end
+            assert(s <= Mine.SIZE, "no room in home " .. k .. "'s chest for the scenario's valuables")
+            c[s] = { name = "modded:gem" .. (k * 20 + i), count = 64 }
+        end
     end
+    ONSLEEP = function()           -- (a wait at the start: the run ends there)
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.pack"] = pack }, function() run("2", "2", "56", "--spacing", "8") end)
+    ONPRINT, ONSLEEP = nil, nil
+    check(T4 .. ": with chests enough, the wood made torches before the first segment, and no chests",
+        logHas("^Crafting 0 chests and 4 torches at home 0") and logCount("^Crafting [1-9]%d* chests") == 0,
+        logCount("^Crafting [1-9]%d* chests") .. " crafts of chests")
+    if pack then
+        local standing = 0
+        for k = 1, 4 do if chestAt(-1, 0, 8 * k) then standing = standing + 1 end end
+        check("T4p: a load of whole stacks hauled from home 4 as soon as it was packed, the way out bringing the emptied homes' chests",
+            logHas("A load of valuables is packed at home 4: back to the start")
+            and logHas("chests back from the homes behind on the way out"))
+        check("T4p: never out of chests: no wood gathered, no wait at the start, and the homes behind gave their chests back",
+            not logHas("Out of chests") and not logHas("gathering wood") and not logHas("Waiting at the start")
+            and logHas("Took back %d+ emptied valuables chests") and standing == 0,
+            standing .. " of homes 1 to 4's chests still standing")
+    else
+        check(T4 .. ": out of chests for home 6: a haul, not the wood (none gathered)",
+            logHas("Out of chests to build the next home: back to the start") and not logHas("gathering wood"))
+        check("T4: the way out brought the emptied homes' chests, with no wait at the start",
+            logHas("chests back from the homes behind on the way out") and not logHas("Waiting at the start"))
+    end
+    check(T4 .. ": home 6 built, the tunnel done and never out of torches",
+        logHas("Built home 6") and jobState() == "done" and not logHas("Out of torches"), tostring(jobState()))
+    check(T4 .. ": the 16 planks left came home with the supplies", count(chestAt(0, 1, 0), "minecraft:oak_planks") == 16,
+        count(chestAt(0, 1, 0), "minecraft:oak_planks") .. " planks at the start")
+    check(T4 .. ": no chest dug with anything in it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILLED) .. " items spilled")
+    check(T4 .. ": back at the start", atStart())
 end
-ONSLEEP = function()           -- (a wait at the start: the run ends there)
-    ONSLEEP = nil
-    STOPPED_HERE = true
-    error("Terminated", 0)
-end
-run("2", "2", "56", "--spacing", "8")
-ONPRINT, ONSLEEP = nil, nil
-check("T4: with chests enough, the wood made torches before the first segment, and no chests",
-    logHas("^Crafting 0 chests and 4 torches at home 0") and logCount("^Crafting [1-9]%d* chests") == 0,
-    logCount("^Crafting [1-9]%d* chests") .. " crafts of chests")
-check("T4: out of chests for home 6: a haul, not the wood (none gathered)",
-    logHas("Out of chests to build the next home: back to the start") and not logHas("gathering wood"))
-check("T4: the way out brought the emptied homes' chests, with no wait at the start",
-    logHas("chests back from the homes behind on the way out") and not logHas("Waiting at the start"))
-check("T4: home 6 built, the tunnel done and never out of torches",
-    logHas("Built home 6") and jobState() == "done" and not logHas("Out of torches"), tostring(jobState()))
-check("T4: the 16 planks left came home with the supplies", count(chestAt(0, 1, 0), "minecraft:oak_planks") == 16,
-    count(chestAt(0, 1, 0), "minecraft:oak_planks") .. " planks at the start")
-check("T4: no chest dug with anything in it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILLED) .. " items spilled")
-check("T4: back at the start", atStart())

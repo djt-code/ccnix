@@ -1206,6 +1206,16 @@ function T.hasFuel(n)
     return level == "unlimited" or level >= n
 end
 
+-- Burn the selected slot's items, one at a time, till the tank holds `target`.  It ends when one more isn't burnt
+-- too: at its limit the tank takes none and turtle.refuel still says true, so a target over the limit (or an item
+-- that would overfill it, where that is refused) would be asked for for ever.
+local function burnTo(target)
+    while turtle.getFuelLevel() < target do
+        local was = turtle.getFuelLevel()
+        if not turtle.refuel(1) or turtle.getFuelLevel() <= was then break end
+    end
+end
+
 -- Burn fuel from the inventory until the tank holds `target`.  Only what
 -- T.fuel lists is burnt: logs, planks, sticks, chests and crafting tables
 -- burn too, but they're what chests and torches are made from.
@@ -1217,9 +1227,7 @@ function T.refuelTo(target)
         local it = turtle.getItemDetail(slot)
         if it and T.fuel[it.name] then
             turtle.select(slot)
-            if turtle.refuel(0) then
-                while turtle.getFuelLevel() < target and turtle.refuel(1) do end
-            end
+            if turtle.refuel(0) then burnTo(target) end
         end
         if turtle.getFuelLevel() >= target then break end
     end
@@ -3646,7 +3654,16 @@ function T.refuelFrom(side, target)
     local _, drop = sideFuncs(side)
     local buckets = T.countItem("minecraft:bucket")
     T.refuelTo(target)
-    for name in pairs(T.fuel) do
+    -- in a fixed order (pairs has none, and which fuel is burnt first changes what is left): the least fuel an
+    -- item first, so loose coal goes before blocks of it
+    local names = {}
+    for name in pairs(T.fuel) do names[#names + 1] = name end
+    table.sort(names, function(a, b)
+        local va, vb = T.FUEL_VALUE[a] or 0, T.FUEL_VALUE[b] or 0
+        if va ~= vb then return va < vb end
+        return a < b
+    end)
+    for _, name in ipairs(names) do
         local per
         while turtle.getFuelLevel() < target and (T.countContainer(side, name) or 1) > 0 do
             local want = per and math.ceil((target - turtle.getFuelLevel()) / per) or 1
@@ -3659,7 +3676,7 @@ function T.refuelFrom(side, target)
                 local it = turtle.getItemDetail(s)
                 if it and it.name == name then
                     turtle.select(s)
-                    while turtle.getFuelLevel() < target and turtle.refuel(1) do end
+                    burnTo(target)
                 end
             end
             turtle.select(sel)
@@ -3717,7 +3734,7 @@ T.registry = {
     light = "tl.light", darkCells = "tl.light", planLights = "tl.light",
     -- tl.craft: recipes, crafting from a chest, and smelting
     craft = "tl.craft", canCraft = "tl.craft", recipe = "tl.craft", addRecipe = "tl.craft", forgetRecipe = "tl.craft",
-    smelt = "tl.craft", fuelTicks = "tl.craft", smeltsTo = "tl.craft",
+    packNine = "tl.craft", smelt = "tl.craft", fuelTicks = "tl.craft", smeltsTo = "tl.craft",
     craftBatch = "tl.craft", smeltAt = "tl.craft", craftPlan = "tl.craft",
     -- tl.store: the chests at home, what is in them, putting away and fetching
     addChest = "tl.store", forgetChest = "tl.store", chests = "tl.store", catalogue = "tl.store", where = "tl.store",
