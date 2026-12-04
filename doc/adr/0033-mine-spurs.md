@@ -37,14 +37,18 @@ half way along the segment, clear of the homes' chests.
   while the fuel to go on and get back allows.
 - **Short of the fuel for it:** the fuel from the homes behind first, as a trip for fuel takes it, then the spur. (In
   the lean run, 6 fuel short of a spur, it walked to the start for the blocks five times, each about 18,000 blocks
-  there and back, with fuel in the homes behind.)
+  there and back, with fuel in the homes behind.) The fuel is counted to the nearest dry segment that still has a
+  place for a spur. (On the wide strip, the dry segments next to a lake's had no place left. Counted to the nearest
+  dry one, the fuel looked enough, the spur fell short, and the turtle walked to the start for the blocks three times.)
 - **After:** the foot of the spur is filled again.
 
 ### Spurs for fuel
 
-- **When:** the turtle has a Geo Scanner and is short of fuel. Deep in the tunnel, that's at a segment's end with less
-  than four segments' fuel at hand (aboard and in the home's stock), while there is still fuel to dig with. A trip
-  forced by low fuel leaves too little to dig a spur, so in the sim's first runs none was ever dug from one.
+- **When:** the turtle has a Geo Scanner, is short of fuel, and the homes behind can't give it (the owner: the coal in
+  the chests first, a hunt only once it's gone). On a trip for fuel, that's after their fuel, before the start. Deep in
+  the tunnel, it's also at a segment's end, with less than four segments' fuel at hand (aboard and in the home's stock)
+  and less than that in the homes behind, while there is still fuel to dig with. A trip forced by low fuel leaves too
+  little to dig a spur, so in the sim's first runs none was ever dug from one.
 - **Where:** not in a segment where open water was worked: in the far run's first try, every spur there met water a
   block out.
 - **How:** out past the band the tunnel's scans saw, `2 * SCAN_RADIUS + 1` blocks (17 with the scanner's free radius).
@@ -80,13 +84,22 @@ since it says nothing about the rock out there.
 
 ### Depth
 
-Deep in the tunnel (past `mine.spurDeep`, 500 blocks from the start), a spur comes first:
+Deep in the tunnel (past `mine.spurDeep`, 500 blocks from the start), a spur for bulk comes before the trip to the
+start. Nearer the start, the start gives the blocks.
 
-- **for bulk:** before the trip to the start;
-- **for fuel:** before the homes behind and the start, and also at the end of a segment when the fuel to go on runs
-  short.
+A spur for fuel comes after the homes behind at any depth. At first it came before them deep in the tunnel. On the wide
+strip, the far run then dug a spur at z=9,666 that lost 1,260 fuel, with about 180,000 in the homes' chests behind.
 
-Nearer the start, the start gives the blocks, and a spur for fuel comes after the homes behind, before the start.
+### Fuel at the start
+
+The way out and back past z≈9,935 is more than the tank's 20,000, so the rest rides as coal. On the wide strip,
+the runs went to the start for a haul or for chests with a full load of valuables. That left no slot for the coal on
+the walk back. At the start the top chest was empty, and each run waited there, 74 to 290 fuel short, with 77,000 to
+182,000 fuel in the homes. Base 0.73.1 did the same.
+
+Now, short at the start, the turtle counts the fuel of the homes on the way out, by the ledger, as far as its own fuel
+reaches there and back. It takes that fuel as it passes them. The stocks it borrows are put back from the start on a
+later trip out, as for fuel from the homes behind.
 
 ### Settings
 
@@ -103,8 +116,9 @@ These were taken without the owner's word, and are theirs to change:
 - **D3: at most 64 steps out for bulk.** That's 192 blocks, three stacks.
 - **D4: the side cells are checked only by scans and the looks up and down.** The turtle doesn't turn to look at the
   spur's walls. Water beside a spur, unscanned, stays in the rock, since the spur's wall is left standing.
-- **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand.** Fewer means hunts less often but each one
-  more pressed; more means hunts sooner.
+- **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand,** once the homes behind hold less than
+  that. Fewer means hunts less often but each one more pressed; more means hunts sooner. "None at all in the homes"
+  was tried: every home keeps a stock of 8 coal, so the hunt never began, and sim S8 waited at the start for fuel.
 - **D6: fresh rock 8 segments on.** That's how often a spur that finds nothing may be risked once one has. Never would
   keep the owner's rule over the whole run, but one spur that found nothing would end the hunting for good.
 
@@ -136,8 +150,9 @@ one scanning outside it found none (9 spurs, −1,170). The runs understate fuel
 
 ## Action items
 
-1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S11: bulk, bulk past water, fuel, fuel past
+1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S13: bulk, bulk past water, fuel, fuel past
    water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
-   shell's blocks, a spur begun a few blocks short, a spur short of fuel): 0.74.0.
+   shell's blocks, a spur begun a few blocks short, a spur short of fuel, the homes' coal before a fuel spur, the
+   homes' fuel on the way out from the start): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.
