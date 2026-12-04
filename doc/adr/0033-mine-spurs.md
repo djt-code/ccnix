@@ -254,4 +254,4 @@ blocks of width; that's where they go, so they see real rock too.
    Lean goes further and brings more. Far ends about 100 blocks short, about 2% less delivered. Both end at the start
    waiting for fuel: past z≈10,100 the walk out and back is more than the tank and the tunnel's coal give. The spurs'
    rock on this strip is poor (+266 to +478 a spur), and the lake segments past z=9,500 take none.
-3. [ ] An in-game check issue.
+3. [x] An in-game check issue: #572.
