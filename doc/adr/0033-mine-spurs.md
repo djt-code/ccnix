@@ -1,6 +1,6 @@
 # ADR-0033: mine digs spurs for bulk blocks and fuel
 
-**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D7 are open for the owner to change.
+**Status:** Accepted (2026-12-04). The design is the owner's, and the owner accepted D1 to D7 as built (2026-12-04).
 **Date:** 2026-12-04
 **Deciders:** Dan Theisen
 
@@ -154,9 +154,9 @@ later trip out, as for fuel from the homes behind.
 - `mine.spurs` (on): `false` digs none.
 - `mine.spurDeep` (500).
 
-## Open choices (D1 to D7)
+## Choices (D1 to D7)
 
-These were taken without the owner's word, and are theirs to change:
+These were the lead's calls, and the owner accepted them as built (2026-12-04):
 
 - **D1: `mine.spurDeep` = 500.** Below that, a walk to the start is cheaper than a spur. 0 makes spurs always come
   first. The sims run with 0.
