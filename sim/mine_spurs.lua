@@ -719,3 +719,77 @@ for _, case in ipairs({ { name = "19", grass = true }, { name = "20", opened = t
     end
     check(S .. "...the floor's spur fetched the coal", logHas("^Spur for fuel at z=8 %(floor%): 17 out, fuel %+"))
 end
+
+--------------------------------------------------------------------------
+-- 22. (the owner: no walk of 5,000 blocks back for fuel when spurs closer
+--    would give it; the far bench walked back 3,000 blocks at a time, and
+--    dug none)  S12's seam beside a tunnel 448 long, stopped (as by
+--    Ctrl+T) as home 13 is built (z=416).  Then the coal is taken from
+--    every chest but home 2's, which gets 64 (5,120 fuel, 352 blocks back),
+--    the ledger told so, and it is resumed on a tank of 1,200.  The walk
+--    there and back is more than an eighth of that fuel, so at the end of
+--    the segment, with less than 4 segments' fuel at hand, a spur comes
+--    first.  At a half (0.74.0 before the far bench), those homes counted
+--    as fuel at hand, and no spur was dug.
+--------------------------------------------------------------------------
+do
+    local kit = stock(32, 256)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    for x = 20, 24 do for y = -2, 2 do for z = 1, 448 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 20000, 20000, 0
+    ONPRINT = function(line)
+        if not line:find("^Built home 13 ") then return end
+        ONPRINT = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "448", "--spacing", "32", "--no-lights") end)
+    ONPRINT = nil
+    local function noCoal(t)
+        for i, it in pairs(t) do
+            if type(i) == "number" and it.name:find("coal") then t[i] = nil end
+        end
+    end
+    noCoal(Mine.inv)
+    for _, c in ipairs(Mine.chests()) do noCoal(c.inv or {}) end
+    local home2 = chestAt(-1, 0, 64)
+    local slot = 1
+    while home2[slot] do slot = slot + 1 end
+    home2[slot] = { name = "minecraft:coal", count = 64 }
+    local lines = {}
+    for line in (Mine.files["mine.ledger"] or ""):gmatch("[^\n]+") do
+        local w = {}
+        for word in line:gmatch("%S+") do w[#w + 1] = word end
+        local out = { w[1] }
+        if w[2] == "gone" then out[2] = "gone" end
+        for i = 2, #w - 1, 2 do
+            if not w[i]:find("coal") then out[#out + 1] = w[i]; out[#out + 1] = w[i + 1] end
+        end
+        if w[1] == "2" then out[#out + 1] = "minecraft:coal"; out[#out + 1] = "64" end
+        lines[#lines + 1] = table.concat(out, " ")
+    end
+    Mine.files["mine.ledger"] = table.concat(lines, "\n") .. "\n"
+    FUEL = 1200
+    local first
+    ONPRINT = function(line)
+        if first then return end
+        if line:find("^Fuel from the homes behind") then first = "homes" end
+        if line:find("^Spur for fuel") then first = "spur" end
+    end
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("--resume") end)
+    ONPRINT, ONSLEEP = nil, nil
+    check("S22: the only fuel behind 352 blocks back (the walk more than an eighth of it): a spur at hand first",
+        first == "spur", "first: " .. tostring(first) .. ", " .. logCount("^Spur for fuel") .. " fuel spurs, "
+        .. logCount("^Fuel from the homes behind") .. " walks to the homes behind")
+    check("S22: ...the tunnel done", jobState() == "done", tostring(jobState()))
+end

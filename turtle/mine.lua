@@ -3263,8 +3263,12 @@ borrowed = {}        -- homes whose fuel stock it took forward (not kept over a 
 -- (ADR-0033) The homes' fuel `sum`, `d` blocks back, is worth the walk while the walk there and back costs at most
 -- 1/PAY_SHARE of it.  (The SampleWorld sim of the homes' coal first: in a lake 9,000 blocks out, it walked from home
 -- 257 back to home 20 and back for 19,240 fuel, burning 17,000 of it, and dug no spur for fuel, with the homes nearer
--- long dry; the run ended waiting at the start, 16,000 short.)
-PAY_SHARE = 2
+-- long dry; the run ended waiting at the start, 16,000 short.)  A spur at hand costs about 100 moves for the 1,600 it
+-- is expected to find (SPUR_FUEL_GUESS): a walk that costs more than an eighth of the fuel waits till after them.
+-- (The far bench of 0.74.0 at a half: it walked from home 279 back to 196 and on back to 56, 3,000 blocks at a time,
+-- for 12,000 to 18,000 fuel each, and never dug a spur for fuel; the owner: no walk of 5,000 blocks back for fuel
+-- when spurs closer would give it.  The homes' coal isn't lost: the walks back to the start take it.)
+PAY_SHARE = 8
 function paysToFetch(sum, d) return 2 * d * PAY_SHARE <= sum end
 -- The fuel the homes behind `working` hold that's worth the walk: the most a paying reach of them gives.
 function payingBehind(working)
