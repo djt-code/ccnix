@@ -118,12 +118,12 @@
 --    (17 blocks), scans the cube there no scan has seen, and fetches its
 --    coal (and lava, with a bucket); once a spur finds less fuel than it
 --    spent, it hunts no further till the tunnel is 8 segments on, in
---    fresh rock.  Deep in the tunnel it hunts while less than 4
---    segments' fuel is at hand.  Water met on the way out is sealed and
+--    fresh rock.  Deep in the tunnel, with the homes behind out of fuel,
+--    it hunts while less than 4 segments' fuel is at hand.  Water met on the way out is sealed and
 --    the spur given up for another place.  Deep in the tunnel (past
---    `mine.spurDeep`, 500 blocks) a spur comes before the start, and for
---    fuel before the homes behind too; nearer the start, the start gives
---    the blocks, and a spur for fuel comes after the homes behind.
+--    `mine.spurDeep`, 500 blocks) a spur for bulk blocks comes before the
+--    start; nearer the start, the start gives them.  A spur for fuel comes
+--    only once the homes behind have none to give, at any depth.
 --  * Out of chests for the next home, or of fuel with none in the homes
 --    behind either: it goes back to the
 --    start (hauling on the way, and taking fuel from the homes it passes),
@@ -628,7 +628,7 @@ SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft t
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
 lavaOn = false ~= T.setting("mine.lava", true, "With a bucket, from a shaft: fill the tank from the lava the shaft's scans show round it")
 spursOn = false ~= T.setting("mine.spurs", true, "Dig sideways spurs out of the tunnel for bulk blocks (short of them in open water) and, with a Geo Scanner, for fuel")
-spurDeep = tonumber(T.setting("mine.spurDeep", 500, "Past this many blocks from the start, a spur comes before the homes behind and the start")) or 500
+spurDeep = tonumber(T.setting("mine.spurDeep", 500, "Past this many blocks from the start, a spur for bulk blocks comes before the walk to the start")) or 500
 -- Packing: "fuel" packs the spare coal only
 packArg = T.setting("mine.pack", true, "Craft valuables and spare coal into blocks of nine at the homes for the haul, and back into items at the start (false: carry them as dug; fuel: only the coal)")
 packOn, packValuables = packArg ~= false, packArg == true
@@ -3311,6 +3311,19 @@ function fuelFromBehind(need)
     return ok and fuelToGoOn(need)
 end
 
+-- The fuel the homes before home `upTo` hold, by the ledger (their stocks and stashes too), in fuel.  `reach`: only
+-- the homes the turtle can walk to from the start and back on that much fuel.
+function fuelBehind(upTo, reach)
+    local n = 0
+    for k = 1, upTo - 1 do
+        local has = ledgerHas(k)
+        if has and not has.gone and has.fuelWorth and (not reach or 2 * homeAt(k).z + T.cfg.fuelMargin <= reach) then
+            n = n + has.fuelWorth
+        end
+    end
+    return n
+end
+
 -- Go home, unload and refuel, and come back to this exact spot and
 -- facing (up the vein too, if in one).
 function trip(why)
@@ -3369,13 +3382,13 @@ function trip(why)
     -- again at once, round and round, till the homes' fuel stocks were gone and it ran dry on the way to the start
     local outThere = 2 * (math.abs(spot.x - home.x) + math.abs(spot.y - home.y) + math.abs(spot.z - home.z) + #path)
     -- (the fuel in the homes behind first: see fuelFromBehind)
-    -- (ADR-0033) and spurs for it: deep in the tunnel first, nearer the start after the homes behind
+    -- (ADR-0033) and spurs for it only when the homes behind have none to give, at any depth (the owner: the coal in
+    -- the chests first, a hunt for it only once that's gone)
     local working = home
     local need = FUEL_WORK + outThere
     local function fuelShort() return not fuelToGoOn(need) end
-    if fuelShort() and deepAt(working) then fuelSpurs(need, working) end
     if fuelShort() and not fuelFromBehind(need) then
-        if fuelShort() and not deepAt(working) then fuelSpurs(need, working) end
+        if fuelShort() then fuelSpurs(need, working) end
         if fuelShort() then
             if not waitSupplies then stop("Not enough fuel left to go on and still get back.") end
             -- (the SampleWorld sim of 0.73.1: in a lake, the bulk blocks it carried for the shell stayed in the start's
@@ -6077,11 +6090,12 @@ function mineSegment(z1, z2, from)
     if hasScanner then survey(z1, z2) end
     fetchTargets()                         -- the scanner's ore further out
     if hasScanner and SHAFT_DEPTH > 0 then digShaft(z1, z2) end
-    -- (ADR-0033) deep in the tunnel with less than SPUR_FUEL_AHEAD segments' fuel at hand: spurs for it while
-    -- there's fuel to dig them (the SampleWorld sim: waiting for a trip to force it, there never was; the homes
-    -- behind gave it, 2,500 blocks back)
+    -- (ADR-0033) deep in the tunnel with less than SPUR_FUEL_AHEAD segments' fuel at hand, and the homes behind holding
+    -- less than that too: spurs for it while there's fuel to dig them (the owner: the coal in the homes' chests first;
+    -- the SampleWorld sim dug spurs here with 180,000 fuel in the homes behind)
     local ahead = SPUR_FUEL_AHEAD * fuelGoal
-    if hasScanner and spursOn and deepAt(home) and fuelAtHand(home) < home.z + T.cfg.fuelMargin + ahead then
+    if hasScanner and spursOn and deepAt(home) and fuelAtHand(home) < home.z + T.cfg.fuelMargin + ahead
+            and fuelBehind(home.k) < ahead then
         fuelSpurs(ahead, home, { k = home.k, z1 = z1, z2 = z2 })
     end
     relight()                              -- what veins knocked off
@@ -6305,8 +6319,9 @@ end
 --    taken again goes on another 2 * SCAN_RADIUS + 1 to the next unseen cube.
 -- Water met on the way out (ahead, or above or below, or by what the scans showed beside the next block) is sealed
 -- and the spur given up: that place is never used again, and the next is tried (the owner).
--- Deep in the tunnel (past mine.spurDeep) a spur comes first: before the homes behind for fuel, and the start for
--- either.  Nearer the start, the homes behind and the start come first, a spur for fuel only before the start.
+-- Deep in the tunnel (past mine.spurDeep) a spur for bulk blocks comes before the start; nearer the start, the start
+-- gives them.  A spur for fuel comes only once the homes behind have none to give (the owner: the coal in the chests
+-- first), and before the start.
 SPUR_BULK_MAX = 64   -- steps out for bulk blocks at most
 SPUR_FUEL_GUESS = 1600   -- fuel a hunt expects from a spur till one has been measured (20 coal)
 SPUR_FUEL_AHEAD = 4      -- deep in the tunnel, segments' fuel (fuelGoal) kept at hand by spurs
@@ -7296,10 +7311,21 @@ end
 -- At the start: the tank filled from the top chest to `need` (over the
 -- tank's limit, the rest as fuel items aboard: see fuelUp); with too
 -- little there, wait for more (mine.wait), looking every minute, or stop.
-function fuelAtStart(need, why)
+-- `upTo`: the way out to that home takes fuel from the homes it passes
+-- (see refillStocks), so theirs counts, by the ledger, as far as the fuel
+-- it has reaches.
+function fuelAtStart(need, why, upTo)
     local told = false
     while true do
         if fuelUp("top", need) then return end
+        -- (the SampleWorld sim: at z=10,044 the way out and back was over the tank's 20,000, a full load of valuables
+        -- had left no slot for coal on the walk back, and it waited at the start 218 fuel short, with 180,000 in the
+        -- homes' chests)
+        if upTo and T.totalFuelAvailable() + fuelBehind(upTo, T.totalFuelAvailable()) >= need then
+            print(string.format("%s: it needs %d fuel and has %d; the rest from the homes on the way out.", why, need,
+                T.totalFuelAvailable()))
+            return
+        end
         waitOrStop(string.format("%s: it needs %d fuel and has %d; put fuel in the start's top chest.", why, need,
             T.totalFuelAvailable()), told)
         told = true
@@ -7407,10 +7433,11 @@ end
 -- chests the tunnel behind can spare taken along, to build homes with:
 -- the wet stores the work has left behind, and the valuables chests the
 -- hauls have emptied (their fuel stock comes along, not put back).
-function refillStocks(upTo, filler)
+function refillStocks(upTo, filler, fuelNeed)
     local short = 0
     for k = 1, upTo - 1 do
         local h = homeAt(k)
+        local tookFuel = fuelOnTheWay(k, fuelNeed)
         -- (filler: bulk blocks wanted for a shell) from each bulk chest it passes, till it has them
         if filler and hasBulkStore(k) and T.countItem(isFiller) < filler then
             alongAxis("z", h.z)
@@ -7429,7 +7456,7 @@ function refillStocks(upTo, filler)
             if back then borrowed[k] = nil end
         end
         -- (ADR-0031) and every stash, topped up to its STASH_FUEL; and what fuelFromBehind took forward
-        if not back and ((drained and drained[k]) or borrowed[k] or isStash(k)) then
+        if not back and not tookFuel and ((drained and drained[k]) or borrowed[k] or isStash(k)) then
             alongAxis("z", h.z)
             T.face(h.face)
             local stock = stockOf(k) * 80                -- (in fuel: 8 or 64 coal's worth)
@@ -7438,9 +7465,11 @@ function refillStocks(upTo, filler)
                 if have >= stock then break end
                 local it = turtle.getItemDetail(s)
                 local per = it and T.fuel[it.name] and T.FUEL_VALUE[it.name]
-                if per and per > 0 then
+                -- (never what the rest of the way out and back needs)
+                local spare = fuelNeed and math.floor((T.totalFuelAvailable() - (fuelNeed - h.z)) / (per or 1)) or math.huge
+                if per and per > 0 and spare > 0 then
                     turtle.select(s)
-                    turtle.drop(math.min(it.count, math.ceil((stock - have) / per)))
+                    turtle.drop(math.min(it.count, spare, math.ceil((stock - have) / per)))
                     have = have + (it.count - turtle.getItemCount(s)) * per
                 end
             end
@@ -7454,6 +7483,26 @@ function refillStocks(upTo, filler)
             FUEL_STOCK, STASH_FUEL))
     end
     drained = nil
+end
+
+-- On the way out from the start: fuel from home k's chest when what the turtle has is short of `need` (the way out and
+-- back, from the start) less the way it has come (see fuelAtStart).  A stock it takes from is noted (borrowed), to be
+-- put back from the start as fuelFromBehind's are.  True if it took some.
+function fuelOnTheWay(k, need)
+    local h = homeAt(k)
+    if not need or haveFuelFor(need - h.z) then return false end
+    local has = ledgerHas(k)
+    if has and (has.gone or (has.fuelWorth or 0) == 0) then return false end
+    alongAxis("z", h.z)
+    T.face(h.face)
+    if not containerOn("front") then return false end
+    local before = T.totalFuelAvailable()
+    fuelUp("front", need - h.z)
+    noteChest(h)
+    if fuelWorthIn("front") < stockOf(k) * 80 then borrowed[k] = true end
+    local took = T.totalFuelAvailable() - before
+    if took > 0 then print(string.format("Fuel from home %d on the way out: %d (fuel %d).", k, took, T.totalFuelAvailable())) end
+    return took > 0
 end
 
 -- (ADR-0031) The fuel the stashes before home `upTo` are short of (by the ledger), in fuel: carried out from the start.
@@ -7639,7 +7688,7 @@ function viaStart(why, need)
         print(string.format("Chests for the next home from the tunnel behind (%d to take back) and the wood at home %d (for %d).",
             behind, working.k, need.craft))
     end
-    fuelAtStart(outAndBack, why)
+    fuelAtStart(outAndBack, why, working.k)
     home = homeAt(0)
     -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead); and what the tank
     -- couldn't hold of the way out and back
@@ -7655,12 +7704,13 @@ function viaStart(why, need)
     if need.filler then restockSet("bottom", FILLER, need.filler, ROOM) end
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     local chestsWere = T.countItem(function(n) return CHEST_ITEMS[n] end)
-    refillStocks(working.k, need.filler)
+    refillStocks(working.k, need.filler, outAndBack)
     local brought = T.countItem(function(n) return CHEST_ITEMS[n] end) - chestsWere
     if brought > 0 then print(string.format("Took %d chests back from the homes behind on the way out.", brought)) end
     if need.filler and T.countItem(isFiller) < math.min(need.filler, 64) then
         fillerAtStart(why, need.filler)
-        fuelAtStart(outAndBack, why)
+        fuelAtStart(outAndBack, why, working.k)
+        for k = 1, working.k - 1 do fuelOnTheWay(k, outAndBack) end
     end
     wetFrom = nil
     alongAxis("z", working.z)

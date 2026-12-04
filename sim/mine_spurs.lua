@@ -388,3 +388,98 @@ do
     check("S11: ...the tunnel finished, never waited at the start", jobState() == "done" and (SLEPT or 0) == 0,
         tostring(jobState()))
 end
+
+--------------------------------------------------------------------------
+-- 12. (the owner: the coal in the chests first, a hunt only once it's gone)
+--    Deep in the tunnel (mine.spurDeep=0), less than 4 segments' fuel at
+--    hand (2,736), with more in the homes behind: a 3x3 tunnel 320 long
+--    with a Geo Scanner, homes every 32 (each keeps a stock of 8 coal), a
+--    seam 20 to 24 out from the right wall all along.  As home 6 is built
+--    (5 stocks behind it, 3,200) the tank is left 1,500, no coal aboard or
+--    in the homes from it on.  No spur comes before the homes' coal: before,
+--    deep in the tunnel, a spur came first, at the segment's end.
+--------------------------------------------------------------------------
+do
+    local kit = stock(8, 256)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    for x = 20, 24 do for y = -2, 2 do for z = 1, 320 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 20000, 20000, 0
+    local done, spurFirst = false, nil
+    ONPRINT = function(line)
+        if done and spurFirst == nil then
+            if line:find("^Fuel from the homes behind") then spurFirst = false end
+            if line:find("^Spur for fuel") then spurFirst = true end
+        end
+        if done or not line:find("^Built home 6 ") then return end
+        done = true
+        FUEL = 1500
+        for _, c in ipairs(Mine.chests()) do
+            for i, it in pairs(c.z >= 192 and c.inv or {}) do
+                if type(i) == "number" and it.name:find("coal") then c.inv[i] = nil end
+            end
+        end
+        for s = 1, 16 do
+            if Mine.inv[s] and Mine.inv[s].name:find("coal") then Mine.inv[s] = nil end
+        end
+    end
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "320", "--spacing", "32", "--no-lights") end)
+    ONPRINT, ONSLEEP = nil, nil
+    check("S12: deep, less than 4 segments' fuel at hand, more in the homes behind: no spur before their coal",
+        done and spurFirst ~= true, "a spur first: " .. tostring(spurFirst) .. ", " .. logCount("^Spur for fuel") .. " fuel spurs")
+    check("S12: ...the tunnel done, no wait at the start", jobState() == "done" and not logHas("Waiting at the start"),
+        tostring(jobState()))
+end
+
+--------------------------------------------------------------------------
+-- 13. (the SampleWorld sim: at z=10,044 the way out and back was over the
+--    tank's 20,000, a full load of valuables had left no slot for coal on
+--    the walk back, and it waited at the start 218 fuel short with 180,000
+--    in the homes)  A 1,200 tank, a 2x2 tunnel 672 long, homes every 32, a
+--    haul every 5 homes.  On the last haul's walk back (from z=640: out and
+--    back is 1,410) the coal it carries and the start's are taken away as
+--    it nears the start.  It counts the homes' fuel on the way out, takes
+--    it as it passes them, and finishes: before, it stopped asking for fuel
+--    at the start.
+--------------------------------------------------------------------------
+do
+    local mock = require("mock")
+    local limit = mock.FUEL_LIMIT
+    mock.FUEL_LIMIT = 1200
+    setup(stock(60, 640))
+    set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
+    set(0, -1, 0, Mine.bigChest())
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 1200, 1200, 0
+    local hauls, stripped = 0, false
+    ONPRINT = function(line)
+        if line:find("^Walking back to the start") then hauls = hauls + 1 end
+        if hauls == 4 and not stripped and line:find("^Fuel from the homes on the way") then
+            stripped = true
+            for s = 1, 16 do
+                if Mine.inv[s] and Mine.inv[s].name:find("coal") then Mine.inv[s] = nil end
+            end
+            local top = chestAt(0, 1, 0)
+            for i, it in pairs(top) do
+                if type(i) == "number" and it.name:find("coal") then top[i] = nil end
+            end
+        end
+    end
+    withSettings({ ["mine.wait"] = false, ["mine.haulEvery"] = 5 }, function() run("2", "2", "672", "--spacing", "32", "--no-lights") end)
+    ONPRINT = nil
+    check("S13: at the start short of the way out and back, the top chest empty: the homes' fuel on the way out",
+        stripped and logHas("the rest from the homes on the way out") and logHas("^Fuel from home %d+ on the way out")
+        and not logHas("put fuel in the start's top chest"), "stripped " .. tostring(stripped))
+    check("S13: ...the tunnel done, never on an empty tank", jobState() == "done" and DRY == 0,
+        tostring(jobState()) .. ", " .. DRY .. " dry")
+    mock.FUEL_LIMIT = limit
+end
