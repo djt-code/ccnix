@@ -51,8 +51,7 @@ local function get(x, y, z)
     local b = W[k(x, y, z)]
     if b ~= nil then return b or nil end
     if z < 1 then return nil end                    -- open space behind the tunnel face
-    if STRIP then                                   -- a strip of a real world, read as it's reached (Mine.strip)
-        local s = STRIP
+    for _, s in ipairs(STRIP or {}) do              -- strips of a real world, read as they're reached (Mine.strip)
         if x >= s.x0 and x <= s.x1 and y >= s.y0 and y <= s.y1 and z <= s.z1 then
             local i = string.byte(s.bytes, ((z - 1) * s.ny + (y - s.y0)) * s.nx + (x - s.x0) + 1)
             local p = s.blocks[i]
@@ -187,8 +186,9 @@ end
 -- A long strip of a real world (a script outside the repo writes it: one byte a block, z outermost, then y, then
 -- x, over the box `meta.box` = { x0, x1, y0, y1, 1, z1 }, `meta.palette` naming each byte, 0 air), read as the
 -- turtle reaches it rather than set block by block: the cells it changes go into the world as ever.  After
--- Mine.setup, which forgets it.
-function Mine.strip(metaPath, binPath)
+-- Mine.setup, which forgets it.  `more`: another strip of the same world, read where the first ones don't reach (a
+-- wide band at the tunnel's height beside a tall narrow one: spurs go out further than shafts).
+function Mine.strip(metaPath, binPath, more)
     local meta = dofile(metaPath)
     local f = assert(io.open(binPath, "rb"))
     local bytes = f:read("a")
@@ -203,8 +203,9 @@ function Mine.strip(metaPath, binPath)
         elseif parts[3] then b.level = tonumber(parts[3]) end
         blocks[i] = b
     end
-    STRIP = { bytes = bytes, blocks = blocks, x0 = x0, x1 = x1, y0 = y0, y1 = y1, z1 = z1,
-              nx = x1 - x0 + 1, ny = y1 - y0 + 1 }
+    local s = { bytes = bytes, blocks = blocks, x0 = x0, x1 = x1, y0 = y0, y1 = y1, z1 = z1,
+                nx = x1 - x0 + 1, ny = y1 - y0 + 1 }
+    if more and STRIP then STRIP[#STRIP + 1] = s else STRIP = { s } end
 end
 
 -- Every chest in the world, once each (a double chest's halves share one): { x, y, z, inv } by where it is.
