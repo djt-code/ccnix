@@ -211,3 +211,80 @@ for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "
         check(S .. "...the spur's foot filled again", get(mx, 0, 16) ~= nil)
     end
 end
+
+--------------------------------------------------------------------------
+-- 8. A fuel hunt that found less than it spent doesn't end hunting for
+--    good: a 3x3 tunnel 640 long with a Geo Scanner, 40 coal in the kit
+--    and none near the start; a seam 17 to 21 out from the right wall
+--    from z=360 on.  The first hunt's spur (z=112) finds nothing; 8
+--    segments on (z=368) the rock is tried afresh, and the seam pays for
+--    the tunnel's end.
+--------------------------------------------------------------------------
+do
+    local kit = stock(16, 40)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    for x = 20, 24 do for y = -2, 2 do for z = 360, 640 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 400, 400, 0
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "640", "--spacing", "32", "--no-lights") end)
+    ONSLEEP = nil
+    check("S8: a spur that found less than it spent (z=112), then the rock 8 segments on tried afresh (z=368): fuel found",
+        logHas("^Spur for fuel at z=112 %(right wall%): 17 out, fuel %-%d+ net")
+        and logHas("^Spur for fuel at z=368 %(right wall%): 17 out, fuel %+%d+ net"),
+        logCount("^Spur for fuel at") .. " fuel spurs")
+    check("S8: ...the tunnel done, no wait at the start", jobState() == "done" and not logHas("Waiting at the start"),
+        tostring(jobState()))
+end
+
+--------------------------------------------------------------------------
+-- 9. (no spurs; the SampleWorld sim of 0.73.1) A trip to the start for fuel
+--    while it carries bulk blocks for a shell, and short of more: the
+--    blocks came back with it.  They stayed in the start's bottom chest
+--    before, and back at work it stopped for them (in the far run, then
+--    ran dry on the walk back).  The lake of 1; at the first shortage the
+--    tank is all but empty, 6 coal are put in the start's top chest, and
+--    every chest's bulk is taken, the turtle left 64.
+--------------------------------------------------------------------------
+do
+    setup(stock(8, 0))
+    table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
+    lake(-3, 5, -3, 5, 100, 170)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, PLACED = 20000, 20000, 0, 0
+    WATERY = true
+    settleWater()
+    local done = false
+    ONPRINT = function(line)
+        if done or not line:find("^Out of blocks for the shell") then return end
+        done = true
+        FUEL = 150
+        table.insert(chestAt(0, 1, 0), { name = "minecraft:coal", count = 6 })
+        noBulkAnywhere()
+        for s = 1, 16 do
+            if Mine.inv[s] and Mine.inv[s].name:find("cobble") then Mine.inv[s] = nil end
+        end
+        for s = 1, 16 do
+            if not Mine.inv[s] then Mine.inv[s] = { name = "minecraft:cobblestone", count = 64 }; break end
+        end
+    end
+    ONSLEEP = function()
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurs"] = false }, function() run("3", "3", "160", "--spacing", "32", "--no-lights") end)
+    ONPRINT, ONSLEEP = nil, nil
+    WATERY = false
+    check("S9: a trip for fuel with the shell's bulk blocks aboard brought them back: no stop for them",
+        logHas("^Low on fuel: back to the start") and not logHas("Out of bulk blocks for the shell at z=%d+ %(needs"))
+    check("S9: ...the tunnel dry behind the lake", wetIn(0, 2, 0, 2, 1, 99) == 0, wetIn(0, 2, 0, 2, 1, 99) .. " water")
+end

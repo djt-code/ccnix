@@ -3360,7 +3360,9 @@ function trip(why)
         if fuelShort() and not deepAt(working) then fuelSpurs(need, working) end
         if fuelShort() then
             if not waitSupplies then stop("Not enough fuel left to go on and still get back.") end
-            viaStart("Low on fuel", { fuel = need, working = working })
+            -- (the SampleWorld sim of 0.73.1: in a lake, the bulk blocks it carried for the shell stayed in the start's
+            -- bottom chest, and it stopped for them back at work, then ran dry walking back) the shell's along too
+            viaStart("Low on fuel", { fuel = need, working = working, filler = fillerWant })
         end
     end
     tunnelTo(spot)
@@ -6290,9 +6292,11 @@ end
 SPUR_BULK_MAX = 64   -- steps out for bulk blocks at most
 SPUR_FUEL_GUESS = 1600   -- fuel a hunt expects from a spur till one has been measured (20 coal)
 SPUR_FUEL_AHEAD = 4      -- deep in the tunnel, segments' fuel (fuelGoal) kept at hand by spurs
+SPUR_RETRY = 8           -- segments on from a spur that found less than it spent, before the rock is tried afresh
 SPURS_FILE = T.dataPath("mine.spurs")
 spurs, spurBad, wetSeg = {}, {}, {}     -- "z side" -> { len, kind }; "z side" -> true; home k -> true (open water)
-spurHunt = { n = 0, found = 0 }          -- the fuel hunts' spurs: how many, and the fuel they found (net of the walk)
+spurHunt = { n = 0, found = 0 }          -- the fuel hunts' spurs: how many, the fuel they found (net of the walk),
+                                         -- and dudZ: where the last that found less than it spent was dug from
 spurring = false
 
 function saveSpurs()
@@ -6643,7 +6647,12 @@ function fuelSpurs(need, working, just)
             if spurUnseen(tip) then
                 local expect = spurHunt.n > 0 and spurHunt.found / spurHunt.n or SPUR_FUEL_GUESS
                 local cost = 2 * math.abs(T.pos.z - place.z) + 2 * len + 2 * math.abs(X1 - X0)
-                if expect <= cost then break end
+                if expect <= cost then
+                    -- (the SampleWorld sim: one spur that found less than it spent, early on, ended the hunting for
+                    -- the rest of a 9,000-block run) the rock SPUR_RETRY segments on is measured afresh
+                    if not (spurHunt.dudZ and working.z - spurHunt.dudZ >= SPUR_RETRY * SPACING) then break end
+                    spurHunt.n, spurHunt.found, spurHunt.dudZ = 0, 0, nil
+                end
                 if fuelAboard() < working.z + T.cfg.fuelMargin + cost + 2 * R then break end
                 tries = tries + 1
                 if toSpur(place, Y0) then
@@ -6652,7 +6661,9 @@ function fuelSpurs(need, working, just)
                     if not why then
                         net = net - 2 * math.abs(T.pos.z - working.z)
                         spurHunt.n, spurHunt.found = spurHunt.n + 1, spurHunt.found + net
-                        if net <= 0 then tries = 4 end    -- (it found less than it spent: no more hunting now)
+                        if net <= 0 then              -- (it found less than it spent: no more hunting here)
+                            tries, spurHunt.dudZ = 4, working.z
+                        end
                     end
                 end
             end
