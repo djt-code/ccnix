@@ -120,8 +120,9 @@ start. Nearer the start, the start gives the blocks.
 A spur for fuel comes after the homes behind at any depth. At first it came before them deep in the tunnel. On the wide
 strip, the far run then dug a spur at z=9,666 that lost 1,260 fuel, with about 180,000 in the homes' chests behind.
 
-But only the homes behind that pay for the walk come first: a reach of homes whose walk there and back is at most half
-the fuel they hold (`PAY_SHARE` = 2). The order is:
+But only the homes behind that pay for the walk come first: a reach of homes whose walk there and back is at most an
+eighth of the fuel they hold (`PAY_SHARE` = 8). A spur at hand costs about 100 moves for the 1,600 it is expected to
+find, so a walk dearer than that waits. The order is:
 
 1. the homes behind, as far as they pay;
 2. spurs for fuel;
@@ -130,6 +131,12 @@ the fuel they hold (`PAY_SHARE` = 2). The order is:
 
 With every home behind first, the lean run walked back to home 20 and to home 4 for about 19,000 fuel each, and the
 walks cost nearly all of it. Its deep spurs for fuel never came.
+
+At first the homes paid at half (`PAY_SHARE` = 2). Those homes also counted as fuel at hand, so the check at a
+segment's end, where the spurs for fuel are dug, never fired. When the tank ran low, the spare above the walk back was
+too small for a spur. The far run walked from home 279 back to home 196, and on down to home 56, about 3,000 blocks at
+a time, and fuelSpurs was called once in the whole run. The owner: no walk of 5,000 blocks back for fuel where spurs
+closer would give it (sim S22). The homes' coal isn't lost by waiting: the walks back to the start take it.
 
 ### Fuel at the start
 
@@ -147,7 +154,7 @@ later trip out, as for fuel from the homes behind.
 - `mine.spurs` (on): `false` digs none.
 - `mine.spurDeep` (500).
 
-## Open choices (D1 to D6)
+## Open choices (D1 to D7)
 
 These were taken without the owner's word, and are theirs to change:
 
@@ -159,9 +166,12 @@ These were taken without the owner's word, and are theirs to change:
   3 blocks) sent the next wall 900 blocks back to the next spur.
 - **D4: the side cells are checked only by scans and the looks up and down.** The turtle doesn't turn to look at the
   spur's walls. Water beside a spur, unscanned, stays in the rock, since the spur's wall is left standing.
-- **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand,** once the homes behind hold less than
-  that. Fewer means hunts less often but each one more pressed; more means hunts sooner. "None at all in the homes"
-  was tried: every home keeps a stock of 8 coal, so the hunt never began, and sim S8 waited at the start for fuel.
+- **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand,** once the homes behind that pay for the
+  walk hold less than that. Fewer means hunts less often but each one more pressed; more means hunts sooner. "None at
+  all in the homes" was tried: every home keeps a stock of 8 coal, so the hunt never began, and sim S8 waited at the
+  start for fuel.
+- **D7: the homes behind pay at an eighth (`PAY_SHARE` = 8).** At a half, the far run walked 3,000 blocks at a time
+  and dug no spur. A larger share puts spurs before nearer homes; a smaller one puts longer walks before spurs.
 - **D6: fresh rock 8 segments on.** That's how often a spur that finds nothing may be risked once the hunt as a whole
   has found less than it spent. Never would keep the owner's rule over the whole run, but one bad stretch of rock
   would end the hunting for good.
@@ -181,11 +191,23 @@ fuel. On the wide strip, the same code with and without it (and the take-back fi
 It helps. The stocks are fuel spread along the tunnel, and the walks back out and the fetches from the homes behind
 take it as they pass. So it stays.
 
-## A fix found on the way
+## Fixes found on the way
 
 In the 0.73.1 far run, a trip to the start for fuel, made while the turtle carried bulk blocks for a shell, left them
 in the start's bottom chest. Back at work it stopped for them, then ran dry walking back (#571). The trip for fuel now
 brings them back out (sim S9).
+
+Once bulk spurs dug their whole length, the lean run ended at z=8,388, out of chests, with 7,452 coal at the start. It
+had matched the run before it move for move up to home 233. Three faults on the way to a chest:
+
+- **A valuables chest with a stray cobblestone in it was never taken back.** Homes with no bulk chest keep it in the
+  valuables chest. The ledger counts bulk as nothing, so the way out counted on that chest, but the take-back refused
+  any chest holding more than fuel: about a hundred times in the run. The bulk now comes aboard with the fuel, as
+  filler (sim T5 in `mine_thrift`).
+- **Out of chests after a haul brought too few, it skipped the wood again.** The wood is skipped when the tunnel behind
+  is to give chests; once a haul has been and they came to too few, the wood comes first.
+- **The trip to the start for chests brought only the way out and back and 100.** It was then "Not enough fuel to
+  gather" for wood 21 blocks away. It brings a gather's fuel (400) on top.
 
 ## The sim's strip
 
@@ -217,7 +239,19 @@ blocks of width; that's where they go, so they see real rock too.
    shell's blocks, a spur begun a few blocks short, a spur short of fuel, the homes' coal before a fuel spur, the
    homes' fuel on the way out from the start) and S14 to S17 (a fuel spur from the ceiling, from the floor, several
    in a segment with no scans overlapping, none where a shaft's scans saw), S18 (a hunt that's ahead goes on past
-   a spur that found less than it spent) and S19 to S21 (the ground: stopped short of grass, dirt back in a hole
-   opened, none ending at y=60 or above): 0.74.0.
-2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
+   a spur that found less than it spent), S19 to S21 (the ground: stopped short of grass, dirt back in a hole
+   opened, none ending at y=60 or above) and S22 (spurs before a walk dearer than an eighth of the fuel); and T5 in
+   `mine_thrift` (a chest with bulk in it taken back): 0.74.0.
+2. [x] The far and lean runs in SampleWorld (the wide strip), against ADR-0032's 0.73.1:
+
+   | Run | Reached | Delivered | Fuel spurs |
+   |---|---|---|---|
+   | far, 0.73.1 | z=10,224 | 70,032 | — |
+   | far, 0.74.0 | z=10,116 | 68,558 | 2 (+744) |
+   | lean, 0.73.1 | z=9,900 | 67,717 | — |
+   | lean, 0.74.0 | z=10,116 | 69,010 | 2 (+4,630) |
+
+   Lean goes further and brings more. Far ends about 100 blocks short, about 2% less delivered. Both end at the start
+   waiting for fuel: past z≈10,100 the walk out and back is more than the tank and the tunnel's coal give. The spurs'
+   rock on this strip is poor (+266 to +478 a spur), and the lake segments past z=9,500 take none.
 3. [ ] An in-game check issue.

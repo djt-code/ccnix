@@ -133,7 +133,7 @@
 --    `mine.spurDeep`, 500 blocks) a spur for bulk blocks comes before the
 --    start; nearer the start, the start gives them.  Short of fuel, it
 --    takes the homes behind first, as far back as their fuel is worth the
---    walk (twice the walk there and back), then spurs, then the homes
+--    walk (eight times the walk there and back), then spurs, then the homes
 --    further back, then the start.
 --  * Out of chests for the next home, or of fuel with none in the homes
 --    behind either: it goes back to the
