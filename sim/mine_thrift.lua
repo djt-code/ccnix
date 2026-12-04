@@ -5,8 +5,9 @@
 -- its floor cell filled, once the work is a store's spacing on, but not
 -- while it works in open water; out of chests with emptied homes behind
 -- it, the way out from the start brings their chests and it carries on
--- without waiting; and a craft the home's chest had no room for is done
--- at the next home, as soon as it's built.
+-- without waiting (taking aboard the bulk blocks left in them); and a
+-- craft the home's chest had no room for is done at the next home, as
+-- soon as it's built.
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")
@@ -161,6 +162,45 @@ end
 check("T2: the valuables all at the start", gems == 30 * 64, gems .. " of " .. 30 * 64)
 check("T2: no chest dug with anything in it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILLED) .. " items spilled")
 check("T2: back at the start", atStart())
+
+--------------------------------------------------------------------------
+-- T5. T2 with a cobblestone in each home's valuables chest besides (as the
+--     lean bench of 0.74.0 found them: homes with no bulk chest to put it
+--     in).  The ledger counts bulk as nothing, so the way out counts on
+--     those chests; it takes the cobblestone aboard and the chest back
+--     (0.74.0 refused a chest with anything but fuel in it, and waited at
+--     the start one chest short).
+--------------------------------------------------------------------------
+setup(stock(6, 128))
+set(0, 1, 0, Mine.bigChest(chestAt(0, 1, 0)))
+set(0, -1, 0, Mine.bigChest())
+startAt(); Mine.inv, Mine.files = {}, {}
+FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
+ONPRINT = function(line)
+    local k = tonumber(line:match("^Built home (%d) at"))
+    if not k or k > 5 then return end
+    local c, s = chestAt(-1, 0, 8 * k), 1
+    for i = 1, k == 5 and 14 or 4 do
+        while c[s] do s = s + 1 end
+        c[s] = { name = "modded:gem" .. (k * 20 + i), count = 64 }
+    end
+    while c[s] do s = s + 1 end
+    c[s] = { name = "minecraft:cobblestone", count = 1 }
+end
+ONSLEEP = function()
+    ONSLEEP = nil
+    STOPPED_HERE = true
+    error("Terminated", 0)
+end
+run("2", "2", "56", "--spacing", "8")
+ONPRINT, ONSLEEP = nil, nil
+check("T5: a cobblestone in each home's chest: out of chests for home 6, and the way out brought the emptied homes' chests",
+    logHas("Out of chests to build the next home: back to the start")
+    and logHas("chests back from the homes behind on the way out"))
+check("T5: no wait at the start for chests", not logHas("Waiting at the start") and not logHas("put them in the start's top chest"))
+check("T5: home 6 built, and the tunnel done", logHas("Built home 6") and jobState() == "done", tostring(jobState()))
+check("T5: no chest dug with anything in it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILLED) .. " items spilled")
+check("T5: back at the start", atStart())
 
 --------------------------------------------------------------------------
 -- T3. a craft the home's chest has no room for: 3 chests and a crafting

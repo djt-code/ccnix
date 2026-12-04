@@ -110,6 +110,31 @@
 --  * Out of fuel at the home it works from: it takes the fuel the homes
 --    behind keep (their stocks and stashes), the nearest first, and
 --    carries on; the next trip out from the start puts it back.
+--  * Spurs (`sysctl mine.spurs=false` digs none): a spur is a tunnel one
+--    block wide dug out of a finished segment.  Out of bulk blocks for a
+--    shell in open water, it digs one three high sideways from a wall,
+--    half way along the dry segment before the water, for the rock.
+--    Short of fuel, with a Geo Scanner, it digs one out past what the
+--    tunnel's scans saw (17 blocks), from either wall, the ceiling or the
+--    floor, and from as many places along a segment as fit with no two
+--    scans overlapping (nor a shaft's); it scans the cube there no scan
+--    has seen, and fetches its coal (and lava, with a bucket).  Once its
+--    spurs together have found less fuel than they spent, it hunts no
+--    further till the tunnel is 8 segments on, in fresh rock.  Deep in the tunnel, with
+--    the homes behind out of fuel, it hunts while less than 4 segments'
+--    fuel is at hand.  Water met on the way out is sealed and the spur
+--    given up for another place.  A spur from the ceiling leaves the
+--    ground's surface whole: it stops short of grass, snow, sand or a
+--    tree, and where it opens the ground's top from below (open air over
+--    it, grass beside it) it puts dirt back in the hole; no ore is
+--    fetched near the ground a scan shows.  With the world's y known (GPS
+--    or --origin), none is dug that would end at y=60 or above.  Deep in
+--    the tunnel (past
+--    `mine.spurDeep`, 500 blocks) a spur for bulk blocks comes before the
+--    start; nearer the start, the start gives them.  Short of fuel, it
+--    takes the homes behind first, as far back as their fuel is worth the
+--    walk (eight times the walk there and back), then spurs, then the homes
+--    further back, then the start.
 --  * Out of chests for the next home, or of fuel with none in the homes
 --    behind either: it goes back to the
 --    start (hauling on the way, and taking fuel from the homes it passes),
@@ -156,7 +181,7 @@
 -- ends in water gets an end cap, which the next one starts from.  It
 -- needs bulk blocks for that (cobblestone, from the homes behind, then
 -- the start's bottom chest).  With none in the homes it can reach, it
--- goes back to the start for them, hauling the valuables, and takes them
+-- digs a spur for them (above), or goes back to the start for them, hauling the valuables, and takes them
 -- from the start's bottom chest or the homes' bulk chests on the way out;
 -- with none anywhere, it waits at the start for some (mine.wait; else it
 -- stops).  With a Geo Scanner, the scans say where
@@ -613,6 +638,8 @@ bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
 lavaOn = false ~= T.setting("mine.lava", true, "With a bucket, from a shaft: fill the tank from the lava the shaft's scans show round it")
+spursOn = false ~= T.setting("mine.spurs", true, "Dig sideways spurs out of the tunnel for bulk blocks (short of them in open water) and, with a Geo Scanner, for fuel")
+spurDeep = tonumber(T.setting("mine.spurDeep", 500, "Past this many blocks from the start, a spur for bulk blocks comes before the walk to the start")) or 500
 -- Packing: "fuel" packs the spare coal only
 packArg = T.setting("mine.pack", true, "Craft valuables and spare coal into blocks of nine at the homes for the haul, and back into items at the start (false: carry them as dug; fuel: only the coal)")
 packOn, packValuables = packArg ~= false, packArg == true
@@ -1376,7 +1403,8 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           wood = 0, lava = 0, grown = 0, pickedUp = 0, shrunk = 0, overChecked = 0, sealedOver = 0, takenBack = 0, bulkBack = 0, wetBack = 0, gathered = 0, thrown = 0, hauls = 0,
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
-          traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0 }
+          traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0,
+          spurs = 0, spurBulk = 0, spurFuel = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -1389,6 +1417,8 @@ scannedAt = {}             -- key -> the cell, for each entry in scanned
 -- And, with a bucket aboard and shafts to dig: the lava this segment's scans showed outside the tunnel (key -> the
 -- cell; a source or flowing, a scan can't tell), for the shaft to fill the tank from (see fetchLava).
 lavaSeen = {}
+-- And, the whole job long: where the scans saw the ground's surface (key -> the cell; see GROUND).
+groundSeen = {}
 -- What this segment's scans say is at p: "ore" or "fluid", "clear" (a
 -- scan covered it and saw neither), or nil (none covered it).
 function scanSays(p)
@@ -2917,13 +2947,14 @@ end
 -- Take a load from the homes behind, the nearest first, and come back.
 -- Found none anywhere: fillerDry, so filling the floor doesn't send it
 -- looking again for every hole (till it next unloads).
+-- `downTo`: no further back than home `downTo` (a spur comes before the homes past it).
 fillerWant = nil     -- (open water) how many it needs: fetched from behind if the home is short
-function fillerFromBehind()
+function fillerFromBehind(downTo)
     local function isFiller(n) return FILLER[n] end
     local want = fillerWant or 1
     if T.countItem(isFiller) >= want then return end
     local working = home
-    for k = working.k - 1, 0, -1 do
+    for k = working.k - 1, downTo or 0, -1 do
         if not fuelToGoOn(2 * (working.z - homeAt(k).z)) then break end
         home = homeAt(k)
         if not tunnelHome() then break end
@@ -3225,9 +3256,48 @@ end
 -- back; the walk to the start for fuel emptied them just the same, for nothing.)
 -- True with the fuel to go on, back at the working home.  False where the homes had less than the ledger said, at
 -- the home behind it got to (home is that one: the caller goes on to the start from there).
+-- (ADR-0033) `paying`: only a reach of homes whose fuel is worth the walk (see paysToFetch); the homes further back
+-- come after a hunt for fuel (fuelInTunnel).
 BEHIND_FLOAT = 6000  -- fuel fetched beyond the need: a trip back along the tunnel is for more than the next few moves
 borrowed = {}        -- homes whose fuel stock it took forward (not kept over a restart: the stashes' are, by the ledger)
-function fuelFromBehind(need)
+-- (ADR-0033) The homes' fuel `sum`, `d` blocks back, is worth the walk while the walk there and back costs at most
+-- 1/PAY_SHARE of it.  (The SampleWorld sim of the homes' coal first: in a lake 9,000 blocks out, it walked from home
+-- 257 back to home 20 and back for 19,240 fuel, burning 17,000 of it, and dug no spur for fuel, with the homes nearer
+-- long dry; the run ended waiting at the start, 16,000 short.)  A spur at hand costs about 100 moves for the 1,600 it
+-- is expected to find (SPUR_FUEL_GUESS): a walk that costs more than an eighth of the fuel waits till after them.
+-- (The far bench of 0.74.0 at a half: it walked from home 279 back to 196 and on back to 56, 3,000 blocks at a time,
+-- for 12,000 to 18,000 fuel each, and never dug a spur for fuel; the owner: no walk of 5,000 blocks back for fuel
+-- when spurs closer would give it.  The homes' coal isn't lost: the walks back to the start take it.)
+PAY_SHARE = 8
+function paysToFetch(sum, d) return 2 * d * PAY_SHARE <= sum end
+-- The fuel the homes behind `working` hold that's worth the walk: the most a paying reach of them gives.
+function payingBehind(working)
+    local sum, best = 0, 0
+    for k = working.k - 1, 1, -1 do
+        local has = ledgerHas(k)
+        local worth = has and not has.gone and has.fuelWorth or 0
+        if worth > 0 then
+            sum = sum + worth
+            if paysToFetch(sum, working.z - homeAt(k).z) then best = sum end
+        end
+    end
+    return best
+end
+-- The walk a spur for fuel must leave the fuel for, from home `working`: back to where the homes behind (by the
+-- ledger, taken on the way) hold the rest of the way to the start, else to the start.  (The SampleWorld sim: with
+-- the way to the start kept back, a turtle short of fuel deep in the tunnel never had the fuel for a spur, and none
+-- was dug in a run of 10,000 blocks; it walked 5,000 blocks back to homes 140 to 128 instead, for 15,306 fuel.)
+function spurReserve(working)
+    local sum = 0
+    for k = working.k - 1, 1, -1 do
+        local has = ledgerHas(k)
+        sum = sum + (has and not has.gone and has.fuelWorth or 0)
+        local z = homeAt(k).z
+        if sum >= z + T.cfg.fuelMargin then return working.z - z end
+    end
+    return working.z
+end
+function fuelFromBehind(need, paying)
     local level = turtle.getFuelLevel()
     if level == "unlimited" or not useLedger or home.k < 2 then return false end
     local working = home
@@ -3247,8 +3317,10 @@ function fuelFromBehind(need)
             local d = working.z - homeAt(k).z
             sum = sum + worth
             local net = math.min(have + sum - 2 * d, limit - d)
-            if net > most then reach, most = k, net end
-            if net >= want then break end
+            if not paying or paysToFetch(sum, d) then
+                if net > most then reach, most = k, net end
+                if net >= want then break end
+            end
         end
     end
     if not reach then return false end
@@ -3293,6 +3365,29 @@ function fuelFromBehind(need)
     return ok and fuelToGoOn(need)
 end
 
+-- (ADR-0033) Short of `need` at home `working`: the homes behind worth the walk, then spurs for fuel, then the homes
+-- further back.  True with the fuel to go on; false, and the start is next.
+function fuelInTunnel(need, working)
+    local function short() return not fuelToGoOn(need) end
+    if not short() or fuelFromBehind(need, true) then return true end
+    if short() and home == working then fuelSpurs(need, working) end
+    if short() and home == working then fuelFromBehind(need) end
+    return not short()
+end
+
+-- The fuel the homes before home `upTo` hold, by the ledger (their stocks and stashes too), in fuel.  `reach`: only
+-- the homes the turtle can walk to from the start and back on that much fuel.
+function fuelBehind(upTo, reach)
+    local n = 0
+    for k = 1, upTo - 1 do
+        local has = ledgerHas(k)
+        if has and not has.gone and has.fuelWorth and (not reach or 2 * homeAt(k).z + T.cfg.fuelMargin <= reach) then
+            n = n + has.fuelWorth
+        end
+    end
+    return n
+end
+
 -- Go home, unload and refuel, and come back to this exact spot and
 -- facing (up the vein too, if in one).
 function trip(why)
@@ -3311,24 +3406,59 @@ function trip(why)
     local spot = here()
     if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
     unloadOrStop()
-    fillerFromBehind()
     -- (the sim, 2026-12-04: a lake at z=8,640 stopped the job asking for 36 cobblestone the start's bottom chest held,
     -- 8,640 blocks back, beyond what the tank could walk to and back) short of the bulk blocks for the shell, with none
     -- in the homes behind it could reach: back to the start for them, as for chests (waiting there for some if none)
-    if fillerWant and waitSupplies and T.countItem(isFiller) < math.min(fillerWant, 64) then
-        viaStart(string.format("Out of bulk blocks for the shell at z=%d", back.z), { filler = fillerWant })
-        fillerDry = T.countItem(isFiller) == 0
+    -- (ADR-0033) deep in the tunnel (or with no waiting at the start), a spur for them first, from the dry segment
+    -- before the lake: the homes behind only as far back as that, then the spur, then the homes past it.  (The
+    -- SampleWorld sim: in a lake 2,000 blocks of homes behind had no bulk left, and the walk to look burnt the fuel
+    -- a spur needed.)
+    local function fillerShort() return fillerWant and T.countItem(isFiller) < math.min(fillerWant, 64) end
+    local spurFirst = fillerWant and spursOn and (deepAt(home) or not waitSupplies)
+    fillerFromBehind(spurFirst and nearestDrySegment(home) or nil)
+    if fillerShort() and spurFirst then
+        bulkSpurs(fillerWant, home)
+        -- (the SampleWorld sim: 6 fuel short of the spur's walk, it walked 18,000 blocks to the start for the blocks,
+        -- with fuel in the homes behind) the fuel from the homes behind, and the spur again
+        -- (and a lake's run of segments: the nearest with a place left, 750 blocks further back than the nearest dry)
+        local seg = fillerShort() and bulkSpurSegment(home)
+        if seg then
+            local working = home
+            local spurFuel = 2 * (home.z - seg.z2) + 2 * SPUR_BULK_MAX + FUEL_WORK
+            -- (the SampleWorld sim: each bulk spur by a lake at z=10,116 walked 5,000 blocks back for its fuel, 15,000
+            -- for 10,000 of walking) the fuel as a trip for fuel takes it: the homes behind that pay, then spurs
+            if not fuelToGoOn(spurFuel) then
+                if fuelInTunnel(spurFuel, working) then
+                    bulkSpurs(fillerWant, home)
+                elseif home ~= working then
+                    home = working
+                    if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
+                end
+            end
+        end
+        if fillerShort() then fillerFromBehind() end
     end
+    if fillerShort() and waitSupplies then
+        viaStart(string.format("Out of bulk blocks for the shell at z=%d", back.z), { filler = fillerWant })
+    end
+    if fillerWant then fillerDry = T.countItem(isFiller) == 0 end
     refuel()
     -- (the sim, 2026-11-30) the way back out to the spot and the path from it, and home again, on top of the work:
     -- deep in a shaft's fetch that's hundreds of moves, and without it a trip for fuel came back to the spot short
     -- again at once, round and round, till the homes' fuel stocks were gone and it ran dry on the way to the start
     local outThere = 2 * (math.abs(spot.x - home.x) + math.abs(spot.y - home.y) + math.abs(spot.z - home.z) + #path)
-    -- (the fuel in the homes behind first: see fuelFromBehind)
+    -- (ADR-0033) the fuel in the homes behind first, then spurs for it, at any depth (the owner: the coal in the
+    -- chests first, a hunt for it only once that's gone): fuelInTunnel
     local working = home
-    if not fuelToGoOn(FUEL_WORK + outThere) and not fuelFromBehind(FUEL_WORK + outThere) then
-        if not waitSupplies then stop("Not enough fuel left to go on and still get back.") end
-        viaStart("Low on fuel", { fuel = FUEL_WORK + outThere, working = working })
+    local need = FUEL_WORK + outThere
+    local function fuelShort() return not fuelToGoOn(need) end
+    if fuelShort() and not fuelInTunnel(need, working) then
+        if fuelShort() then
+            if not waitSupplies then stop("Not enough fuel left to go on and still get back.") end
+            -- (the SampleWorld sim of 0.73.1: in a lake, the bulk blocks it carried for the shell stayed in the start's
+            -- bottom chest, and it stopped for them back at work, then ran dry walking back) the shell's along too
+            viaStart("Low on fuel", { fuel = need, working = working, filler = fillerWant })
+        end
     end
     tunnelTo(spot)
     for _, d in ipairs(path) do go(d) end
@@ -3999,8 +4129,10 @@ function advance(tries)
     if not exists and suppliesLow() then craftSupplies() end
     local plan, have = craftPlan(atHand())
     -- (ADR-0028) out of chests: wood from where it found some, crafted into chests, first
-    -- (not when a haul would bring chests from the tunnel behind: the wood is for the torches then, see craftPlan)
-    if have.chests < 2 and not exists and gatherOn and chestsToCome(home.k) < 2
+    -- (not when a haul would bring chests from the tunnel behind: the wood is for the torches then, see craftPlan;
+    -- but once a haul has been and they came to too few, the wood: the lean bench of 0.74.0 waited at the start one
+    -- chest short, the tunnel behind said to have two to take back, with wood seen 20 blocks ahead of it)
+    if have.chests < 2 and not exists and gatherOn and (tries > 0 or chestsToCome(home.k) < 2)
             and gather("Out of chests to build the next home") then
         craftSupplies()
         plan, have = craftPlan(atHand())
@@ -4019,15 +4151,18 @@ function advance(tries)
         local n = atHand()
         local hasTable = (n[CRAFTING_TABLE] or 0) > 0 or T.equipped("left") == CRAFTING_TABLE
             or T.equipped("right") == CRAFTING_TABLE
+        -- (and the fuel for a gather on top of the work's, for when the way out brings too few: the lean bench of
+        -- 0.74.0 came back out on the way there and back and 100, and was "Not enough fuel to gather" 21 blocks away)
         viaStart("Out of chests to build the next home", { chests = 2 - have.chests, all = true, spare = true,
-            craft = tries == 0 and (hasTable and plan.chests or 0) or nil })
+            craft = tries == 0 and (hasTable and plan.chests or 0) or nil,
+            fuel = gatherOn and FUEL_WORK + GATHER_FUEL or nil })
         return advance(tries + 1)
     end
     -- onto a home that's there already, the supplies (fuel among them) are
     -- there: only the fuel to get there is needed
     local fuelNeed = next.z - home.z + (exists and 0 or 4 * SPACING)
     local working = home
-    if not fuelToGoOn(fuelNeed) and not fuelFromBehind(fuelNeed) then
+    if not fuelToGoOn(fuelNeed) and not fuelInTunnel(fuelNeed, working) then
         if not waitSupplies or tries >= 3 then stop("Not enough fuel to build the next home and still get back.") end
         viaStart("Not enough fuel to build the next home", { fuel = fuelNeed, working = working })
         return advance(tries + 1)
@@ -4570,6 +4705,7 @@ function record(blocks, z1, z2, toCell)
         local k = key(p)
         seen[k] = true
         if noteLava and e.name == LAVA and not inBox(p) then lavaSeen[k] = { x = p.x, y = p.y, z = p.z, from = from } end
+        if groundSign(e.name) then groundSeen[k] = { x = p.x, y = p.y, z = p.z } end
         local data = { name = e.name, tags = tagSet(e.tags), state = e.state }
         local kind = isTarget(data) and "ore" or (leaky(data) and "fluid") or "rock"
         if kind ~= "rock" then scanned[k], scannedAt[k] = kind, p end
@@ -5721,6 +5857,7 @@ function openWater(z1, z2, opts)
     opts = opts or {}
     local keep, wasMode = fillerKeep, waterMode
     waterMode = true
+    noteWetSegment(home.k)                 -- (ADR-0033: no spur for bulk blocks in this segment)
     fillerKeep = math.max(fillerKeep, FILLER_KEEP_WATER)
     local seg = opts.seg or { z1, z2 }
     if opts.bulkhead and home.k > 0 and not bulkheadZ then
@@ -6023,6 +6160,14 @@ function mineSegment(z1, z2, from)
     if hasScanner then survey(z1, z2) end
     fetchTargets()                         -- the scanner's ore further out
     if hasScanner and SHAFT_DEPTH > 0 then digShaft(z1, z2) end
+    -- (ADR-0033) deep in the tunnel with less than SPUR_FUEL_AHEAD segments' fuel at hand, and the homes behind holding
+    -- less than that worth the walk (payingBehind): spurs for it while there's fuel to dig them (the owner: the coal in
+    -- the homes' chests first; the SampleWorld sim dug spurs here with 180,000 fuel in the homes behind)
+    local ahead = SPUR_FUEL_AHEAD * fuelGoal
+    if hasScanner and spursOn and deepAt(home) and fuelAtHand(home) < home.z + T.cfg.fuelMargin + ahead
+            and payingBehind(home) < ahead then
+        fuelSpurs(ahead, home, { k = home.k, z1 = z1, z2 = z2 })
+    end
     relight()                              -- what veins knocked off
     -- water got in while it dug (walls aren't looked at till the survey):
     -- go over the floor for any still getting in
@@ -6223,9 +6368,581 @@ function digShaft(z1, z2)
     alongAxis("y", Y0)
     fill("down")                                  -- (the floor whole again)
     via = viaBefore
+    if depth > 0 then shaftsDug[sz] = bottom; saveSpurs() end    -- (ADR-0033: no fuel spur's scan where its scans saw)
     stats.shafts, stats.shaftDown = stats.shafts + 1, stats.shaftDown + depth
     stats.shaftOre = stats.shaftOre + stats.ore - ore0
     print(string.format("Shaft at z=%d: %d blocks down, %d ore blocks.", sz, depth, stats.ore - ore0))
+end
+
+--------------------------------------------------------------------------
+-- Spurs (ADR-0033, the owner): bulk blocks and fuel from the rock beside the tunnel
+--------------------------------------------------------------------------
+-- (the SampleWorld sim of 0.73.1: in a lake at z=9,212 the homes behind had no bulk blocks left and the start, with
+-- 2,732, was out of fuel's reach; three trips there and back, and then a wait at the start for fuel at z=9,252)
+-- A spur is a tunnel one block wide dug sideways out of a finished segment, from the right wall (+x) or the left (-x),
+-- half way along the segment (clear of the homes' chests):
+--  * for bulk blocks, short of them for a shell in open water: in the nearest dry segment behind (one no open water
+--    was worked in: the one before the lake), three high, so each step out digs three blocks of rock; out
+--    SPUR_BULK_MAX steps, or as far as the room allows (more than the wall at hand wants: the next ones want more);
+--  * for fuel, with a Geo Scanner, short of fuel: out 2 * SCAN_RADIUS + 1 past the tunnel, from any of its four sides
+--    (the walls, the ceiling, the floor) and as many places along a segment as their scans don't overlap (the owner),
+--    so a scan from its end sees a cube no scan saw (the tunnel's, a shaft's or another spur's: spurUnseen); the coal
+--    (and lava, with a bucket) it shows fetched first, then the other ore while the fuel found pays for the moves (the
+--    owner: a hunt for fuel never spends more than it finds).  A spur taken again goes on another 2 * SCAN_RADIUS + 1
+--    to the next unseen cube.
+-- Water met on the way out (ahead, or above or below, or by what the scans showed beside the next block) is sealed
+-- and the spur given up: that place is never used again, and the next is tried (the owner).
+-- Deep in the tunnel (past mine.spurDeep) a spur for bulk blocks comes before the start; nearer the start, the start
+-- gives them.  A spur for fuel comes once the homes behind worth the walk have none to give (the owner: the coal in
+-- the chests first), then the homes further back, then the start.
+SPUR_BULK_MAX = 64   -- steps out for bulk blocks at most
+SPUR_FUEL_GUESS = 1600   -- fuel a hunt expects from a spur till one has been measured (20 coal)
+SPUR_FUEL_AHEAD = 4      -- deep in the tunnel, segments' fuel (fuelGoal) kept at hand by spurs
+SPUR_RETRY = 8           -- segments on from a spur that found less than it spent, before the rock is tried afresh
+-- (the owner: ground level is usually 60 to 70, so spurs up have a range that depends on the depth; no holes in the
+-- surface, and a surface isn't a cave) The blocks that say the ground's surface is there: grass and its like, snow,
+-- sand, a tree.  A spur from the ceiling stops short of one; where the cell it dug has one beside it and open air
+-- above, it opened the ground from below, and the cell is filled again, with dirt where it has some.  No ore is
+-- fetched near the ground a scan shows.  With the world's y known (GPS or --origin), no spur from the ceiling ends at
+-- GROUND_Y or above.
+GROUND_Y = 60
+GROUND = {}
+for _, n in ipairs({ "grass_block", "podzol", "mycelium", "snow", "snow_block", "powder_snow", "short_grass", "grass",
+        "tall_grass", "fern", "large_fern", "moss_carpet", "sand", "red_sand" }) do
+    GROUND["minecraft:" .. n] = true
+end
+function groundSign(name)
+    return name ~= nil and (GROUND[name] or text.contains(name, "_leaves") or text.contains(name, "_log")) and true or false
+end
+DIRT = { ["minecraft:dirt"] = true, ["minecraft:coarse_dirt"] = true, ["minecraft:rooted_dirt"] = true }
+SPURS_FILE = T.dataPath("mine.spurs")
+spurs, spurBad, wetSeg = {}, {}, {}     -- "z side" -> { len, kind }; "z side" -> true; home k -> true (open water)
+shaftsDug = {}                           -- a shaft's z -> its bottom's y: what its scans saw (see spurUnseen)
+SPUR_UP, SPUR_DOWN = 4, 5                -- a spur's side: 1 the right wall, 3 the left, these the ceiling and floor
+spurHunt = { n = 0, found = 0 }          -- the fuel hunts' spurs: how many, the fuel they found (net of the walk),
+                                         -- and dudZ: where the last that found less than it spent was dug from
+spurring = false
+
+function saveSpurs()
+    local lines = {}
+    for _, id in ipairs(tables.sortedKeys(spurs)) do lines[#lines + 1] = "spur " .. id .. " " .. spurs[id].len .. " " .. spurs[id].kind end
+    for _, id in ipairs(tables.sortedKeys(spurBad)) do lines[#lines + 1] = "bad " .. id end
+    for _, k in ipairs(tables.sortedKeys(wetSeg)) do lines[#lines + 1] = "wet " .. k end
+    for _, z in ipairs(tables.sortedKeys(shaftsDug)) do lines[#lines + 1] = "shaft " .. z .. " " .. shaftsDug[z] end
+    if #lines == 0 then clearSpurs() else fileio.write(SPURS_FILE, table.concat(lines, "\n") .. "\n") end
+end
+
+function loadSpurs()
+    spurs, spurBad, wetSeg, shaftsDug = {}, {}, {}, {}
+    local saved = fileio.read(SPURS_FILE)
+    for _, line in ipairs(saved and text.lines(saved) or {}) do
+        local w = text.words(line)
+        if w[1] == "spur" and scan.isInteger(w[2] or "") and scan.isInteger(w[3] or "") and scan.isUnsigned(w[4] or "") then
+            spurs[w[2] .. " " .. w[3]] = { len = tonumber(w[4]), kind = w[5] or "fuel" }
+        elseif w[1] == "bad" and scan.isInteger(w[2] or "") and scan.isInteger(w[3] or "") then
+            spurBad[w[2] .. " " .. w[3]] = true
+        elseif w[1] == "wet" and scan.isUnsigned(w[2] or "") then
+            wetSeg[tonumber(w[2])] = true
+        elseif w[1] == "shaft" and scan.isInteger(w[2] or "") and scan.isInteger(w[3] or "") then
+            shaftsDug[tonumber(w[2])] = tonumber(w[3])
+        end
+    end
+end
+
+function clearSpurs()
+    spurs, spurBad, wetSeg, shaftsDug = {}, {}, {}, {}
+    if fs.exists(SPURS_FILE) then fs.delete(SPURS_FILE) end
+end
+
+-- Open water worked in home k's segment: no spur for bulk blocks there.
+function noteWetSegment(k)
+    if not wetSeg[k] then wetSeg[k] = true; saveSpurs() end
+end
+
+-- Is the start more than mine.spurDeep blocks back from home h?
+function deepAt(h) return h.z >= spurDeep end
+
+-- The nearest segment behind home `working` no open water was worked in (its home's number), or 0.
+function nearestDrySegment(working)
+    for k = working.k - 1, 0, -1 do
+        if not wetSeg[k] then return k end
+    end
+    return 0
+end
+
+-- The segments behind home `working` (finished: dug from wall to wall), the nearest first: { k, z1, z2 } each.
+function segmentsBehind(working)
+    local list = {}
+    for k = working.k - 1, 0, -1 do
+        list[#list + 1] = { k = k, z1 = homeAt(k).z + 1, z2 = homeAt(k + 1).z - 1 }
+    end
+    return list
+end
+
+-- The nearest segment behind home `working` with a place left for a spur for bulk blocks, or nil.
+function bulkSpurSegment(working)
+    for _, seg in ipairs(segmentsBehind(working)) do
+        if not wetSeg[seg.k] and #spurPlaces(seg, "bulk") > 0 then return seg end
+    end
+    return nil
+end
+
+-- The places for a spur in segment `seg`, as { z, side, id }.  For bulk: half way along it, the right wall first, and
+-- a few blocks either side of that (a new spur each time: rock, not a walk out along an old one).  For fuel (the
+-- owner): as many places along it as fit with their scans' cubes apart (2 * SCAN_RADIUS + 1), clear of the homes'
+-- chests, each from the right wall, the left, the ceiling and the floor.
+function spurPlaces(seg, kind)
+    local mid = math.floor((seg.z1 + seg.z2) / 2)
+    local zs, sides = { mid }, { 1, 3 }
+    if kind == "bulk" then
+        for _, dz in ipairs({ -4, 4, -8, 8 }) do
+            if mid + dz > seg.z1 + 1 and mid + dz < seg.z2 - 1 then zs[#zs + 1] = mid + dz end
+        end
+    else
+        local step, lo, hi = 2 * SCAN_RADIUS + 1, seg.z1 + 2, seg.z2 - 2
+        local n = math.max(1, math.floor((hi - lo) / step) + 1)
+        local first = math.floor((lo + hi - (n - 1) * step) / 2)
+        zs, sides = {}, { 1, 3, SPUR_UP, SPUR_DOWN }
+        for i = 0, n - 1 do zs[#zs + 1] = first + i * step end
+    end
+    local out = {}
+    for _, z in ipairs(zs) do
+        for _, side in ipairs(sides) do
+            local id = z .. " " .. side
+            if not spurBad[id] and (kind == "fuel" or not spurs[id]) then out[#out + 1] = { z = z, side = side, id = id } end
+        end
+    end
+    return out
+end
+
+-- Which way a spur from `side` goes (1, 3, "up" or "down").
+function spurDir(side)
+    if side == SPUR_UP then return "up" end
+    if side == SPUR_DOWN then return "down" end
+    return side
+end
+
+-- The tunnel's cell a spur at `place` leaves from: on its wall at row y, or (up, down) the middle column's top or
+-- bottom row.
+function spurMouth(place, y)
+    local mx = math.floor((X0 + X1) / 2)
+    if place.side == SPUR_UP then return { x = mx, y = Y1, z = place.z } end
+    if place.side == SPUR_DOWN then return { x = mx, y = Y0, z = place.z } end
+    return { x = place.side == 1 and X1 or X0, y = y, z = place.z }
+end
+
+-- The spur's cell `len` out from its mouth.
+function spurEnd(place, len, y)
+    local m, d = spurMouth(place, y or Y0), DELTA[spurDir(place.side)]
+    return { x = m.x + d[1] * len, y = m.y + d[2] * len, z = m.z }
+end
+
+-- Into the tunnel's cell at the foot of the spur at `place`, row y: across the finished slice at its z.
+function toSpur(place, y)
+    local m = spurMouth(place, y)
+    alongAxis("y", m.y)
+    alongAxis("x", m.x)
+    alongAxis("z", m.z)
+    alongAxis("x", m.x)
+    return T.at(m)
+end
+
+-- Back from a spur's foot to home h: along the tunnel's first row, as tunnelHome goes.
+function fromSpur(h)
+    alongAxis("x", 0)
+    alongAxis("y", 0)
+    alongAxis("z", h.z)
+    if not T.at(h) then goRound(h) end
+    T.face(h.face)
+end
+
+-- Water (or lava a bucket can't take) in direction d: sealed.  True if there was any.
+function spurWater(d)
+    local ok, data = look(d)
+    if not (ok and FLUID[data.name]) then return false end
+    if data.name == LAVA and scoop(d) then return false end        -- (a source burned: the cell is open rock now)
+    if putFiller(d) then stats.sealed = stats.sealed + 1 end
+    return true
+end
+
+-- Is the ground's surface beside the turtle (a look round, no move)?  With open air over it, the cell the turtle is in
+-- was the ground's top layer: a surface, not a cave (the owner: look for the grass beside it).
+function besideGround()
+    local was, found = T.dir, false
+    for d = 0, 3 do
+        local ok, data = look(d)
+        if ok and groundSign(data.name) then found = true; break end
+    end
+    T.face(was)
+    return found
+end
+
+-- The dirt (else a bulk block) put in direction d: the ground made whole again.
+function putDirt(d)
+    if T.selectItem(function(n) return DIRT[n] end) then
+        local ok = placeDir(d)
+        turtle.select(1)
+        if ok then filledIn(d); return true end
+    end
+    return putFiller(d)
+end
+
+-- One step out along a spur, direction d (1 or 3, or "up" or "down"), digging `up`/`down` too.  Nil, or why it
+-- stopped: "water" (met and sealed), "blocked" (what it won't dig), "room" (no room for what it digs), and up:
+-- "ground" (the ground's surface next: not dug) or "opened" (the cell it's in has the surface beside it and open air
+-- over it: see GROUND).
+function spurStep(d, up, down)
+    local n = neighbour(d)
+    if hasScanner then             -- (what this segment's scans showed beside the block ahead: no closer than that)
+        local around = (d == "up" or d == "down") and { { 0, 0, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
+            or { { 0, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
+        around[#around + 1] = DELTA[d]
+        for _, e in ipairs(around) do
+            if scanSays({ x = n.x + e[1], y = n.y + e[2], z = n.z + e[3] }) == "fluid" then return "water" end
+        end
+    end
+    if spurWater(d) then return "water" end
+    local ok, data = look(d)
+    if d == "up" then
+        if ok and groundSign(data.name) then return "ground" end           -- (the ground over it: left whole)
+        if not ok and besideGround() then return "opened" end              -- (open air over the ground's top layer)
+    end
+    if ok and not FLUID[data.name] then
+        if protected(data.name) then return "blocked" end
+        if not digDir(d) then return "blocked" end
+        if spurWater(d) then return "water" end                     -- (the dig let it in)
+    end
+    local moved = moveDir(d)
+    for _ = 1, 16 do               -- (up: gravel or sand fallen into the cell dug)
+        if moved then break end
+        local okf, df = look(d)
+        if not okf or FLUID[df.name] or protected(df.name) or not digDir(d) then break end
+        moved = moveDir(d)
+    end
+    if not moved then return "blocked" end
+    opened[key(T.pos)] = true
+    for _, v in ipairs({ "up", "down" }) do
+        local dig = (v == "up" and up) or (v == "down" and down)
+        if spurWater(v) then return "water" end
+        if dig then
+            local okv, dv = look(v)
+            if okv and not protected(dv.name) then digDir(v) end
+            if spurWater(v) then return "water" end
+        end
+    end
+    return nil
+end
+
+-- Out along the spur at `place` from its foot (row y), `len` steps in all, the first `from` of them dug before (a spur
+-- taken again: through its filled foot and along it).  The turtle ends at the spur's last cell.  Returns how far out
+-- it got and why it stopped short (see spurStep), or nil.  `enough()`, if given, ends it early when true; `room()`
+-- before each step, false when there's none.
+function digSpur(place, y, len, from, up, down, enough, roomFor)
+    local d = spurDir(place.side)
+    if type(d) == "number" then T.face(d) end
+    local out = 0
+    while out < len do
+        if enough and enough() then return out end
+        if roomFor and not roomFor() then return out, "room" end
+        local why
+        if out < from then
+            local ok = go(d)
+            if not ok then why = "blocked" end
+        else
+            why = spurStep(d, up, down)
+        end
+        if why then return out, why end
+        out = out + 1
+    end
+    return out
+end
+
+-- Back to the spur's foot and its first block filled (every row it dug): the tunnel's wall whole again (or its
+-- ceiling, or floor).
+function closeSpur(place, y, up, down)
+    local d = spurDir(place.side)
+    if type(d) ~= "number" then
+        local m = spurMouth(place, y)
+        alongAxis("y", m.y)
+        alongAxis("x", m.x)
+        local ok, data = look(d)
+        if not ok or FLUID[data.name] then putFiller(d) end
+        return
+    end
+    alongAxis("y", y)
+    alongAxis("x", place.side == 1 and X1 or X0)
+    local rows = { y }
+    if up then rows[#rows + 1] = y + 1 end
+    if down then rows[#rows + 1] = y - 1 end
+    for _, r in ipairs(rows) do
+        alongAxis("y", r)
+        T.face(place.side)
+        local ok, data = look(place.side)
+        if not ok or FLUID[data.name] then putFiller(place.side) end
+    end
+    alongAxis("y", y)
+end
+
+SIDE_NAMES = { [1] = "right wall", [3] = "left wall", [SPUR_UP] = "ceiling", [SPUR_DOWN] = "floor" }
+function sideName(side) return SIDE_NAMES[side] end
+
+-- Bulk blocks for a shell from a spur (see above): `want` of them aboard, from the nearest dry segment behind home
+-- `working` where the walk there and the spur cost less than the walk to the start and back (`always`: the start is
+-- no option).  The turtle is at the working home, and ends there.  True if it has the blocks.
+function bulkSpurs(want, working)
+    if not spursOn or spurring then return false end
+    local enough = math.min(want, 64)
+    if T.countItem(isFiller) >= enough then return true end
+    local y = HEIGHT >= 3 and Y0 + 1 or (HEIGHT <= -3 and Y1 - 1 or (HEIGHT > 0 and Y0 or Y1))
+    local up, down = y + 1 <= Y1, y - 1 >= Y0
+    local was = { inTrip = inTrip, fillerWant = fillerWant }
+    inTrip, spurring = true, true                    -- (no trips from a spur: it ends when it's full)
+    local tries = 0
+    for _, seg in ipairs(segmentsBehind(working)) do
+        if T.countItem(isFiller) >= enough or tries >= 4 then break end
+        local walk = 2 * (working.z - seg.z2)
+        if walk + 2 * SPUR_BULK_MAX >= 2 * working.z then break end          -- (the start is nearer)
+        if not fuelToGoOn(walk + 2 * SPUR_BULK_MAX) then break end
+        if not wetSeg[seg.k] then
+            for _, place in ipairs(spurPlaces(seg, "bulk")) do
+                if T.countItem(isFiller) >= enough or tries >= 4 then break end
+                tries = tries + 1
+                if toSpur(place, y) then
+                    local before = T.countItem(isFiller)
+                    -- (the SampleWorld sim: a spur begun a few blocks short dug one step, then spent what it dug
+                    -- filling its foot again, 0 net, and the place was used up) the foot's blocks on top
+                    local foot = 1 + (up and 1 or 0) + (down and 1 or 0)
+                    -- (the SampleWorld sim: in a lake each wall asks for a few blocks; a spur dug just those, 2 out
+                    -- for 3 blocks, and the next wall walked 900 blocks to the next spur and back) the whole spur,
+                    -- as far as the room allows: what's left over waits in the homes for the next wall
+                    local fill = math.max(want, 3 * SPUR_BULK_MAX) + foot
+                    local function full() return T.countItem(isFiller) >= fill end
+                    local function roomFor()
+                        if T.freeSlots() >= ROOM + 1 then return true end
+                        for s = 1, 16 do       -- (bulk that isn't filler, gravel and the like, makes the room)
+                            local it = turtle.getItemDetail(s, true)
+                            if it and isBulk(it) and not FILLER[it.name] then
+                                turtle.select(s)
+                                turtle.dropDown()
+                            end
+                        end
+                        turtle.select(1)
+                        T.tidyInventory()
+                        return T.freeSlots() >= ROOM
+                    end
+                    local len, why = digSpur(place, y, SPUR_BULK_MAX, 0, up, down, full, roomFor)
+                    closeSpur(place, y, up, down)
+                    local got = math.max(0, T.countItem(isFiller) - before)
+                    if why == "water" then
+                        spurBad[place.id] = true
+                        print(string.format("Spur at z=%d (%s) met water %d out: sealed, and given up (%d bulk blocks);"
+                            .. " another place.", place.z, sideName(place.side), len + 1, got))
+                    else
+                        print(string.format("Spur for bulk blocks at z=%d (%s): %d out, %d bulk blocks%s.", place.z,
+                            sideName(place.side), len, got, why == "room" and " (no room for more)"
+                            or (why == "blocked" and " (something it won't dig)" or "")))
+                    end
+                    if len > 0 then spurs[place.id] = { len = len, kind = "bulk" } end
+                    if why == "blocked" and len == 0 then spurBad[place.id] = true end
+                    saveSpurs()
+                    stats.spurs = stats.spurs + 1
+                    stats.spurBulk = stats.spurBulk + got
+                end
+            end
+        end
+    end
+    fromSpur(working)
+    inTrip, spurring = was.inTrip, false
+    fillerWant = was.fillerWant
+    return T.countItem(isFiller) >= enough
+end
+
+-- The fuel aboard: the tank and the fuel items.
+function fuelAboard() return T.totalFuelAvailable() end
+
+-- The fuel at hand at home h: aboard, and in the home's own stock by the ledger.
+function fuelAtHand(h)
+    local has = useLedger and ledgerHas(h.k)
+    return fuelAboard() + (has and not has.gone and has.fuelWorth or 0)
+end
+
+-- Is the cube a scan from p would see clear of every other scan's (the owner: no fuel spur's scan overlaps another)?
+-- The tunnel's (taken from inside it: its box and SCAN_RADIUS round it), the shafts' (shaftsDug: down the far wall's
+-- bottom lane from the floor), and the fuel spurs' (from their ends).
+function spurUnseen(p)
+    local R = SCAN_RADIUS
+    if p.x - R <= X1 + R and p.x + R >= X0 - R and p.y - R <= Y1 + R and p.y + R >= Y0 - R then return false end
+    for z, bottom in pairs(shaftsDug) do
+        if math.abs(p.x - X1) <= 2 * R and math.abs(p.z - z) <= 2 * R and p.y <= Y0 - 1 and p.y >= bottom - 2 * R then
+            return false
+        end
+    end
+    for id, s in pairs(spurs) do
+        if s.kind == "fuel" and s.len > 0 then
+            local z, side = id:match("^(%-?%d+) (%d)$")
+            local e = spurEnd({ z = tonumber(z), side = tonumber(side) }, s.len)
+            if math.max(math.abs(p.x - e.x), math.abs(p.y - e.y), math.abs(p.z - e.z)) <= 2 * R then return false end
+        end
+    end
+    return true
+end
+
+-- Is ore at t clear of the ground's surface the scans saw (see GROUND): below the lowest of it within a scan's reach,
+-- by more than a block, so the way to it and back leaves the ground whole?
+function underGround(t)
+    for _, g in pairs(groundSeen) do
+        if math.abs(g.x - t.x) <= SCAN_RADIUS and math.abs(g.z - t.z) <= SCAN_RADIUS and t.y >= g.y - 2 then
+            return false
+        end
+    end
+    return true
+end
+
+-- May a spur at `place`, `len` out, be dug for the ground (see GROUND)?  One from the ceiling: its end below GROUND_Y,
+-- where the world's y is known, and no ground the scans saw within a scan's reach over it.
+function clearOfGround(place, len)
+    if place.side ~= SPUR_UP then return true end
+    local e = spurEnd(place, len)
+    local w = T.toWorld(e.x, e.y, e.z)
+    if w and w.y >= GROUND_Y then return false end
+    for _, g in pairs(groundSeen) do
+        if math.abs(g.x - e.x) <= SCAN_RADIUS and math.abs(g.z - e.z) <= SCAN_RADIUS and g.y <= e.y + SCAN_RADIUS then
+            return false
+        end
+    end
+    return true
+end
+
+-- One spur for fuel at `place` (see above), from its foot at row Y0: out to a cube no scan has seen, the scan there,
+-- its coal and lava fetched, then its other ore while the fuel found pays for the moves; back to the foot, its first
+-- block filled.  Returns the fuel it gained, net of what it spent (negative: it found less than it spent), and
+-- "water" if it met some and gave up.
+function fuelSpur(place)
+    local R = SCAN_RADIUS
+    local s = spurs[place.id]
+    local from = s and s.len or 0
+    local len = from + 2 * R + 1
+    local before = fuelAboard()
+    local viaBefore = via
+    local m = spurMouth(place, Y0)
+    via = { x = m.x, y = m.y }
+    local out, why = digSpur(place, Y0, len, from, false, false)
+    if why == "water" then
+        spurBad[place.id] = true
+        print(string.format("Spur at z=%d (%s) met water %d out: sealed, and given up; another place.", place.z,
+            sideName(place.side), out + 1))
+    elseif why == "ground" or why == "opened" then
+        -- (the owner: no holes in the surface; dirt back where one was made)
+        spurBad[place.id] = true
+        local filled = false
+        if why == "opened" and out > 0 and moveDir("down") then filled = putDirt("up") end
+        print(string.format("Spur at z=%d (%s) met the ground's surface %d up: given up%s; another place.", place.z,
+            sideName(place.side), out + 1, filled and " (the hole filled with dirt)" or ""))
+    elseif why then                  -- (something it won't dig, or couldn't move past: no measure of the rock either)
+        spurBad[place.id] = true
+        print(string.format("Spur at z=%d (%s) blocked %d out: given up; another place.", place.z,
+            sideName(place.side), out + 1))
+    elseif takeScan(place.z - R, place.z + R) then
+        local this = scans
+        local a, b = spurEnd(place, 1), spurEnd(place, out)          -- (its first cell and its last)
+        local function clamp(v, p, q) return math.max(math.min(p, q), math.min(math.max(p, q), v)) end
+        local function near(t) return { x = clamp(t.x, a.x, b.x), y = clamp(t.y, a.y, b.y), z = place.z } end
+        local function lake(t)
+            return math.abs(t.z - place.z) <= R and math.abs(t.x - b.x) <= R and math.abs(t.y - b.y) <= R
+        end
+        fetchLava(near, lake)
+        fetchTargets(function(t) return t.coal and t.scan == this and underGround(t) end, near)
+        -- (the owner) the other ore only while the fuel found pays for the moves: the nearest first, each costing
+        -- the way there and back
+        local spare = fuelAboard() - before + 2 * out
+        local pay = {}
+        for _, t in pairs(targets) do
+            if t.scan == this and not t.coal and not opened[key(t)] and underGround(t) then pay[#pay + 1] = t end
+        end
+        table.sort(pay, function(a, b)
+            local da, db = dist(T.pos, a), dist(T.pos, b)
+            if da ~= db then return da < db end
+            return key(a) < key(b)
+        end)
+        local paid = {}
+        for _, t in ipairs(pay) do
+            local cost = 2 * dist(near(t), t) + 2 * dist(near(t), T.pos)
+            if cost > spare then break end
+            spare = spare - cost
+            paid[key(t)] = true
+        end
+        if next(paid) then fetchTargets(function(t) return paid[key(t)] end, near) end
+    end
+    if out > 0 then spurs[place.id] = { len = math.max(from, out), kind = "fuel" } end
+    saveSpurs()
+    closeSpur(place, Y0, false, false)
+    via = viaBefore
+    local net = fuelAboard() - before
+    stats.spurs = stats.spurs + 1
+    stats.spurFuel = stats.spurFuel + net
+    if not why then
+        print(string.format("Spur for fuel at z=%d (%s): %d out, fuel %+d net (%s now).", place.z,
+            sideName(place.side), out, net, tostring(fuelAboard())))
+    end
+    return net, why
+end
+
+-- Fuel from spurs (see above), till there's `need` more than the way to the start, or the hunt's spurs together
+-- found less than they spent.  From the segments behind home `working` (and, `just` = { k, z1, z2 }, the one just finished), the nearest
+-- first, each where a spur's expected fuel pays for the walk to it and the spur.  The turtle ends at `working` (or
+-- where it was, with `just`).  True with the fuel to go on.
+function fuelSpurs(need, working, just)
+    if not (spursOn and hasScanner) or spurring then return false end
+    local R = SCAN_RADIUS
+    local was = { inTrip = inTrip, pos = here(), dir = T.dir }
+    spurring, inTrip = true, false                -- (trips for room from a spur's fetch, as from a shaft's)
+    local segs = segmentsBehind(working)
+    if just then table.insert(segs, 1, just) end
+    local tries = 0
+    for _, seg in ipairs(segs) do
+        if fuelToGoOn(need) or tries >= 4 then break end
+        -- (the SampleWorld sim: spurs out of a lake's segments met its water a block out, every one)
+        for _, place in ipairs(wetSeg[seg.k] and {} or spurPlaces(seg, "fuel")) do
+            if fuelToGoOn(need) or tries >= 4 then break end
+            local s = spurs[place.id]
+            local len = (s and s.len or 0) + 2 * R + 1
+            if spurUnseen(spurEnd(place, len)) and clearOfGround(place, len) then
+                local expect = spurHunt.n > 0 and spurHunt.found / spurHunt.n or SPUR_FUEL_GUESS
+                local cost = 2 * math.abs(T.pos.z - place.z) + 2 * len + 2 * math.abs(X1 - X0) + 2 * math.abs(Y1 - Y0)
+                if expect <= cost then
+                    -- (the SampleWorld sim: one spur that found less than it spent, early on, ended the hunting for
+                    -- the rest of a 9,000-block run) the rock SPUR_RETRY segments on is measured afresh
+                    if not (spurHunt.dudZ and working.z - spurHunt.dudZ >= SPUR_RETRY * SPACING) then break end
+                    spurHunt.n, spurHunt.found, spurHunt.dudZ = 0, 0, nil
+                end
+                if fuelAboard() < spurReserve(working) + T.cfg.fuelMargin + cost + 2 * R then break end
+                tries = tries + 1
+                if toSpur(place, Y0) then
+                    local net, why = fuelSpur(place)
+                    -- (water, or blocked: no measure of the rock out there; the next place is tried)
+                    if not why then
+                        net = net - 2 * math.abs(T.pos.z - working.z)
+                        spurHunt.n, spurHunt.found = spurHunt.n + 1, spurHunt.found + net
+                        -- (it found less than it spent) the rock here is tried afresh SPUR_RETRY segments on; the
+                        -- hunt ends here only once all its spurs together found less than they spent (the owner: a
+                        -- spur near at hand before a walk of 5,000 blocks back, which one spur's loss used to bring)
+                        if net <= 0 then
+                            spurHunt.dudZ = working.z
+                            if spurHunt.found <= 0 then tries = 4 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if just then
+        alongAxis("y", was.pos.y); alongAxis("x", was.pos.x); alongAxis("z", was.pos.z)
+        T.face(was.dir)
+    else
+        fromSpur(working)
+    end
+    spurring, inTrip = false, was.inTrip
+    return fuelToGoOn(need)
 end
 
 --------------------------------------------------------------------------
@@ -6532,9 +7249,15 @@ function takeBack(h, out)
     if grown[h.k] and type(grown[h.k].val) == "number" then return false end
     if isStash(h.k) then return false end             -- (ADR-0031) a fuel stash stays
     local counts, worth, big = chestCounts("front"), 0, 0
+    -- (the lean bench of 0.74.0: a cobblestone or two in the valuables chests of homes with no bulk chest to put them
+    -- in (bulkOutOfValuables), which the ledger counts as nothing, so the way out was promised chests it refused, a
+    -- hundred times, and the run waited at the start one chest short)  Bulk comes aboard with the fuel: filler.
     for name, n in pairs(counts) do
-        if not T.fuel[name] then return false end
-        worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
+        if T.fuel[name] then
+            worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
+        elseif not isBulk({ name = name }) or isSupply(name) then
+            return false
+        end
     end
     local slots = 3
     if out then
@@ -6816,10 +7539,21 @@ end
 -- At the start: the tank filled from the top chest to `need` (over the
 -- tank's limit, the rest as fuel items aboard: see fuelUp); with too
 -- little there, wait for more (mine.wait), looking every minute, or stop.
-function fuelAtStart(need, why)
+-- `upTo`: the way out to that home takes fuel from the homes it passes
+-- (see refillStocks), so theirs counts, by the ledger, as far as the fuel
+-- it has reaches.
+function fuelAtStart(need, why, upTo)
     local told = false
     while true do
         if fuelUp("top", need) then return end
+        -- (the SampleWorld sim: at z=10,044 the way out and back was over the tank's 20,000, a full load of valuables
+        -- had left no slot for coal on the walk back, and it waited at the start 218 fuel short, with 180,000 in the
+        -- homes' chests)
+        if upTo and T.totalFuelAvailable() + fuelBehind(upTo, T.totalFuelAvailable()) >= need then
+            print(string.format("%s: it needs %d fuel and has %d; the rest from the homes on the way out.", why, need,
+                T.totalFuelAvailable()))
+            return
+        end
         waitOrStop(string.format("%s: it needs %d fuel and has %d; put fuel in the start's top chest.", why, need,
             T.totalFuelAvailable()), told)
         told = true
@@ -6927,10 +7661,11 @@ end
 -- chests the tunnel behind can spare taken along, to build homes with:
 -- the wet stores the work has left behind, and the valuables chests the
 -- hauls have emptied (their fuel stock comes along, not put back).
-function refillStocks(upTo, filler)
+function refillStocks(upTo, filler, fuelNeed)
     local short = 0
     for k = 1, upTo - 1 do
         local h = homeAt(k)
+        local tookFuel = fuelOnTheWay(k, fuelNeed)
         -- (filler: bulk blocks wanted for a shell) from each bulk chest it passes, till it has them
         if filler and hasBulkStore(k) and T.countItem(isFiller) < filler then
             alongAxis("z", h.z)
@@ -6949,7 +7684,7 @@ function refillStocks(upTo, filler)
             if back then borrowed[k] = nil end
         end
         -- (ADR-0031) and every stash, topped up to its STASH_FUEL; and what fuelFromBehind took forward
-        if not back and ((drained and drained[k]) or borrowed[k] or isStash(k)) then
+        if not back and not tookFuel and ((drained and drained[k]) or borrowed[k] or isStash(k)) then
             alongAxis("z", h.z)
             T.face(h.face)
             local stock = stockOf(k) * 80                -- (in fuel: 8 or 64 coal's worth)
@@ -6958,9 +7693,11 @@ function refillStocks(upTo, filler)
                 if have >= stock then break end
                 local it = turtle.getItemDetail(s)
                 local per = it and T.fuel[it.name] and T.FUEL_VALUE[it.name]
-                if per and per > 0 then
+                -- (never what the rest of the way out and back needs)
+                local spare = fuelNeed and math.floor((T.totalFuelAvailable() - (fuelNeed - h.z)) / (per or 1)) or math.huge
+                if per and per > 0 and spare > 0 then
                     turtle.select(s)
-                    turtle.drop(math.min(it.count, math.ceil((stock - have) / per)))
+                    turtle.drop(math.min(it.count, spare, math.ceil((stock - have) / per)))
                     have = have + (it.count - turtle.getItemCount(s)) * per
                 end
             end
@@ -6974,6 +7711,26 @@ function refillStocks(upTo, filler)
             FUEL_STOCK, STASH_FUEL))
     end
     drained = nil
+end
+
+-- On the way out from the start: fuel from home k's chest when what the turtle has is short of `need` (the way out and
+-- back, from the start) less the way it has come (see fuelAtStart).  A stock it takes from is noted (borrowed), to be
+-- put back from the start as fuelFromBehind's are.  True if it took some.
+function fuelOnTheWay(k, need)
+    local h = homeAt(k)
+    if not need or haveFuelFor(need - h.z) then return false end
+    local has = ledgerHas(k)
+    if has and (has.gone or (has.fuelWorth or 0) == 0) then return false end
+    alongAxis("z", h.z)
+    T.face(h.face)
+    if not containerOn("front") then return false end
+    local before = T.totalFuelAvailable()
+    fuelUp("front", need - h.z)
+    noteChest(h)
+    if fuelWorthIn("front") < stockOf(k) * 80 then borrowed[k] = true end
+    local took = T.totalFuelAvailable() - before
+    if took > 0 then print(string.format("Fuel from home %d on the way out: %d (fuel %d).", k, took, T.totalFuelAvailable())) end
+    return took > 0
 end
 
 -- (ADR-0031) The fuel the stashes before home `upTo` are short of (by the ledger), in fuel: carried out from the start.
@@ -7159,7 +7916,7 @@ function viaStart(why, need)
         print(string.format("Chests for the next home from the tunnel behind (%d to take back) and the wood at home %d (for %d).",
             behind, working.k, need.craft))
     end
-    fuelAtStart(outAndBack, why)
+    fuelAtStart(outAndBack, why, working.k)
     home = homeAt(0)
     -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead); and what the tank
     -- couldn't hold of the way out and back
@@ -7175,12 +7932,13 @@ function viaStart(why, need)
     if need.filler then restockSet("bottom", FILLER, need.filler, ROOM) end
     print(string.format("Back out to home %d (z=%d).", working.k, working.z))
     local chestsWere = T.countItem(function(n) return CHEST_ITEMS[n] end)
-    refillStocks(working.k, need.filler)
+    refillStocks(working.k, need.filler, outAndBack)
     local brought = T.countItem(function(n) return CHEST_ITEMS[n] end) - chestsWere
     if brought > 0 then print(string.format("Took %d chests back from the homes behind on the way out.", brought)) end
     if need.filler and T.countItem(isFiller) < math.min(need.filler, 64) then
         fillerAtStart(why, need.filler)
-        fuelAtStart(outAndBack, why)
+        fuelAtStart(outAndBack, why, working.k)
+        for k = 1, working.k - 1 do fuelOnTheWay(k, outAndBack) end
     end
     wetFrom = nil
     alongAxis("z", working.z)
@@ -7613,6 +8371,7 @@ function useJob(job)
     blocked = loadBlocked()
     loadWater()
     ledger = loadLedger()
+    loadSpurs()
     finds = loadFinds()
 end
 
@@ -8075,7 +8834,7 @@ elseif job and job.state ~= "done" and not job.stale and job.homes > 0 and not f
 else
     setBox()
 end
-if resume then grown = loadGrown() else clearGrown(); clearBlocked(); clearLedger(); clearFinds(); bulkheadZ, capZ = nil, nil; saveWater() end
+if resume then grown = loadGrown() else clearGrown(); clearBlocked(); clearLedger(); clearFinds(); clearSpurs(); bulkheadZ, capZ = nil, nil; saveWater() end
 if resume then quota = loadQuota() else clearQuota() end
 
 home = startingHome(resume)
@@ -8259,6 +9018,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     hasScanner and (", " .. stats.fetched .. " deposits fetched from further out") or "")
     .. (stats.wood > 0 and string.format(" Dug %d blocks of wood for chests and torches.", stats.wood) or "")
     .. (stats.lava > 0 and string.format(" Burned %d lava sources for fuel.", stats.lava) or "")
+    .. (stats.spurs > 0 and string.format(" Dug %d spurs (%d bulk blocks, fuel %+d net).", stats.spurs, stats.spurBulk,
+        stats.spurFuel) or "")
     .. (stats.grown > 0 and string.format(" Grew %d home chests into double chests.", stats.grown) or "")
     .. (stats.pickedUp > 0 and string.format(" Picked up %d emptied ones.", stats.pickedUp) or "")
     .. (stats.shrunk > 0 and string.format(" Made %d double valuables chests single again on leaving their homes.",
