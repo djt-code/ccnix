@@ -83,6 +83,19 @@
 --    haul), as each trip is twice the tunnel's length.  On the walk back
 --    it tops up its fuel from each home's stock, a full inventory leaving
 --    its cheapest stack in that home to make room.
+--  * Valuables are packed for the haul (`sysctl mine.pack=false` doesn't):
+--    with a crafting table, every nine of an ore's drop (raw copper, iron
+--    and gold, redstone, lapis, diamonds, emeralds, and a modded ore's,
+--    found by trying the craft once: mine.packs) are crafted into their
+--    block at the newest home, where the valuables all travel to, and the
+--    spare coal into coal blocks, so a walk back carries several homes'
+--    worth.  Never amethyst shards: their block doesn't craft back.
+--    As soon as that home holds a load of whole stacks, the load goes to
+--    the start, one trip, every slot full, and the turtle comes back and
+--    carries on (`sysctl mine.packLoad=false`: only when the chest is
+--    full).  At the start the blocks go in the top chest as they are
+--    (`sysctl mine.unpack=true` crafts them back into items first;
+--    `mine.pack=fuel` packs only the coal).
 --  * A bulk chest full with nothing to grow it: what doesn't fit is
 --    thrown on the floor behind the home (it despawns), and the run goes
 --    on.
@@ -212,9 +225,59 @@
 --    it passes, keeping a stack of filler for water on the way until home
 --    1, so none reaches the start (but in the bulk haul mode); bulk found
 --    in a valuables chest goes down into the bulk chest.
---    Valuables stay in their home's chest until the end.  It checks
---    each chest it places is really there: in a mineshaft, a minecart
---    standing where a chest goes is broken and picked up first.
+--    Valuables go forward too, to be packed and hauled from the newest
+--    home's chest (see Packing; this replaces "valuables stay in their
+--    home's chest until the end", which still holds with `sysctl
+--    mine.pack=false`, packing only the coal, or no crafting table: they
+--    then stay in their home's chest until a haul).  It
+--    checks each chest it places is really there: in a mineshaft, a
+--    minecart standing where a chest goes is broken and picked up first.
+--  * Packing: a walk back to the start costs twice the tunnel's length,
+--    so at the home's valuables chest, with the crafting table, it crafts
+--    every nine raw copper, raw iron, raw gold, redstone, lapis, diamonds
+--    or emeralds into their block (when the chest is filling, and on
+--    leaving the home), and the spare coal into coal blocks, all but a
+--    loose stack (a coal block is fuel as it is, 800 against its nine
+--    coal's 720).  It works at a chest of its own, put down over the home
+--    for the moment to hold its inventory, and taken back.  Building a new
+--    home, it carries the valuables forward to it with the supplies, so
+--    they are all in one chest, whole stacks of blocks, and the homes
+--    behind hold their fuel stock and nothing else: their chests come
+--    along on the next walk out from the start, for the homes ahead.
+--    Leaving a home whose chest holds as many whole stacks of valuables
+--    as a load has slots, it takes that load to the start first: the
+--    whole stacks only, the most valuable first, so every slot of the
+--    trip is a full one, and what is left of each kind waits for the rest
+--    of its stack.  For the trip the torches and fuel it carries, the Geo
+--    Scanner and the bucket stay in the home's chest, and are taken again
+--    when it is back.  (`sysctl mine.packLoad=false`: no such trips.)  When
+--    the chest is full all the same, it hauls a load, part stacks too.
+--    One slot of a load is kept for the coal blocks to spare, while there
+--    are any (over the leading home's nine stacks' worth, or over the
+--    stock of a home behind) and the start's chest has room: they come to
+--    the start on these walks, and the homes they leave give their chests
+--    back.  Going back out, it takes no fuel from the start that the
+--    tunnel holds already (in its working home's chest, and to spare
+--    behind it), so the spare coal gathers at the start; and at a finish
+--    it fills the tank at the last home before it takes the supplies (with
+--    every slot full of them, no fuel comes out of a chest on the way).
+--    At the start the blocks go in the top chest as blocks, for a sorting
+--    system or smelters to unpack (ADR-0032 D6).  With `sysctl
+--    mine.unpack=true` they are crafted back into items first, at a
+--    chest put down in the tunnel's first block for it and taken back (the
+--    crafting table comes along from the home; a chest stays in the
+--    start's top chest for the next time, and builds a home when there is
+--    no other).  It unpacks only into room the top chest has, keeping a
+--    slot free there for each stack of blocks still to do; a top chest
+--    that is filling is given five minutes to empty, then the rest goes in
+--    as blocks.
+--    `mine.pack=fuel` packs only the coal; `mine.pack=false` nothing.
+--    Without a crafting table nothing is packed (it says so once), and the
+--    valuables stay in their homes.  If the computer goes down in the
+--    middle of a craft, the chest it worked at is left standing with the
+--    inventory in it, the crafting table on and the pickaxe in the chest
+--    it crafted from: `mine reset` and `mine --resume` take all that back
+--    first.
 --  * Crafting: at the newest home, when it has fewer chests than two more
 --    homes take, or fewer torches than two segments do, it crafts its wood
 --    into as many chests as it can, keeping back planks for the torches
@@ -542,6 +605,11 @@ bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
 lavaOn = false ~= T.setting("mine.lava", true, "With a bucket, from a shaft: fill the tank from the lava the shaft's scans show round it")
+-- Packing: "fuel" packs the spare coal only
+packArg = T.setting("mine.pack", true, "Craft valuables and spare coal into blocks of nine at the homes for the haul, and back into items at the start (false: carry them as dug; fuel: only the coal)")
+packOn, packValuables = packArg ~= false, packArg == true
+packLoad = false ~= T.setting("mine.packLoad", true, "With mine.pack: haul a load to the start as soon as the newest home's chest holds a full one of whole stacks (false: only when the chest is full)")
+unpackOn = true == T.setting("mine.unpack", false, "At the start, craft the blocks a haul brings back into items before they go in the top chest (false: the blocks go in as blocks, for a sorting system or smelters to unpack)")
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
 doReset = args[1] == "reset"
 doHaul = args[1] == "haul"
@@ -712,7 +780,95 @@ VALUE = {
     ["minecraft:rail"] = 20, ["minecraft:powered_rail"] = 30, ["minecraft:detector_rail"] = 20,
     ["minecraft:activator_rail"] = 20, ["minecraft:minecart"] = 25, ["minecraft:chest_minecart"] = 25,
 }
+-- Packing (mine.pack): what is crafted into a block of nine at a home for the haul, item to block, and UNPACKS, block
+-- to item, for the start.  The game's recipes, each way (turtlelib's crafting knows them).  Coal's block is fuel, a
+-- supply: it is burnt as it is, and never crafted back.
+PACKS = {
+    ["minecraft:raw_copper"] = "minecraft:raw_copper_block", ["minecraft:raw_iron"] = "minecraft:raw_iron_block",
+    ["minecraft:raw_gold"] = "minecraft:raw_gold_block", ["minecraft:redstone"] = "minecraft:redstone_block",
+    ["minecraft:lapis_lazuli"] = "minecraft:lapis_block", ["minecraft:diamond"] = "minecraft:diamond_block",
+    ["minecraft:emerald"] = "minecraft:emerald_block", ["minecraft:coal"] = "minecraft:coal_block",
+}
+UNPACKS = {}
+for item, block in pairs(PACKS) do UNPACKS[block] = item end
+-- (ADR-0032 D7, the owner) Every ore's drop packs 3 by 3, modded ores' too, and back: an item tagged as a raw
+-- material, a gem, redstone or coal (PACK_TAGS) is tried once, nine crafted at the home's chest (T.packNine), and what
+-- came of it remembered in PACKS_FILE (a line an item: its block, or "-" for none or one way).  Never amethyst shards:
+-- their block is 2 by 2 and never crafts back.
+PACK_TAGS = { "c:raw_materials", "c:gems", "c:dusts/redstone", "c:coal", "forge:raw_materials", "forge:gems",
+              "forge:dusts/redstone", "forge:coal" }
+NEVER_PACK = { ["minecraft:amethyst_shard"] = true }
+PACKS_FILE = T.dataPath("mine.packs")
+packTried, packWanted = {}, {}         -- item -> its block, or false; item -> true: to be tried
+
+-- What was found before: into PACKS and UNPACKS, and turtlelib's recipes.
+function loadPacks()
+    local saved = fileio.read(PACKS_FILE)
+    for _, line in ipairs(saved and text.lines(saved) or {}) do
+        local w = text.words(line)
+        if w[1] and w[2] and not NEVER_PACK[w[1]] then
+            if w[2] == "-" then packTried[w[1]] = false
+            else
+                packTried[w[1]] = w[2]
+                if not PACKS[w[1]] then
+                    PACKS[w[1]], UNPACKS[w[2]] = w[2], w[1]
+                    T.addRecipe({ out = w[2], count = 1, shape = { "AAA", "AAA", "AAA" }, key = { A = w[1] } })
+                    T.addRecipe({ out = w[1], count = 9, shape = { "B" }, key = { B = w[2] } })
+                end
+            end
+        end
+    end
+end
+
+function savePacks()
+    local lines = {}
+    for _, item in ipairs(tables.sortedKeys(packTried)) do lines[#lines + 1] = item .. " " .. (packTried[item] or "-") end
+    fileio.write(PACKS_FILE, table.concat(lines, "\n") .. "\n")
+end
+
+-- An item read with its details (`it`): one to try packing?  Not a known one, nor tried, nor never packed.
+function notePackable(it)
+    if not packOn or not packValuables or PACKS[it.name] or UNPACKS[it.name] or packTried[it.name] ~= nil
+            or NEVER_PACK[it.name] or packWanted[it.name] or type(it.tags) ~= "table" then
+        return
+    end
+    for tag in pairs(it.tags) do
+        for _, prefix in ipairs(PACK_TAGS) do
+            if tag == prefix or text.startsWith(tag, prefix .. "/") then
+                packWanted[it.name] = true
+                return
+            end
+        end
+    end
+end
+
+-- At home h's chest (the inventory up in the work chest, or room for it in this one): the items to be tried that the
+-- chest holds nine of, crafted (T.packNine) and remembered.  One that packs both ways joins PACKS.
+function tryPacks(h)
+    local counts = chestCounts(h.val)
+    for _, item in ipairs(tables.sortedKeys(packWanted)) do
+        if (counts[item] or 0) >= 9 then
+            local block, both = T.packNine(item, { chest = h.val })
+            if block then
+                packWanted[item], packTried[item] = nil, both and block or false
+                if both then
+                    PACKS[item], UNPACKS[block] = block, item
+                    print(string.format("Packing %s too: nine make %s, and it crafts back.", item, block))
+                else
+                    print(string.format("Not packing %s: nine make %s, which doesn't craft back.", item, block))
+                end
+                savePacks()
+            elseif type(both) == "string" and text.contains(both, "make nothing") then
+                packWanted[item], packTried[item] = nil, false
+                savePacks()
+            end
+        end
+    end
+end
+-- A block a haul unpacks at the start (not coal's: that is fuel).
+function isPacked(name) return UNPACKS[name] ~= nil and not T.fuel[name] end
 function value(name)
+    if UNPACKS[name] then return 9 * value(UNPACKS[name]) end       -- (a slot of blocks is nine of its item's)
     if VALUE[name] then return VALUE[name] end
     if text.contains(name, "raw_") or text.contains(name, "ore") or text.contains(name, "gem") then return 40 end
     return 10
@@ -1153,16 +1309,23 @@ function ledgerHas(k)
     local e = ledger[k]
     if not useLedger or e == nil then return nil end
     if e == "gone" then return { gone = true } end
-    local fuel, worth, has = 0, 0, {}
+    local fuel, worth, big, has = 0, 0, 0, {}
     for name, n in pairs(e) do
-        if T.fuel[name] then fuel, worth = fuel + n, worth + n * (T.FUEL_VALUE[name] or 0)
+        if T.fuel[name] then
+            fuel, worth = fuel + n, worth + n * (T.FUEL_VALUE[name] or 0)
+            big = math.max(big, T.FUEL_VALUE[name] or 0)
         elseif isSupply(name) then has.supplies = true
         elseif not isBulk({ name = name }) then has.valuables = true end
     end
-    has.fuel, has.fuelWorth = fuel, worth           -- (items; and in fuel, ADR-0031)
-    if worth > stockOf(k) * 80 then has.supplies = true end
+    has.fuel, has.fuelWorth, has.fuelItem = fuel, worth, big      -- (items; in fuel, ADR-0031; its biggest item's)
+    if fuelOver(worth, big, stockOf(k) * 80) then has.supplies = true end
     return has
 end
+
+-- Is `worth` of fuel more than `keep` (both in fuel) by a whole item, the biggest there being worth `big`?  A stock
+-- is kept in whole items: nine coal are one over a stock of eight, but one coal block (800) kept for a stock of
+-- 640 is the stock, not fuel to spare (mine.pack leaves blocks).
+function fuelOver(worth, big, keep) return worth - big >= keep end
 
 loadJob = T.loadMineJob
 
@@ -1204,7 +1367,7 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           wood = 0, lava = 0, grown = 0, pickedUp = 0, shrunk = 0, overChecked = 0, sealedOver = 0, takenBack = 0, bulkBack = 0, wetBack = 0, gathered = 0, thrown = 0, hauls = 0,
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
-          traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0 }
+          traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -2465,8 +2628,35 @@ function chestCounts(side) return T.containerCounts(side) or {} end
 function restockKit()
     restockSet(home.bulk, FILLER, fillerKeep, UNLOAD_ROOM)
     restockSet(home.val, TORCHES, TORCH_KEEP)
-    restockSet(home.val, T.fuel, FUEL_KEEP)
+    restockFuel()
+    takeKitHere()
     updateWoodNeed(true)
+end
+
+-- FUEL_KEEP coal's worth of fuel on board from the home's valuables chest: the items worth least first (loose coal
+-- before its blocks, which pack the spare: see packHome), and never over it.
+function restockFuel()
+    local counts = chestCounts(home.val)
+    local names = {}
+    for name in pairs(counts) do
+        if T.fuel[name] and name ~= LAVA_BUCKET then names[#names + 1] = name end
+    end
+    table.sort(names, function(p, q)
+        if T.FUEL_VALUE[p] ~= T.FUEL_VALUE[q] then return T.FUEL_VALUE[p] < T.FUEL_VALUE[q] end
+        return p < q
+    end)
+    for _, name in ipairs(names) do
+        local short = FUEL_KEEP * 80
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and T.fuel[it.name] then short = short - it.count * (T.FUEL_VALUE[it.name] or 80) end
+        end
+        if short <= 0 then break end
+        local want = math.min(counts[name], math.floor(short / T.FUEL_VALUE[name]))
+        if want > 0 then
+            T.restockFrom(home.val, name, T.countItem(name) + want, { quiet = true, room = ROOM })
+        end
+    end
 end
 
 -- Up to `keep` of the items in `set` on board, from the chest on `side`,
@@ -2496,7 +2686,7 @@ end
 -- tools, a stack of filler and its torches; then restock those.  `only`
 -- limits it to "bulk", or makes it "everything".  Returns true if
 -- everything fit.
-function unload(only)
+function unload(only, again)
     saveQuota()
     -- (ADR-0028) a valuables chest it took back, wanted again: one put back from those it carries
     if not containerOn(home.val) and ledgerGone(home.k) and bulkOk(home) and home.val == "front" then
@@ -2516,11 +2706,13 @@ function unload(only)
     if not (containerOn(home.val) and bulkOk(home)) then return false, "missing" end
     fillerDry = false                    -- (what it brings may be filler, or the chest may have some now)
     local fits, kept, torches, fuel, buckets = true, 0, 0, 0, 0
+    local packFirst = packOn and not again and only == nil and home.k > 0 and home.val == "front"
     local bulkChest = containerOn(home.bulk) or wetStore()
     bulkAt = { k = home.k, takes = bulkChest and true or false }     -- (see dumpBulk)
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
         if it and not T.isTool(it.name) then
+            notePackable(it)
             local keep = 0
             if FILLER[it.name] and kept < fillerKeep and only ~= "everything" then
                 keep = math.min(it.count, fillerKeep - kept)
@@ -2528,9 +2720,10 @@ function unload(only)
             elseif TORCHES[it.name] and torches < TORCH_KEEP and only ~= "everything" then
                 keep = math.min(it.count, TORCH_KEEP - torches)
                 torches = torches + keep
-            elseif T.fuel[it.name] and fuel < FUEL_KEEP and only ~= "everything" then
-                keep = math.min(it.count, FUEL_KEEP - fuel)
-                fuel = fuel + keep
+            elseif T.fuel[it.name] and fuel < FUEL_KEEP * 80 and only ~= "everything" then
+                local per = T.FUEL_VALUE[it.name] or 80  -- (in fuel: a coal block is ten coal's worth)
+                keep = math.min(it.count, math.ceil((FUEL_KEEP * 80 - fuel) / per))
+                fuel = fuel + keep * per
             elseif isScanner(it.name) and only ~= "everything" then
                 keep = it.count
             elseif isUpgrade(it.name) then
@@ -2547,7 +2740,7 @@ function unload(only)
                 dropSide(side, it.count - keep)
                 -- the chest is full: it grows into a double chest, if it can (not a wet store: it's taken back
                 -- once the work has moved on, see takeWetStore, and what doesn't fit in it is thrown away)
-                if turtle.getItemCount(s) > keep and not (bulk and isWetStore(home.k))
+                if turtle.getItemCount(s) > keep and not (bulk and isWetStore(home.k)) and (bulk or not packFirst)
                         and grow(home, bulk and "bulk" or "val") then
                     turtle.select(s)
                     dropSide(side, turtle.getItemCount(s) - keep)
@@ -2570,6 +2763,12 @@ function unload(only)
     T.tidyInventory()
     if home.val ~= "front" or home.face == T.dir then T.compactContainer(home.val) end
     if bulkChest and home.bulk ~= home.val and (home.bulk ~= "front" or home.face == T.dir) then T.compactContainer(home.bulk) end
+    -- (mine.pack) the chest filling: what's in it packed into blocks of nine; and with something that didn't fit,
+    -- once more, the chest growing only now, if packing didn't make the room
+    if packFirst then
+        if home.face == T.dir then packHome(home, false, not fits) end
+        if not fits then return unload(only, true) end
+    end
     if only == nil then restockKit() else noteChest(home) end
     if only ~= "everything" then keepRoom() end
     if home.k == 0 then startRoomy = roomAtStart(home.val) end     -- (see startRoomy)
@@ -2736,6 +2935,13 @@ end
 -- start's being full stops it.
 function unloadOrStop(only)
     local ok, why = unload(only)
+    -- (mine.pack) the valuables are all in this chest, whole stacks: one load makes the room, and the rest is the
+    -- next load's (every trip a full one: trips for what is left of a chest go back half empty)
+    if not ok and why == "full" and haulWhenFull and home.k > 0 and packLoad and home.k == lastHome
+            and goForward(chestCounts(home.val)) then
+        viaStart(string.format("The valuables chest at home %d (z=%d) is full", home.k, home.z))
+        ok, why = unload(only)
+    end
     if not ok and why == "full" and haulWhenFull and home.k > 0 then
         viaStart(string.format("The valuables chest at home %d (z=%d) is full", home.k, home.z), { all = true })
         ok, why = unload(only)
@@ -2761,12 +2967,12 @@ end
 -- Whether a chest's counts hold supplies beyond a home's fuel stock (the
 -- last home's, still to be fetched or moved forward).
 function hasSupplies(counts)
-    local fuel = 0
+    local fuel, big = 0, 0
     for name, n in pairs(counts) do
-        if T.fuel[name] then fuel = fuel + n
+        if T.fuel[name] then fuel, big = fuel + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
         elseif isSupply(name) then return true end
     end
-    return fuel > FUEL_STOCK
+    return fuelOver(fuel, big, FUEL_STOCK * 80)
 end
 
 -- How many slots the container on `side` has (0 if none).
@@ -3106,7 +3312,9 @@ end
 -- (the stock doesn't count).  (ADR-0031) `fuelCap`: fuelNeed is a cap, not a
 -- need: whole items under it, and the fuel over it isn't more to come back for.
 function takeSupplies(room, fuelNeed, fuelCap)
-    local took, stock = 0, home.k > 0 and FUEL_STOCK or 0     -- (ADR-0031: a stash fills from what the cap leaves, not from this)
+    -- (ADR-0031: a stash fills from what the cap leaves, not from this.  The stock is FUEL_STOCK coal's worth, in
+    -- fuel: of coal blocks one is left, not eight)
+    local took, stock = 0, home.k > 0 and FUEL_STOCK * 80 or 0
     local counts = chestCounts(home.val)
     -- (the owner, 2026-11-30) `fuelNeed`: fuel items only up to that much fuel, less what it carries (going back out
     -- from the start, it takes what it needs, not the start's whole stock).  A function is asked once the rest is
@@ -3114,8 +3322,9 @@ function takeSupplies(room, fuelNeed, fuelCap)
     local fuelLeft = math.huge
     local function leaveOf(name, n)
         if not T.fuel[name] then return 0 end
-        local leave = math.min(n, stock)
-        stock = stock - leave
+        local per = T.FUEL_VALUE[name] or 80
+        local leave = math.min(n, math.ceil(stock / per))
+        stock = math.max(0, stock - leave * per)
         return leave
     end
     local names = tables.sortedKeys(counts)
@@ -3130,7 +3339,7 @@ function takeSupplies(room, fuelNeed, fuelCap)
         for _, name in ipairs(names) do
             local n = counts[name]
             if isSupply(name) and (pass == 2) == (T.fuel[name] and true or false) then
-                local want = n - leaveOf(name, n)
+                local want = n - leaveOf(name, n) - benchKept(name)
                 local per = T.fuel[name] and T.FUEL_VALUE[name]
                 if per and fuelNeed then want = math.min(want, math.max(0, (fuelCap and math.floor or math.ceil)(fuelLeft / per))) end
                 if want > 0 then
@@ -3147,9 +3356,9 @@ function takeSupplies(room, fuelNeed, fuelCap)
     -- left is more to come back for.  (The SampleWorld sim of 0.69.0: capped after one load, the leading homes got a
     -- third of their fuel, the front ran dry at home 52 and it walked to the start and back 46 times.)
     local capped = (fuelCap and fuelLeft < 800) or (fuelNeed and fuelLeft <= 0)
-    counts, stock = chestCounts(home.val), home.k > 0 and FUEL_STOCK or 0
+    counts, stock = chestCounts(home.val), home.k > 0 and FUEL_STOCK * 80 or 0
     for _, name in ipairs(tables.sortedKeys(counts)) do
-        if isSupply(name) and not (capped and T.fuel[name]) and counts[name] > leaveOf(name, counts[name]) then
+        if isSupply(name) and not (capped and T.fuel[name]) and counts[name] > leaveOf(name, counts[name]) + benchKept(name) then
             return took, true
         end
     end
@@ -3273,17 +3482,20 @@ end
 -- (but for the next two segments' torches, when it's short of those).
 function craftPlan(n)
     local have = { logs = 0, planks = 0, sticks = n[STICK] or 0, chests = 0, torches = 0, coal = 0 }
+    local blocks = 0
     for name, c in pairs(n) do
         if isLog(name) then have.logs = have.logs + c
         elseif isPlanks(name) then have.planks = have.planks + c
         elseif CHEST_ITEMS[name] then have.chests = have.chests + c
         elseif TORCHES[name] then have.torches = have.torches + c
-        elseif COAL[name] then have.coal = have.coal + c end
+        elseif COAL[name] then have.coal = have.coal + c
+        elseif name == PACKS["minecraft:coal"] then blocks = blocks + c end
     end
     local level = turtle.getFuelLevel()
     local need = 2 * (home.z + SPACING) + T.cfg.fuelMargin + FUEL_WORK
     local reserve = (level == "unlimited" and 0 or math.max(0, math.ceil((need - level) / 80))) + FUEL_STOCK
-    local spare = math.max(0, have.coal - reserve)
+    -- (coal packed into blocks is fuel for the reserve, ten coal's worth each; torches take loose coal)
+    local spare = math.max(0, have.coal - math.max(0, reserve - 10 * blocks))
     local wood = have.planks + 4 * have.logs
     local per = torchesPerSegment()
     -- (the SampleWorld sim, with the chests coming back from the tunnel behind: far out and short of fuel, the reserve
@@ -3299,7 +3511,7 @@ function craftPlan(n)
     -- an eighth of a plank); but the two chests the next home takes come first, unless a haul would bring them
     -- from the tunnel behind (chestsToCome: advance makes that haul).
     local kept = lights and math.max(0, 2 * WOOD_HOMES - math.ceil(have.sticks / 2) - math.floor(have.torches / 8)) or 0
-    local short = have.chests < 2 and chestsToCome(home.k) < 2
+    local short = have.chests < 2 and chestsToCome(home.k, n) < 2
     local chestWood = math.max(wood - kept, short and math.min(wood, 16) or 0)
     local most = math.min(math.floor(chestWood / 8 / 2), math.max(0, math.floor((2 * WOOD_HOMES - have.chests) / 2))) * 2
     for chests = most, 0, -2 do
@@ -3348,6 +3560,18 @@ function craftSupplies()
         return
     end
     unload("bulk")                         -- (room in the valuables chest to work in)
+    -- A chest that is filling has no room for the inventory too (the SampleWorld sim: "no room in the chest to work
+    -- in", with wood for ten chests, and it waited at the start for chests): the inventory goes into a chest of the
+    -- turtle's own over the home meanwhile (benchUp), the supplies it carries into the home's first, to craft from.
+    -- (mine.pack: with it off there is no work chest, and a craft the chest has no room for waits for the next home.)
+    local snap, parked = nil, {}
+    if packOn then
+        packHome(home, true)
+        leaveSupplies()
+        snap = benchUp(home)
+        -- (planks, sticks, torches and chests each want a slot there as they are made, and a spare)
+        if snap then park(home, parked, 7, 8, function(name) return isSupply(name) end) end
+    end
     local targets = {}
     if plan.torches > 0 then targets[#targets + 1] = { "minecraft:torch", 4 * plan.torches } end
     if plan.chests > 0 then targets[#targets + 1] = { "minecraft:chest", plan.chests } end
@@ -3361,9 +3585,297 @@ function craftSupplies()
     else
         print("Not crafting: " .. tostring(why) .. ".")
     end
+    if snap then benchDown(home, snap, parked) end
     restockKit()                           -- filler, torches and fuel back on board
     local _, now = craftPlan(atHand())
     print(string.format("Crafted %d chests and %d torches.", now.chests - have.chests, now.torches - have.torches))
+end
+
+--------------------------------------------------------------------------
+-- Packing (mine.pack): blocks of nine for the haul
+--------------------------------------------------------------------------
+-- A walk back to the start costs twice the tunnel's length, and what a home's segment yields is some 17 stacks,
+-- more than a load.  Nine raw copper, raw iron, raw gold, redstone, lapis, diamonds or emeralds craft into a block
+-- and back (PACKS), so at the home's valuables chest, with the crafting table the supplies bring, the turtle packs
+-- them: a home's valuables are then a few stacks, and a load carries several homes'.  The spare coal is packed too
+-- (all but a loose stack, for torches and to carry): its block is fuel as it is, 800 against its nine coal's 720.
+-- It packs when the chest is filling (fewer than PACK_FREE slots free) and packing frees slots, and all it can on
+-- leaving a home; the valuables then go forward with the supplies (see leaveValuables), the loose rest among them.
+-- At the start the blocks are crafted back into items (unpackAtStart).  Packing keeps no state: the chests and the
+-- ledger say what is there, and a block is a valuable like any other to the walks.
+-- (mine.packLoad) With the valuables all in the leading home's chest, a load to the start is made of whole stacks:
+-- leaving a home whose chest holds as many as a load has slots (loadRoom), the turtle takes them to the start first
+-- (see advance, and collectStacks), one trip with every slot full; what is left of each kind goes forward and waits
+-- for the rest of its stack.  (The sim of the owner's world: hauling only when the chest was full made four trips
+-- at once, the later ones with part stacks; over 1,950 blocks that was 26 walks back, and this way 19.)
+PACK_FREE = 14       -- free slots in a home's valuables chest under which it packs
+PACK_LOOSE_COAL = 64  -- coal left loose at a home: torches are crafted from it, and FUEL_KEEP carried
+warnedPack = false
+
+-- A crafting table to hand: worn, carried, or in the chest whose counts these are.
+function tableAtHand(counts)
+    return (counts[CRAFTING_TABLE] or 0) > 0 or T.countItem(CRAFTING_TABLE) > 0
+        or T.equipped("left") == CRAFTING_TABLE or T.equipped("right") == CRAFTING_TABLE
+end
+
+-- Do the valuables go forward with the supplies (see leaveValuables)?  When they are packed, and there is a crafting
+-- table to pack them with (`counts`: what the working home's chest holds; left out, what the ledger says it did).
+function goForward(counts)
+    if not (packOn and packValuables) then return false end
+    if not counts then counts = type(ledger[home.k]) == "table" and ledger[home.k] or {} end
+    return tableAtHand(counts)
+end
+
+-- The whole stacks of valuables in the chest on `side`: what a load to the start is made of (mine.packLoad).
+function wholeStacks(side)
+    local n = 0
+    for name, c in pairs(chestCounts(side)) do
+        if not isSupply(name) and not isBulk({ name = name }) then n = n + math.floor(c / 64) end
+    end
+    return n
+end
+
+-- What a haul leaves in the last home's chest, to come back to (see leaveCarried): the torches and the fuel items,
+-- the Geo Scanner and the empty bucket.
+function staysHere(name)
+    return (lights and TORCHES[name]) or (T.fuel[name] and name ~= LAVA_BUCKET) or isScanner(name) or name == BUCKET
+end
+
+-- The slots a load to the start has, from the last home: those free now, those leaveCarried frees, less one for the
+-- crafting table and one for a chest to unpack at, where the walk back takes them along (see walkBackCollecting).
+function loadRoom()
+    local room = T.freeSlots()
+    for s = 1, 16 do
+        local it = turtle.getItemDetail(s)
+        if it and staysHere(it.name) then room = room + 1 end
+    end
+    if unpackOn and T.countItem(CRAFTING_TABLE) == 0 then room = room - 1 end
+    if unpackOn and not benchAtStart and T.countItem(GROW_CHEST) == 0 then room = room - 1 end
+    return math.max(1, room)
+end
+
+-- The slots n of an item take.
+function slotsOf(n) return math.ceil(n / 64) end
+
+-- What packing a chest of these counts crafts: { name = the block, n = how many, saved = slots it frees }, the most
+-- freed first.  Only what frees a slot; with `all` (leaving the home: the loose rest goes forward) every nine.
+function packList(counts, all)
+    local list = {}
+    for _, item in ipairs(tables.sortedKeys(PACKS)) do
+        local block, coal = PACKS[item], T.fuel[item] and true or false
+        if coal or packValuables then
+            local have, blocks = counts[item] or 0, counts[block] or 0
+            local n = math.floor(math.max(0, have - (coal and PACK_LOOSE_COAL or 0)) / 9)
+            local saved = slotsOf(have) + slotsOf(blocks) - slotsOf(have - 9 * n) - slotsOf(blocks + n)
+            if n > 0 and (saved > 0 or (all and not coal)) then
+                list[#list + 1] = { name = block, n = n, saved = saved }
+            end
+        end
+    end
+    table.sort(list, function(p, q)
+        if p.saved ~= q.saved then return p.saved > q.saved end
+        return p.name < q.name
+    end)
+    return list
+end
+
+-- A chest of the turtle's own to work at, put down over the home (the tunnel's second row) and taken back after:
+-- T.craftBatch stashes the whole inventory in the chest it crafts from, and a home's valuables chest that is filling
+-- has no room for it.  The inventory goes up into it, all but a crafting table.  Returns what went up, { slot, name,
+-- count } each (and borrowed: the chest came out of the home's), for benchDown; nil if it can't be (no chest to spare, no room over the home).  The turtle is at the
+-- home, facing its valuables chest.
+function benchUp(h)
+    if Y1 < 1 or h.bulk == "top" or turtle.detectUp() then return nil end
+    local borrowed = false
+    if T.countItem(GROW_CHEST) == 0 then
+        if (chestCounts(h.val)[GROW_CHEST] or 0) == 0 or T.freeSlots() == 0 then return nil end
+        T.restockFrom(h.val, GROW_CHEST, 1, { quiet = true, room = 0 })
+        borrowed = true
+    end
+    if not T.selectItem(GROW_CHEST) then return nil end
+    turtle.placeUp()
+    turtle.select(1)
+    if not containerOn("top") then return nil end
+    local snap = { borrowed = borrowed }
+    for s = 1, 16 do
+        local it = turtle.getItemDetail(s)
+        if it and it.name ~= CRAFTING_TABLE then
+            turtle.select(s)
+            turtle.dropUp()
+            snap[#snap + 1] = { slot = s, name = it.name, count = it.count }
+        end
+    end
+    turtle.select(1)
+    return snap
+end
+
+-- The work chest over the home emptied and taken back: the stacks `parked` in it from the home's chest go back in
+-- that, the inventory (`snap`) into the slots it came from.
+function benchDown(h, snap, parked)
+    for _, e in ipairs(parked) do
+        local slot = 16
+        for s = 16, 1, -1 do
+            if turtle.getItemCount(s) == 0 then slot = s; break end
+        end
+        T.takeInto("top", e.name, e.count, slot)
+        turtle.select(slot)
+        turtle.drop()
+    end
+    for _, e in ipairs(snap) do T.takeInto("top", e.name, e.count, e.slot) end
+    for _ = 1, 54 do                       -- (anything still up there, whatever went wrong: aboard, never left)
+        if next(chestCounts("top")) == nil or T.freeSlots() == 0 or not turtle.suckUp() then break end
+    end
+    turtle.select(1)
+    if next(chestCounts("top")) == nil then
+        -- (one borrowed from the home's chest goes back in it, with the supplies)
+        if digChestAt("up") and snap.borrowed and T.selectItem(GROW_CHEST) then turtle.drop(1) end
+        turtle.select(1)
+    else
+        print(string.format("The chest it packed at over home %d is still there, with what it couldn't take back.", h.k))
+    end
+end
+
+-- Room in home h's valuables chest to craft in, with the work chest up (benchUp): single stacks of what the craft
+-- doesn't use (`busy(name)`: what it does) go up into the work chest meanwhile, the smallest first, till the home's
+-- chest has `want` slots free or `most` stacks are parked (`parked`: the list benchDown puts back).
+function park(h, parked, want, most, busy)
+    local counts = chestCounts(h.val)
+    local names = {}
+    for name, n in pairs(counts) do
+        if not busy(name) and n <= 64 then names[#names + 1] = name end
+    end
+    table.sort(names, function(p, q)
+        if counts[p] ~= counts[q] then return counts[p] < counts[q] end
+        return p < q
+    end)
+    for _, name in ipairs(names) do
+        if #parked >= most or freeIn(h.val) >= want or T.freeSlots() < 2 then break end
+        local slot = 16
+        for sl = 16, 1, -1 do
+            if turtle.getItemCount(sl) == 0 then slot = sl; break end
+        end
+        local got = T.takeInto(h.val, name, counts[name], slot)
+        if got > 0 then
+            turtle.select(slot)
+            turtle.dropUp()
+            parked[#parked + 1] = { name = name, count = got }
+        end
+    end
+    turtle.select(1)
+end
+
+-- Pack home h's valuables chest (see above).  The turtle is at the home, facing the chest.  It works at a chest of
+-- its own put down over the home (benchUp), which takes the inventory; without one, the home's chest must have room
+-- for the inventory too, and one too full is left as it is.  `all`: every nine (leaving the home); `full`: something
+-- didn't fit in the chest, so whatever frees a slot, and with the work chest a few stacks are parked in it to make
+-- the room to craft.  True if it packed anything.
+function packHome(h, all, full)
+    if not packOn or h.k == 0 or h.val ~= "front" or not containerOn(h.val) then return false end
+    if all and packValuables then           -- (leaving: what it carries of them is packed with the chest's)
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and (PACKS[it.name] or packWanted[it.name]) and not isSupply(it.name) then
+                turtle.select(s)
+                turtle.drop()
+            end
+        end
+        turtle.select(1)
+    end
+    local counts = chestCounts(h.val)
+    local list = packList(counts, all)
+    local trying = false                    -- (an item to try packing, nine of it here: see tryPacks)
+    for item in pairs(packWanted) do
+        if (counts[item] or 0) >= 9 then trying = true end
+    end
+    if #list == 0 and not trying then return false end
+    if not (all or full or trying) then
+        local saved, free = 0, freeIn(h.val)
+        for _, e in ipairs(list) do saved = saved + e.saved end
+        if free >= PACK_FREE or saved < (free < 6 and 1 or 2) then return false end
+    end
+    if not tableAtHand(counts) then
+        if not warnedPack then
+            warnedPack = true
+            print("Not packing the valuables into blocks: no crafting table (put one in the start's top chest).")
+        end
+        return false
+    end
+    local snap = benchUp(h)
+    local parked, did = {}, false
+    local ok, err = pcall(function()
+        if trying then tryPacks(h) end
+        for _ = 1, 6 do
+            counts = chestCounts(h.val)
+            list = packList(counts, all)
+            if #list == 0 then break end
+            local used = 16 - T.freeSlots()
+            -- no room to craft in (a product's slot and a spare): stacks of what isn't being packed are parked
+            if snap and freeIn(h.val) - used - 1 < 1 then
+                local busy = { [CRAFTING_TABLE] = true }
+                for _, e in ipairs(list) do busy[e.name], busy[UNPACKS[e.name]] = true, true end
+                park(h, parked, 2 + used + 1, 4, function(name) return busy[name] end)
+            end
+            local room = freeIn(h.val) - used - 1
+            local batch = {}
+            for _, e in ipairs(list) do
+                local n = math.min(e.n, 64 * room)
+                if n >= 1 then
+                    batch[#batch + 1] = { e.name, n }
+                    room = room - slotsOf(n)
+                end
+            end
+            if #batch == 0 then break end
+            local done, why, info = T.craftBatch(batch, { chest = h.val, partial = true })
+            if done == true then info = why end
+            local made = 0
+            for _, n in pairs(type(info) == "table" and info.crafted or {}) do made = made + n end
+            if made == 0 then break end
+            did = true
+            stats.packed = stats.packed + made
+        end
+    end)
+    if snap then benchDown(h, snap, parked) end
+    if not ok then error(err, 0) end
+    if did then T.compactContainer(h.val) end
+    return did
+end
+
+-- (mine.pack) The valuables go forward with the supplies: building a new home, what the old one's chest holds is
+-- carried on to the new one's, in as many loads as it takes (see advance).  So they are all in one chest, the
+-- leading home's, where every nine of a kind is packed whichever segment it came from, and what a haul carries is
+-- whole stacks; a home left behind holds its fuel stock and nothing else, and its chest is taken back on the next
+-- walk.  Kept apart, each home held a part stack of every kind, and a load was full of part stacks after a home and
+-- a half.  When the leading home's chest is full (grown, or with no chest to grow it), it hauls, as before.
+-- leaveValuables: what the turtle carries of them into the new home's chest in front; one too full grows.
+function leaveValuables(h)
+    for s = 1, 16 do
+        local it = turtle.getItemDetail(s, true)
+        if it then notePackable(it) end
+        if it and not T.isTool(it.name) and not isSupply(it.name) and not isScanner(it.name) and not isUpgrade(it.name)
+                and it.name ~= BUCKET and not isBulk(it) then
+            turtle.select(s)
+            turtle.drop()
+            if turtle.getItemCount(s) > 0 and grow(h, "val") then
+                turtle.select(s)
+                turtle.drop()
+            end
+        end
+    end
+    turtle.select(1)
+end
+
+-- Do the homes up to k hold blocks to unpack at the start (by the ledger; a home it hasn't read may)?
+function blocksBehind(k)
+    for i = 1, k do
+        local e = ledger[i]
+        if e == nil then return true end
+        if e ~= "gone" then
+            for name in pairs(e) do
+                if isPacked(name) then return true end
+            end
+        end
+    end
+    return false
 end
 
 -- Running low: fewer chests than two more homes take, or torches than
@@ -3437,6 +3949,17 @@ function advance(tries)
     tries = tries or 0
     local next = homeAt(home.k + 1)
     local exists = next.k <= lastHome  -- going over the tunnel again (resumed from an earlier home)
+    -- (mine.pack) what this home holds packed for the haul; and with a load of whole stacks in it, that load hauled
+    -- now, from here: one trip, full, before the valuables are carried a home further from the start
+    if tries == 0 and not exists and packOn and home.k > 0 and home.val == "front" then
+        T.face(home.face)
+        if containerOn("front") then
+            packHome(home, true)
+            if haulWhenFull and packLoad and goForward(chestCounts("front")) and wholeStacks("front") >= loadRoom() then
+                viaStart(string.format("A load of valuables is packed at home %d", home.k), { whole = true })
+            end
+        end
+    end
     if not exists and suppliesLow() then craftSupplies() end
     local plan, have = craftPlan(atHand())
     -- (ADR-0028) out of chests: wood from where it found some, crafted into chests, first
@@ -3474,15 +3997,28 @@ function advance(tries)
         return advance(tries + 1)
     end
     inTrip = true                  -- no unloading trips while carrying supplies
+    if home.k > 0 and containerOn(home.val) then        -- (mine.pack) what this home holds, packed for the haul
+        T.face(home.face)
+        packHome(home, true)
+    end
+    -- (only with the crafting table to pack them with: carried as dug, they go to the start from where they are)
+    local forward = not exists and home.k > 0 and goForward(chestCounts(home.val))
     local built = false
     local moved = 0                -- (ADR-0031) fuel taken forward to the new home so far, over the loads
     while true do
         -- (ADR-0031 D3) no more than LEAD_FUEL forward, in as many loads as it takes: the rest stays here for the next
         -- walk back
         local took, more = takeSupplies(nil, function() return LEAD_FUEL - moved end, true)
+        -- (mine.pack) then the valuables, for the one chest they are packed and hauled from
+        local left, carried = 0, T.freeSlots()
+        if not more and forward then
+            left = collect(home.val)
+            carried = carried - T.freeSlots()
+        end
         -- leaving this home for good: its valuables chest back to a single chest, if what's in it fits
-        if not more and home.k > 0 then shrinkGrown(home) end
+        if not more and left == 0 and home.k > 0 then shrinkGrown(home) end
         if home.k > 0 and containerOn(home.val) then noteChest(home) end
+
         alongAxis("z", next.z)
         if not built then
             if not (placeChest(next.face) and (not hasBulkStore(next.k) or placeChest(T.sideDir(next.bulk)))) then
@@ -3499,9 +4035,10 @@ function advance(tries)
         if not leaveSupplies() then
             stop(string.format("Home %d's valuables chest isn't there (z=%d).", next.k, next.z))
         end
+        if forward then leaveValuables(next) end
         noteChest(next)
-        if not more then break end
-        if took == 0 then
+        if not more and left == 0 then break end
+        if took == 0 and not (forward and carried > 0) then
             print("Can't carry the rest of the supplies (no room); leaving them in home " .. home.k .. ".")
             break
         end
@@ -5650,8 +6187,9 @@ end
 leftBehind = {}      -- home number -> items left in it
 
 -- The lowest-valued valuable carried that's worth less than `than` (bulk
--- never goes in a valuables chest).
-function cheapestSlot(than)
+-- never goes in a valuables chest).  `byStack`: by what the stack is worth,
+-- its value times its count (see collect).
+function cheapestSlot(than, byStack)
     local slot, low
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
@@ -5660,7 +6198,7 @@ function cheapestSlot(than)
             v = -1                       -- (ADR-0031) excess fuel taken on this walk gives way to any valuable
         elseif it and not T.isTool(it.name) and not isSupply(it.name) and not isScanner(it.name)
             and it.name ~= BUCKET and not isBulk(it) then
-            v = value(it.name)
+            v = value(it.name) * (byStack and it.count or 1)
         end
         if v and v < than and (not low or v < low) then slot, low = s, v end
     end
@@ -5700,15 +6238,31 @@ function takeExcessFuel(keep)
         if T.fuel[name] then have = have + n * (T.FUEL_VALUE[name] or 0) end
     end
     local over, took = have - keep, 0
-    for _, name in ipairs(tables.sortedKeys(counts)) do
+    local names = tables.sortedKeys(counts)
+    -- (mine.pack) the items worth most first: the blocks go, in the fewest slots, and the loose coal is the stock
+    if packOn then
+        table.sort(names, function(p, q)
+            local vp, vq = T.FUEL_VALUE[p] or 0, T.FUEL_VALUE[q] or 0
+            if vp ~= vq then return vp > vq end
+            return p < q
+        end)
+    end
+    for _, name in ipairs(names) do
         local per = T.fuel[name] and T.FUEL_VALUE[name]
-        if over <= 0 or T.freeSlots() == 0 then break end
+        -- (mine.pack: with no slot free, a part stack of it aboard still takes more, the coal blocks of home after
+        -- home in the one slot a load leaves for them)
+        if over <= 0 or (T.freeSlots() == 0 and not packOn) then break end
         if per and per > 0 then
             local want = math.min(counts[name], math.floor(over / per))
             if want > 0 then
-                local before = T.countItem(name)
-                T.restockFrom("front", name, before + want, { quiet = true, room = 0 })
-                local got = T.countItem(name) - before
+                local got
+                if packOn then
+                    got = takeMore("front", name, want, 0)
+                else
+                    local before = T.countItem(name)
+                    T.restockFrom("front", name, before + want, { quiet = true, room = 0 })
+                    got = T.countItem(name) - before
+                end
                 took, over = took + got, over - got * per
             end
         end
@@ -5722,6 +6276,29 @@ end
 function fuelKeptAt(k)
     if k == lastHome then return LEAD_FUEL end
     return stockOf(k) * 80
+end
+
+-- (mine.pack; the sim of the owner's world with a kit of 640 chests: fuelToCarry is a segment's fuel for each home
+-- the chests on board will build, so every trip out took all the coal the start had, the walks back brought the
+-- tunnel's spare coal to the start a slot at a time, the next trip out took it again, and the tunnel ended with
+-- 10,000 coal in its homes and none at the start)  The fuel the tunnel holds for the work past home k, by the
+-- ledger: what its chest holds, and what the homes behind hold over what they keep.
+function fuelAhead(k)
+    local n = 0
+    for i = 1, k do
+        local has = ledgerHas(i)
+        if has and has.fuelWorth then n = n + math.max(0, has.fuelWorth - (i < k and fuelKeptAt(i) or 0)) end
+    end
+    return n
+end
+
+-- Does the ledger say a home up to `upTo` holds fuel over what it keeps (see fuelKeptAt)?
+function fuelToSpare(upTo)
+    for k = 1, upTo do
+        local has = ledgerHas(k)
+        if has and has.fuelWorth and fuelOver(has.fuelWorth, has.fuelItem, fuelKeptAt(k)) then return true end
+    end
+    return false
 end
 
 -- Leave the bulk the turtle carries in home h's bulk chest: all of it, or
@@ -5788,7 +6365,9 @@ end
 -- Take the valuables from the valuables chest on `side` (not supplies, not
 -- bulk), the most valuable first, swapping cheaper ones carried for them
 -- when it's full.  Returns how many valuables are left in it.
-function collect(side)
+-- (mine.pack: by the stack, see collectStacks; `whole`: whole stacks only, a slot left free when `spare`.)
+function collect(side, whole, spare)
+    if packOn then return collectStacks(side, whole, spare) end
     local counts = chestCounts(side)
     local names = {}
     for name in pairs(counts) do
@@ -5821,6 +6400,77 @@ function collect(side)
     return left
 end
 
+-- Up to n more of `name` aboard from the chest on `side`: into the part stacks of it the turtle carries first (they
+-- need no free slot, and T.restockFrom takes nothing without one), then into free slots, leaving `room` of them.
+-- How many it got.
+function takeMore(side, name, n, room)
+    local before = T.countItem(name)
+    for s = 1, 16 do
+        local left = n - (T.countItem(name) - before)
+        if left <= 0 then break end
+        local it = turtle.getItemDetail(s)
+        if it and it.name == name and turtle.getItemSpace(s) > 0 then
+            T.takeInto(side, name, it.count + math.min(left, turtle.getItemSpace(s)), s)
+        end
+    end
+    local left = n - (T.countItem(name) - before)
+    if left > 0 then T.restockFrom(side, name, T.countItem(name) + left, { quiet = true, room = room or 0 }) end
+    turtle.select(1)
+    return T.countItem(name) - before
+end
+
+-- (mine.pack) collect, by the stack: a slot is what a load is short of, so the whole stacks come first, the most
+-- valuable first, then what is left of each kind, by what that part stack is worth (the few loose items packing
+-- leaves of a kind, worth more apiece than a stack of ore blocks is, come last).  A stack aboard gives way only to
+-- one worth more.  `whole`: the whole stacks and no more (a load from the home the valuables are packed at: what is
+-- left of each kind waits there for the rest of its stack, and every slot of every trip is a full one).  `spare`:
+-- a slot is left free (the tank is still short for the trip: fuel from the homes on the way comes through it).
+function collectStacks(side, whole, spare)
+    local keepFree = spare and 1 or 0
+    local counts = chestCounts(side)
+    local list = {}
+    local function mine(name) return isScanner(name) or name == BUCKET end   -- (left here by leaveCarried: not a load's)
+    for name, n in pairs(counts) do
+        if not isSupply(name) and not isBulk({ name = name }) and not mine(name) then
+            local full = n - n % 64
+            if full > 0 then list[#list + 1] = { name = name, n = full, whole = true, worth = 64 * value(name) } end
+            if n > full and not whole then list[#list + 1] = { name = name, n = n - full, worth = (n - full) * value(name) } end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.whole ~= b.whole then return a.whole == true end
+        if a.worth ~= b.worth then return a.worth > b.worth end
+        return a.name < b.name
+    end)
+    for _, e in ipairs(list) do
+        local left = e.n
+        while left > 0 do
+            local space = 0                -- (in the part stacks of it aboard: filled before a slot is asked for)
+            for s = 1, 16 do
+                local it = turtle.getItemDetail(s)
+                if it and it.name == e.name then space = space + turtle.getItemSpace(s) end
+            end
+            if space == 0 and T.freeSlots() <= keepFree then
+                local s = keepFree == 0 and cheapestSlot(math.min(left, 64) * value(e.name), true)
+                if not s then break end
+                turtle.select(s)
+                local was = turtle.getItemDetail(s)
+                if not dropSide(side) then break end
+                if was and T.fuel[was.name] then excessAboard = math.max(0, excessAboard - was.count) end
+            end
+            local got = takeMore(side, e.name, left, keepFree)
+            if got <= 0 then break end
+            left = left - got
+        end
+    end
+    turtle.select(1)
+    local left = 0
+    for name, n in pairs(chestCounts(side)) do
+        if not isSupply(name) and not isBulk({ name = name }) and not mine(name) then left = left + n end
+    end
+    return left
+end
+
 -- (ADR-0028) Home h's valuables chest, its valuables collected, taken
 -- back: what's left in it (fuel, no more than the home's stock) comes
 -- aboard, the chest is dug and its wall cell filled.  The turtle is at
@@ -5833,10 +6483,10 @@ end
 function takeBack(h, out)
     if grown[h.k] and type(grown[h.k].val) == "number" then return false end
     if isStash(h.k) then return false end             -- (ADR-0031) a fuel stash stays
-    local counts, items = chestCounts("front"), 0
+    local counts, worth, big = chestCounts("front"), 0, 0
     for name, n in pairs(counts) do
         if not T.fuel[name] then return false end
-        items = items + n
+        worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
     end
     local slots = 3
     if out then
@@ -5847,10 +6497,10 @@ function takeBack(h, out)
         for name, n in pairs(counts) do
             if not joins(name, n) then slots = slots + 1 end
         end
-        slots = math.max(slots, items > 0 and 1 or 0)   -- (a slot to take the fuel through)
+        slots = math.max(slots, worth > 0 and 1 or 0)   -- (a slot to take the fuel through)
         if T.countItem(function(n) return FILLER[n] end) == 0 then return false end
     end
-    if items > FUEL_STOCK or T.freeSlots() < slots then return false end
+    if fuelOver(worth, big, FUEL_STOCK * 80) or T.freeSlots() < slots then return false end
     for name, n in pairs(counts) do
         T.restockFrom("front", name, T.countItem(name) + n, { quiet = true, room = out and 0 or 1 })
     end
@@ -5907,7 +6557,7 @@ end
 -- to put back on the way out: see refillStocks).  The start's top chest
 -- is the last resort.  True if it got there and the start's chests took
 -- everything.
-function walkBackCollecting(keep)
+function walkBackCollecting(keep, whole)
     leftBehind = {}
     excessAboard = 0
     print("Walking back to the start, collecting valuables.")
@@ -5915,6 +6565,24 @@ function walkBackCollecting(keep)
     local working = home.k
     local from = wetFrom
     wetFrom = from or working                  -- (not on a trip from the working home: the walk's first home is it)
+    -- (mine.pack) the home it leaves from packed too, and the crafting table along, to unpack the blocks at the start
+    -- (it comes back out with the supplies)
+    if packOn and home.k > 0 and T.at(home) and home.val == "front" then T.face(home.face) end
+    if packOn and home.k > 0 and T.at(home) and home.val == "front" and containerOn("front") then
+        -- (a trip out for the rest of a haul has left the table at the start: nothing to pack with, or to pack)
+        if tableAtHand(chestCounts("front")) then packHome(home, true) end
+        noteChest(home)
+        if unpackOn and packValuables and blocksBehind(home.k) then
+            if not tableAtHand({}) and T.freeSlots() > 1 then
+                T.restockFrom("front", CRAFTING_TABLE, 1, { quiet = true, room = 1 })
+            end
+            -- (and a chest to unpack at, unless the start's top chest keeps one: see benchAtStart)
+            if not benchAtStart and T.countItem(GROW_CHEST) == 0 and T.freeSlots() > 1 then
+                T.restockFrom("front", GROW_CHEST, 1, { quiet = true, room = 1 })
+            end
+            noteChest(home)
+        end
+    end
     for k = home.k, 1, -1 do
         local h = homeAt(k)
         alongAxis("x", 0); alongAxis("y", 0)
@@ -5927,7 +6595,7 @@ function walkBackCollecting(keep)
         local has = ledgerHas(k)
         local takeable = takeBackOn and k ~= working and k ~= lastHome
         -- (ADR-0031) fuel over what it keeps, while the start has room for it
-        local excess = startRoomy and has and has.fuelWorth and has.fuelWorth > fuelKeptAt(k)
+        local excess = startRoomy and has and has.fuelWorth and fuelOver(has.fuelWorth, has.fuelItem, fuelKeptAt(k))
         if has and (has.gone or not (has.valuables or (needFuel and has.fuel > 0) or (takeable and not has.supplies)
                 or excess or (grown[k] and type(grown[k].val) == "number"))) then
             if not bulkHaul then leaveBulk(h, k > 1) end
@@ -5941,9 +6609,17 @@ function walkBackCollecting(keep)
                     roomForFuel()
                     T.refuelFrom("front", h.z + T.cfg.fuelMargin + keep)
                     took = took + turtle.getFuelLevel() - before
-                    if drained and fuelIn("front") < FUEL_STOCK then drained[k] = true end
+                    if drained and fuelWorthIn("front") < FUEL_STOCK * 80 then drained[k] = true end
                 end
-                local left = collect("front")
+                -- (mine.pack) from the home it leaves: a load of whole stacks (`whole`), and a slot left free where
+                -- it has a use.  With the tank still short for the trip: at a full inventory, the fuel of a home on
+                -- the way costs it a stack, left there.  And (ADR-0031) with fuel to spare here or in the homes
+                -- behind, by the ledger: the coal blocks over what each keeps come to the start in that one slot
+                -- (takeExcessFuel), and the homes they leave give their chests back on the way out.
+                local load = whole and k == working
+                local spare = k == working and ((load and keep and was ~= "unlimited"
+                    and not T.hasFuel(h.z + T.cfg.fuelMargin + keep)) or (startRoomy and fuelToSpare(working)))
+                local left = collect("front", load, spare)
                 if left > 0 then leftBehind[k] = left end
                 if startRoomy then takeExcessFuel(fuelKeptAt(k)) end   -- (ADR-0031) in the room the valuables left
                 if left == 0 and not hasSupplies(chestCounts("front")) then pickUpGrown(h) else shrinkGrown(h) end
@@ -5962,9 +6638,129 @@ function walkBackCollecting(keep)
     if not T.at(homeAt(0)) then goRound(homeAt(0)) end
     T.face(0)
     home = homeAt(0)
+    unpackAtStart()
     local ok = unload("everything")
     if not ok then print("The chests at the start are full or missing: the rest is still in the turtle.") end
     return ok and T.pos.x == 0 and T.pos.y == 0 and T.pos.z == 0
+end
+
+-- Every stack of `name` aboard up into the start's top chest.  A chest that is full is waited for (a sorting system
+-- empties it at a hopper's pace), five minutes at most.  True once none is left aboard.
+function handUp(name)
+    for try = 1, 60 do
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and it.name == name then
+                turtle.select(s)
+                turtle.dropUp()
+            end
+        end
+        turtle.select(1)
+        if T.countItem(name) == 0 then return true end
+        if try == 1 then print("The start's top chest is full: giving it time to empty, to unpack into.") end
+        sleep(5)
+    end
+    return false
+end
+
+-- (mine.pack) At the start with a haul aboard, facing along the tunnel: the blocks packed at the homes are crafted
+-- back into items, which go up into the top chest as they are made.  The crafting table came along from the home
+-- (or is in the top chest).  The work is done at a chest of the turtle's own, put down in the tunnel's first block
+-- for it and taken back after: a craft stashes the whole inventory in its chest, the pickaxe too, and the start's top
+-- chest is the owner's (a sorting system empties it).  With no table or no chest for it, or a craft that fails, the
+-- blocks go in the top chest as blocks, said once.  mine.unpack=false leaves them as blocks always.
+warnedUnpack = false
+-- Once it has unpacked at the start, a chest stays in the start's top chest to unpack the next haul at (takeSupplies
+-- leaves it, chestsAtStart doesn't count it): out of chests in the tunnel, there would be none to work at, and the
+-- blocks would go in as blocks.  Till then a walk back brings one from the home it leaves.  (Kept in memory only:
+-- after a restart the chest goes out with the others, and the next haul brings one again.)
+benchAtStart = false
+function benchKept(name) return benchAtStart and home.k == 0 and name == GROW_CHEST and 1 or 0 end
+function unpackAtStart()
+    if not (packOn and unpackOn) or T.countItem(isPacked) == 0 then return end
+    local function asBlocks(why)
+        if not warnedUnpack then
+            warnedUnpack = true
+            print("Not unpacking the blocks at the start (" .. why .. "): they go in the top chest as blocks.")
+        end
+    end
+    -- room aboard to work in: all but the blocks, the table and the chests goes up now
+    for s = 1, 16 do
+        local it = turtle.getItemDetail(s, true)
+        if it and not (T.isTool(it.name) or isUpgrade(it.name) or isPacked(it.name) or it.name == CRAFTING_TABLE
+                or it.name == GROW_CHEST) then
+            turtle.select(s)
+            dropSide(isBulk(it) and home.bulk or home.val)
+        end
+    end
+    turtle.select(1)
+    local top = chestCounts("top")
+    if not tableAtHand({}) and (top[CRAFTING_TABLE] or 0) > 0 and T.freeSlots() > 0 then
+        T.restockFrom("top", CRAFTING_TABLE, 1, { quiet = true, room = 0 })
+    end
+    if not tableAtHand({}) then return asBlocks("no crafting table") end
+    if T.countItem(GROW_CHEST) == 0 and (top[GROW_CHEST] or 0) > 0 and T.freeSlots() > 0 then
+        T.restockFrom("top", GROW_CHEST, 1, { quiet = true, room = 0 })
+    end
+    if T.countItem(GROW_CHEST) == 0 then return asBlocks("no chest to work in") end
+    if turtle.detect() then return asBlocks("the tunnel's first block isn't clear") end
+    T.selectItem(GROW_CHEST)
+    turtle.place()
+    turtle.select(1)
+    if not containerOn("front") then return asBlocks("couldn't put a chest down to work in") end
+    benchAtStart = true
+    local unpacked = 0
+    local ok, err = pcall(function()
+        -- the blocks into the work chest: the turtle's slots are for what comes out of them
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and isPacked(it.name) then
+                turtle.select(s)
+                turtle.drop()
+            end
+        end
+        turtle.select(1)
+        local waits = 0
+        for _, block in ipairs(tables.sortedKeys(UNPACKS)) do
+            while isPacked(block) and (chestCounts("front")[block] or 0) > 0 do
+                -- as many at once as there is room for what they make: aboard, in the chest (the stash), and in the
+                -- top chest, which keeps a slot free for every stack of blocks still to unpack and one more: nothing
+                -- is made that it can't hand up, and what it gives up on still fits as blocks (unpacking never
+                -- fills the start's chest so that the haul stops there)
+                local free, size = freeIn("front")
+                local room = math.min(T.freeSlots(), free - (16 - T.freeSlots()) - 1)
+                local up = freeIn("top") - (size - free) - 1
+                if room >= 1 and up < 1 then
+                    -- (a sorting system empties it at a hopper's pace: five minutes in all, then the rest as blocks)
+                    if waits >= 60 then return asBlocks("the top chest is full") end
+                    if waits == 0 then print("The start's top chest is filling: giving it time to empty, to unpack into.") end
+                    waits = waits + 1
+                    sleep(5)
+                else
+                    local n = math.min(chestCounts("front")[block], math.floor(math.min(room, up) * 64 / 9))
+                    if n < 1 then return asBlocks("no room to work in") end
+                    local made, why, some = T.craft(UNPACKS[block], 9 * n, { chest = "front" })
+                    unpacked = unpacked + math.floor((made == true and why or some or 0) / 9)
+                    if not handUp(UNPACKS[block]) then return asBlocks("the top chest is full") end
+                    if made ~= true then return asBlocks(tostring(why)) end
+                end
+            end
+        end
+    end)
+    -- the work chest comes back, whatever happened: what is left in it first (blocks it didn't unpack)
+    for _ = 1, 64 do
+        if next(chestCounts("front")) == nil then break end
+        if T.freeSlots() == 0 or not turtle.suck() then break end
+    end
+    turtle.select(1)
+    if next(chestCounts("front")) == nil and (T.freeSlots() > 0 or turtle.getItemSpace(T.findSlot(GROW_CHEST) or 1) > 0) then
+        digChestAt(0)
+    end
+    if containerOn("front") then
+        print("The chest it unpacked in is still in the tunnel's first block, with what it couldn't take back.")
+    end
+    if unpacked > 0 then print(string.format("Unpacked %d blocks at the start.", unpacked)) end
+    if not ok then error(err, 0) end
 end
 
 -- At the start: the tank filled from the top chest to `need`; with too
@@ -5996,7 +6792,7 @@ end
 function chestsAtStart()
     local n = T.countItem(function(name) return CHEST_ITEMS[name] end)
     for name, c in pairs(chestCounts("top")) do
-        if CHEST_ITEMS[name] then n = n + c end
+        if CHEST_ITEMS[name] then n = n + math.max(0, c - (benchAtStart and name == GROW_CHEST and 1 or 0)) end
     end
     return n
 end
@@ -6023,15 +6819,6 @@ function fuelWorthIn(side)
     return n
 end
 
--- Fuel items in the container on `side`.
-function fuelIn(side)
-    local n = 0
-    for name, c in pairs(chestCounts(side)) do
-        if T.fuel[name] then n = n + c end
-    end
-    return n
-end
-
 -- Homes whose fuel stock a walk back took (see walkBackCollecting); nil
 -- outside a trip to the start.
 drained = nil
@@ -6049,14 +6836,17 @@ end
 
 -- The valuables chests a haul of every home would free for the way out to home `upTo` to bring (see emptiedChest):
 -- those of the homes behind it that are no stash's, not grown, and still there.  None with mine.haul or
--- mine.takeBack off.
-function chestsToCome(upTo)
+-- mine.takeBack off.  (mine.pack) With the valuables carried forward, the homes behind are emptied as it leaves
+-- them and a haul changes nothing there, so they count as the ledger has them: not one that holds supplies it
+-- couldn't carry on, or fuel over its stock (that stays where it is unless the start has room for it).
+function chestsToCome(upTo, counts)
     if not (takeBackOn and haulWhenFull and waitSupplies) then return 0 end
+    local asTheyAre = goForward(counts)
     local n = 0
     for k = 1, upTo - 1 do
         local has = ledgerHas(k)
         if k ~= lastHome and not isStash(k) and not (grown[k] and type(grown[k].val) == "number")
-                and not (has and has.gone) then
+                and not (has and has.gone) and not (asTheyAre and has and has.supplies) then
             n = n + 1
         end
     end
@@ -6227,6 +7017,43 @@ function fetchLeftBehind(keep, wait, trips)
     return true
 end
 
+-- (mine.pack) Before a haul's walk back from the last home, where it comes back to: the torches and the fuel items
+-- it carries stay in the home's chest with the supplies, and the Geo Scanner and the bucket, four more slots for
+-- the load (they went to the start and came back out; the walk back fills the tank from the chest: see
+-- walkBackCollecting).  takeKitHere takes the scanner and the bucket again when it is back.  A haul's rule only: at
+-- a finish lightenLoad has the say over what stays, and haulSupplies brings it all home.
+function leaveCarried()
+    if not (packOn and home.k > 0 and home.k == lastHome and T.at(home) and home.val == "front") then return end
+    T.face(home.face)
+    if not containerOn("front") then return end
+    for s = 1, 16 do
+        local it = turtle.getItemDetail(s)
+        if it and staysHere(it.name) then
+            turtle.select(s)
+            turtle.drop()
+        end
+    end
+    turtle.select(1)
+    noteChest(home)
+end
+
+-- (mine.pack) The Geo Scanner and the bucket from the home's chest, when none is on board: a haul left them there
+-- (leaveCarried), and it is back; or a run ended at the start meanwhile, and this one has walked out again.
+function takeKitHere()
+    if not packOn or home.k == 0 or home.val ~= "front" then return end
+    local counts = chestCounts(home.val)
+    for _, name in ipairs(tables.sortedKeys(counts)) do
+        if isScanner(name) and T.countItem(isScanner) == 0 and not isScanner(T.equipped("left") or "")
+                and not isScanner(T.equipped("right") or "") then
+            T.restockFrom(home.val, name, 1, { quiet = true, room = 1 })
+            hasScanner = hasScanner or T.countItem(isScanner) > 0
+        end
+    end
+    if counts[BUCKET] and T.countItem(BUCKET) == 0 and T.countItem(LAVA_BUCKET) == 0 then
+        T.restockFrom(home.val, BUCKET, 1, { quiet = true, room = 1 })
+    end
+end
+
 -- From the home it works from, back to the start hauling every home's
 -- valuables there (as many trips as it takes, the emptied grown chests
 -- picked up on the way), then, once the start has what it needs
@@ -6253,7 +7080,9 @@ function viaStart(why, need)
     local outAndBack = 2 * working.z + T.cfg.fuelMargin + (need.fuel or FUEL_WORK)
     drained = {}
     wetFrom = working.k
-    if not walkBackCollecting(outAndBack) then stop(full) end
+    leaveCarried()
+    if not walkBackCollecting(outAndBack, need.whole) then stop(full) end
+    if need.whole then leftBehind = {} end      -- (what is left of each kind waits for the rest of its stack)
     if not need.all and next(leftBehind) then
         local n = 0
         for _ in pairs(leftBehind) do n = n + 1 end
@@ -6268,6 +7097,9 @@ function viaStart(why, need)
     -- enough, and only the start's do)
     local behind, maybe = chestsBehind(working.k)
     local coming = need.chests and need.craft and (behind + need.craft) or 0
+    -- (the sim of the owner's world: it waited for the owner one chest short, with the chest it keeps at the start
+    -- to unpack at in the top chest)  Short of chests, that one builds the home; the next load brings another.
+    if need.chests and benchAtStart and chestsAtStart() + coming < need.chests then benchAtStart = false end
     while need.chests and chestsAtStart() + coming < need.chests do
         waitOrStop(string.format("%s: it needs %d more chests; put them in the start's top chest.", why,
             need.chests - chestsAtStart() - coming), told)
@@ -6279,7 +7111,10 @@ function viaStart(why, need)
     end
     fuelAtStart(outAndBack, why)
     home = homeAt(0)
-    takeSupplies(ROOM + 2, function() return fuelToCarry(working) + stashShort(working.k) end)
+    -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead)
+    takeSupplies(ROOM + 2, function()
+        return math.max(0, fuelToCarry(working) - (packOn and fuelAhead(working.k) or 0)) + stashShort(working.k)
+    end)
     takeKit()
     -- a few bulk blocks along, to fill the wall where a chest comes out (the walk back left its own at the homes)
     if behind + maybe > 0 and T.countItem(function(n) return FILLER[n] end) == 0 then
@@ -6329,6 +7164,13 @@ function haulSupplies(collecting)
         home = last
         local took, more = 0, false
         if collecting then fillerFromHome(last) end
+        -- (mine.pack; the sim of the owner's world with a kit of 640 chests: the supplies filled every slot, so on
+        -- the walk back no fuel could come out of a chest (a slot is what it comes through), the start had none, and
+        -- the rest of the supplies, 79 torches and 1,900 valuables stayed in a tunnel that held 10,000 coal)  The
+        -- tank filled here first, for this walk back and the trip out again that the rest may take.
+        if packOn and collecting and containerOn("front") then
+            T.refuelFrom("front", last.z + T.cfg.fuelMargin + need)
+        end
         if containerOn("front") then
             took, more = takeSupplies(0)
             if not more then pickUpGrown(last) end
@@ -6851,9 +7693,97 @@ function homeNearby(h)
     return false
 end
 
+-- (mine.pack) The computer going down in the middle of a craft (a chunk unloading, the server stopping: nothing is
+-- tidied up, as a Ctrl+T's is) leaves the chest it worked at standing, with the inventory in it: over the home
+-- (benchUp), or in the tunnel's first block at the start (unpackAtStart).  In the craft itself, the crafting table
+-- is on and the pickaxe in the chest it crafted from: the home's, or that chest at the start.  `mine reset` and
+-- `mine --resume` put it right first.  The turtle hasn't moved since: it is at the home facing its chest, or at the
+-- start facing along the tunnel.  The pickaxe comes back and goes on in the table's place; what the work chest
+-- holds comes back aboard (what there's no room for goes into the home's chest, or the start's top chest); and the
+-- work chest is dug and kept.
+function recoverBench()
+    local job, saved = loadJob(), T.loadPos()
+    if not (job and saved and not job.stale and job.homes > 0 and saved.x == 0 and saved.y == 0) then return end
+    local k = saved.z / job.spacing
+    local bench, other                     -- the sides of the work chest, and of the chest that is there always
+    if saved.z == 0 and saved.dir == 0 then
+        bench, other = "front", "top"
+    elseif job.height > 1 and saved.z > 0 and k == math.floor(k) and k <= job.homes
+            and saved.dir == (job.width > 0 and 3 or 1) then
+        bench, other = "top", "front"
+    end
+    if not bench then return end
+    T.pos.x, T.pos.y, T.pos.z, T.dir = saved.x, saved.y, saved.z, saved.dir
+    local function pickaxeIn(side)
+        for _, name in ipairs(tables.sortedKeys(chestCounts(side))) do
+            if text.endsWith(name, "_pickaxe") then return name end
+        end
+    end
+    -- room aboard for one more stack: what isn't the turtle's own into the chest that is there always
+    local function makeRoom()
+        if T.freeSlots() > 0 or not containerOn(other) then return end
+        for s = 1, 16 do
+            local it = turtle.getItemDetail(s)
+            if it and not (T.isTool(it.name) or isUpgrade(it.name) or isScanner(it.name) or it.name == BUCKET
+                    or it.name == CRAFTING_TABLE) then
+                turtle.select(s)
+                dropSide(other)
+            end
+        end
+        turtle.select(1)
+    end
+    local did = false
+    -- the pickaxe: in the chest the craft worked from (the home's; at the start, the work chest)
+    if not T.findTool("_pickaxe") then
+        for _, side in ipairs(bench == "top" and { "front", "top" } or { "front" }) do
+            local name = containerOn(side) and pickaxeIn(side)
+            if name then
+                makeRoom()
+                T.restockFrom(side, name, 1, { quiet = true, room = 0 })
+                break
+            end
+        end
+    end
+    local pick = T.findTool("_pickaxe")
+    if not pick then return end            -- (main says what it needs)
+    for _, side in ipairs({ "left", "right" }) do
+        local slot = T.findSlot(pick)
+        if slot and T.equipped(side) == CRAFTING_TABLE then
+            turtle.select(slot)
+            if side == "left" then turtle.equipLeft() else turtle.equipRight() end
+            did = true
+        end
+    end
+    turtle.select(1)
+    if containerOn(bench) then
+        did = true
+        T.withTool(pick, function()
+            local suck = bench == "top" and turtle.suckUp or turtle.suck
+            for _ = 1, 100 do
+                if next(chestCounts(bench)) == nil then break end
+                makeRoom()
+                if T.freeSlots() == 0 or not suck() then break end
+            end
+            turtle.select(1)
+            if next(chestCounts(bench)) == nil then
+                makeRoom()
+                digChestAt(bench == "top" and "up" or 0)
+            end
+        end)
+    end
+    if not did then return end
+    if containerOn(bench) then
+        print("It went down in the middle of a craft: the chest it worked at is still there, with what it couldn't take back (no room).")
+    else
+        print("It went down in the middle of a craft: the pickaxe is back on, and what the chest it worked at held is back aboard.")
+    end
+end
+
 function main()
+loadPacks()            -- (what packs is the world's, not the job's: kept from tunnel to tunnel, and for `mine haul`)
 if doWhere then where(); return end
 if doReset and forceHere then T.setHomeHere(); return end
+if doReset or resume then recoverBench() end
 pickaxe = T.findTool("_pickaxe")      -- one equipped, else one in the inventory
 if not pickaxe then print("Needs a pickaxe, equipped or in the inventory."); return end
 job = loadJob()
@@ -7290,6 +8220,7 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.wetBack > 0 and string.format(" Took back %d wet-ground bulk chests once the work had moved on.", stats.wetBack) or "")
     .. (stats.gathered > 0 and string.format(" Gathered %d blocks of wood from places it had passed.", stats.gathered) or "")
     .. (stats.hauls > 0 and string.format(" Hauled to the start %d times.", stats.hauls) or "")
+    .. (stats.packed > 0 and string.format(" Packed %d blocks of nine at the homes for the haul.", stats.packed) or "")
     .. (stats.shafts > 0 and string.format(" Dug %d shafts (%d blocks down in all), with %d ore blocks from them.",
         stats.shafts, stats.shaftDown, stats.shaftOre) or "")
     .. (stats.waits > 0 and string.format(" Waited for supplies %d times.", stats.waits) or "")

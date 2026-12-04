@@ -20,14 +20,17 @@
 -- the block just dug), NEED_TOOL (a dig with no pickaxe on fails "No tool
 -- to dig with", as CC's does), WASHED (torches water took), PLACED, DIGS, SPLIT,
 -- SPILLED, TRAVEL_DIGS (digging on a trip home and back), STOP_AT_DIG (a
--- Ctrl+T after so many digs), ONMOVE(ox, oy, oz, nx, ny, nz), ONPRINT(line)
+-- Ctrl+T after so many digs), POWER_OFF_AT_CRAFT (the computer down at the
+-- nth craft, nothing tidied up; Mine.powerOn() after), ONMOVE(ox, oy, oz, nx, ny, nz), ONPRINT(line)
 -- (each line the program prints, as it prints it).  Minecarts:
 -- Mine.ENTITIES[key] = { item = name, inv = {...} } (a chest minecart has
 -- an inv); what they spill lies in Mine.GROUND[key].  BURNT[name]: what
 -- refuelling burnt; CRAFTED[name]: what a crafting table made.  Chests
 -- face the turtle that placed them and pair up into double chests
 -- (Mine.sizeOf); dug, they spill (CHEST_SPILLED); dropped into nothing,
--- items lie on the ground (THROWN).
+-- items lie on the ground (THROWN).  A modded world: a block's drop
+-- (b.drop, b.dropCount), its items' tags (Mine.itemTags[name], told with
+-- details) and its blocks of nine (Mine.NINE[item] = { block, back }).
 
 local M = require("mock")
 local Mine = M.state()
@@ -617,8 +620,9 @@ local function dig(x, y, z)
     if not NO_DROP[b.name] then
         -- (a deepslate ore drops what its stone one does)
         local as = DROP[b.name] and b.name or b.name:gsub("^minecraft:deepslate_(.+_ore)$", "minecraft:%1")
-        M.addItem(Mine, DROP[as] or b.name, DROP_COUNT[as] or 1)
-        if DUG then DUG[DROP[as] or b.name] = (DUG[DROP[as] or b.name] or 0) + (DROP_COUNT[as] or 1) end
+        local item, count = b.drop or DROP[as] or b.name, b.dropCount or DROP_COUNT[as] or 1   -- (b.drop: a modded ore's)
+        M.addItem(Mine, item, count)
+        if DUG then DUG[item] = (DUG[item] or 0) + count end
     end
     gravity(x, y, z)
     if WATERY or LAVA_FLOWS then flow(x, y, z); waterStep() end
@@ -723,9 +727,48 @@ end
 -- A crafting table equipped: the 3x3 at one of the four corners of the
 -- inventory, every other slot empty, as CC:Tweaked has it.  The recipes
 -- mine.lua uses: a log -> 4 planks; planks over planks -> 4 sticks; coal
--- over a stick -> 4 torches; 8 planks round an empty middle -> a chest.
+-- over a stick -> 4 torches; 8 planks round an empty middle -> a chest;
+-- nine of an ore's drop -> its block, and the block -> the nine.
 local function isPlanksItem(n) return n:find("_planks$") ~= nil end
+-- Blocks of nine (what mine.pack crafts): nine of the item fill the grid for a block, a block alone gives the nine.
+local NINE_BLOCK = {
+    ["minecraft:coal"] = "minecraft:coal_block", ["minecraft:raw_copper"] = "minecraft:raw_copper_block",
+    ["minecraft:raw_iron"] = "minecraft:raw_iron_block", ["minecraft:raw_gold"] = "minecraft:raw_gold_block",
+    ["minecraft:redstone"] = "minecraft:redstone_block", ["minecraft:lapis_lazuli"] = "minecraft:lapis_block",
+    ["minecraft:diamond"] = "minecraft:diamond_block", ["minecraft:emerald"] = "minecraft:emerald_block",
+}
+-- POWER_OFF_AT_CRAFT: the computer goes down at this craft (the nth from now), before it is made, with no time to
+-- tidy up, as a chunk unloading or the server stopping does it (a Ctrl+T lets the program put things back: see
+-- STOP_AT_DIG).  From then on every call of the turtle and of a peripheral fails, so what the program does as the
+-- error passes changes nothing: the world stays as it was at that instant.  Mine.powerOn() brings it back, for
+-- the next run.
+local live
+local function powerOff()
+    live = { turtle = {}, peripheral = {} }
+    local function down() error("Terminated", 0) end
+    for api, kept in pairs({ [turtle] = live.turtle, [peripheral] = live.peripheral }) do
+        for name, f in pairs(api) do
+            if type(f) == "function" then kept[name], api[name] = f, down end
+        end
+    end
+    STOPPED_HERE = true
+    error("Terminated", 0)
+end
+function Mine.powerOn()
+    if not live then return end
+    for name, f in pairs(live.turtle) do turtle[name] = f end
+    for name, f in pairs(live.peripheral) do peripheral[name] = f end
+    live = nil
+end
 local function craft(limit)
+    if live then error("Terminated", 0) end          -- (a crafting table wrapped before the power went)
+    if POWER_OFF_AT_CRAFT then
+        POWER_OFF_AT_CRAFT = POWER_OFF_AT_CRAFT - 1
+        if POWER_OFF_AT_CRAFT <= 0 then
+            POWER_OFF_AT_CRAFT = nil
+            powerOff()
+        end
+    end
     local inv = Mine.inv
     local cells
     for r0 = 0, 1 do for c0 = 0, 1 do
@@ -761,6 +804,21 @@ local function craft(limit)
         local all = true
         for _, cl in ipairs(cells) do if not isPlanksItem(cl.name) then all = false end end
         if all then out, per = "minecraft:chest", 1 end
+    end
+    -- a block of nine, each way.  Mine.NINE: a world's own (modded), item = { block, back = false when the block
+    -- doesn't craft back into the nine }
+    local nine, nineItem = {}, {}
+    for item, block in pairs(NINE_BLOCK) do nine[item], nineItem[block] = block, item end
+    for item, e in pairs(Mine.NINE or {}) do
+        nine[item] = e.block
+        if e.back ~= false then nineItem[e.block] = item end
+    end
+    if not out and #cells == 9 and r2 - r1 == 2 and c2 - c1 == 2 then
+        local all = true
+        for _, cl in ipairs(cells) do if cl.name ~= cells[1].name then all = false end end
+        if all and nine[cells[1].name] then out, per = nine[cells[1].name], 1 end
+    elseif not out and #cells == 1 and nineItem[cells[1].name] then
+        out, per = nineItem[cells[1].name], 9
     end
     if not out then return false, "No matching recipes" end
     local steps = math.min(limit or 64, 64)

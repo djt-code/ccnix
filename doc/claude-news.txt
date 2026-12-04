@@ -2,6 +2,12 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.72.0
+-- ADR-0032 Part 2 (packing), from the SampleWorld sim: hauls carried loose raw ore, many walks back for a few slots of value.  The owner (D6, D7): blocks stay packed at the start (sorting systems and smelters unpack them; a ninth of the chest space); every ore's drop packs 3x3, modded ones too; never amethyst (its block doesn't craft back).
+mine packs for the haul (sysctl mine.pack, on): the valuables go forward with the supplies to the newest home, where every nine of an ore's drop (raw metals, diamonds, emeralds, lapis, redstone) and the spare coal are crafted into blocks at a work chest over the home, and a load of whole stacks goes to the start as soon as the home holds one (mine.packLoad). The blocks go in the start's top chest as blocks (sysctl mine.unpack=true crafts them back first). mine.pack=fuel packs only the coal; mine.pack=false nothing.
+mine tries nine of a modded ore's drop (tagged a raw material, gem, redstone or coal) once, and remembers in mine.packs what block they make and whether it crafts back; it packs only those that do. Never amethyst shards.
+T.packNine(item, opts) crafts nine of an item 3x3 at a chest to find what block they make, and whether it crafts back: then it adds both recipes (T.addRecipe) and answers the block's name and true.
+T.refuelFrom burns fuel in a fixed order, least fuel per item first; refuel loops end when an item isn't burnt (the tank at its limit).
 == 0.71.0
 -- ADR-0032 Part 1 (thrift), from the SampleWorld sim of 0.70.0: wet stores kept 43 of a small kit's 76 chests; with its home dry it walked to the start and back 15 times for fuel; 415 of 711 trips for room came up out of shafts carrying rubble.  On this part alone the far kit went from z=1,584 to z=5,976 (lean: 1,440 to 5,976), and delivered 178,638 valuables against 48,423.
 mine, short of room, throws the rubble it carries away where it stands (outside the tunnel always; in it when its home would throw it away too; never in open water or while it wants filler): sysctl mine.dump=false carries it home.

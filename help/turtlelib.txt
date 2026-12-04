@@ -775,6 +775,11 @@ T.craft(name, n, opts)
 
     Returns true, made; or false, why, made (it made some, or could not carry them); or nil, why (nothing was touched): no recipe, short of an ingredient (the third value is the list from T.canCraft), no chest, no room in the chest, no crafting table. What it made is marked as crafted, so T.isJunk never says it is junk. A chest T.addChest knows is read again after (T.recount), so the chests' list says what the craft took and left.
 
+T.packNine(item, opts)
+    Crafts nine of an item 3x3 at a chest to find what block they make and whether it crafts back (adds both recipes).
+
+    For a modded ore's drop, say: the name of its block isn't known till it is made. At the chest on opts.chest (a side; else in front, above or below), with a crafting table to hand, as T.craft works: the chest needs nine of the item and room for the inventory. Two ways, both recipes are added (T.addRecipe) and it answers the block's name and true. One way (the block won't craft back, or crafts into something else), the block (or what it made) is left in the chest, and it answers the name and false. No 3x3 recipe: nil and why (the nine are back in the chest). The recipes are kept in memory only.
+
 T.craftBatch(list, opts)
     Craft a list { { name, n }, ... } (only what it names) or a T.craftPlan plan (sticks for torches too) with one stash, the products left in the chest (opts.take: aboard): true, info; false, why, info if some failed; nil, why.
 
