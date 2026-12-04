@@ -3271,6 +3271,20 @@ function payingBehind(working)
     end
     return best
 end
+-- The walk a spur for fuel must leave the fuel for, from home `working`: back to where the homes behind (by the
+-- ledger, taken on the way) hold the rest of the way to the start, else to the start.  (The SampleWorld sim: with
+-- the way to the start kept back, a turtle short of fuel deep in the tunnel never had the fuel for a spur, and none
+-- was dug in a run of 10,000 blocks; it walked 5,000 blocks back to homes 140 to 128 instead, for 15,306 fuel.)
+function spurReserve(working)
+    local sum = 0
+    for k = working.k - 1, 1, -1 do
+        local has = ledgerHas(k)
+        sum = sum + (has and not has.gone and has.fuelWorth or 0)
+        local z = homeAt(k).z
+        if sum >= z + T.cfg.fuelMargin then return working.z - z end
+    end
+    return working.z
+end
 function fuelFromBehind(need, paying)
     local level = turtle.getFuelLevel()
     if level == "unlimited" or not useLedger or home.k < 2 then return false end
@@ -6800,7 +6814,7 @@ function fuelSpurs(need, working, just)
                     if not (spurHunt.dudZ and working.z - spurHunt.dudZ >= SPUR_RETRY * SPACING) then break end
                     spurHunt.n, spurHunt.found, spurHunt.dudZ = 0, 0, nil
                 end
-                if fuelAboard() < working.z + T.cfg.fuelMargin + cost + 2 * R then break end
+                if fuelAboard() < spurReserve(working) + T.cfg.fuelMargin + cost + 2 * R then break end
                 tries = tries + 1
                 if toSpur(place, Y0) then
                     local net, why = fuelSpur(place)
