@@ -1,6 +1,7 @@
 # ADR-0034: mine keeps a depot of bulk blocks and fuel at the wet front
 
-**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D5 are open for the owner to change.
+**Status:** Accepted (2026-12-04). The design is the owner's, and the owner accepted D1 to D5 as built (2026-12-04). Released in
+0.75.0.
 **Date:** 2026-12-04
 **Deciders:** Dan Theisen
 
@@ -54,7 +55,7 @@ notes those segments, ADR-0033). The home the turtle works from there is a **dep
 - **It pays for the way back.** At the start, the depot counts towards the way out and back: the turtle needs only
   the fuel to get to it. (The traced runs stopped at the start 4,826 and 2,708 short of the way out and back.)
 
-### Decisions open to the owner
+### Decisions (the lead's, accepted by the owner)
 
 - **D1.** The wet front reaches `bulkEvery()` segments behind the last open water (about 128 blocks). Shorter, and the
   dry gaps inside a wet stretch drop the depot. Longer, and dry tunnel carries it for nothing.
@@ -66,7 +67,12 @@ notes those segments, ADR-0033). The home the turtle works from there is a **dep
 
 ## Consequences
 
-- Fewer and shorter trips for the shell's blocks and for fuel in wet ground. The bench numbers are in the pull request.
+- Fewer and shorter trips for the shell's blocks and for fuel in wet ground. On the traced bench (#576), far reached
+  z=11,700 and lean z=11,736 (both were at 10,116), delivering 16% more (79,298 against 68,558). The wet stretch from
+  z=7,500 to 9,500 burned 22% less fuel (lean 29%), and the fuel on trips for bulk there fell by 43%. The fuel saved
+  went into distance: in all the runs burned 14% more fuel for 16% more delivered, about the same fuel per valuable.
+  Both stop, as before, waiting for fuel at the start: in the ocean (from z=11,500) a round trip (23,600) is more
+  than a tank.
 - Walks out at the wet front come back fuller, so more slots carry bulk and fuel. That leaves less room for
   valuables picked up on the way.
 - The depot's fuel is in the tunnel, not at the start, where a player could use it. A finished tunnel's last haul
