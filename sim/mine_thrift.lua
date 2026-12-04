@@ -5,8 +5,9 @@
 -- its floor cell filled, once the work is a store's spacing on, but not
 -- while it works in open water; out of chests with emptied homes behind
 -- it, the way out from the start brings their chests and it carries on
--- without waiting (taking aboard the bulk blocks left in them); and a craft the home's chest had no room for is done
--- at the next home, as soon as it's built.
+-- without waiting (taking aboard the bulk blocks left in them); and a
+-- craft the home's chest had no room for is done at the next home, as
+-- soon as it's built.
 local PROJ = ...
 package.path = PROJ .. "/turtle/?.lua;" .. PROJ .. "/lib/?.lua;" .. PROJ .. "/sim/lib/?.lua;" .. package.path
 local Mine = require("mineworld")

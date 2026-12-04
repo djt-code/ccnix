@@ -4125,8 +4125,10 @@ function advance(tries)
     if not exists and suppliesLow() then craftSupplies() end
     local plan, have = craftPlan(atHand())
     -- (ADR-0028) out of chests: wood from where it found some, crafted into chests, first
-    -- (not when a haul would bring chests from the tunnel behind: the wood is for the torches then, see craftPlan)
-    if have.chests < 2 and not exists and gatherOn and chestsToCome(home.k) < 2
+    -- (not when a haul would bring chests from the tunnel behind: the wood is for the torches then, see craftPlan;
+    -- but once a haul has been and they came to too few, the wood: the lean bench of 0.74.0 waited at the start one
+    -- chest short, the tunnel behind said to have two to take back, with wood seen 20 blocks ahead of it)
+    if have.chests < 2 and not exists and gatherOn and (tries > 0 or chestsToCome(home.k) < 2)
             and gather("Out of chests to build the next home") then
         craftSupplies()
         plan, have = craftPlan(atHand())
@@ -4145,8 +4147,11 @@ function advance(tries)
         local n = atHand()
         local hasTable = (n[CRAFTING_TABLE] or 0) > 0 or T.equipped("left") == CRAFTING_TABLE
             or T.equipped("right") == CRAFTING_TABLE
+        -- (and the fuel for a gather on top of the work's, for when the way out brings too few: the lean bench of
+        -- 0.74.0 came back out on the way there and back and 100, and was "Not enough fuel to gather" 21 blocks away)
         viaStart("Out of chests to build the next home", { chests = 2 - have.chests, all = true, spare = true,
-            craft = tries == 0 and (hasTable and plan.chests or 0) or nil })
+            craft = tries == 0 and (hasTable and plan.chests or 0) or nil,
+            fuel = gatherOn and FUEL_WORK + GATHER_FUEL or nil })
         return advance(tries + 1)
     end
     -- onto a home that's there already, the supplies (fuel among them) are
