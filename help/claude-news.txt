@@ -2,6 +2,13 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.71.0
+-- ADR-0032 Part 1 (thrift), from the SampleWorld sim of 0.70.0: wet stores kept 43 of a small kit's 76 chests; with its home dry it walked to the start and back 15 times for fuel; 415 of 711 trips for room came up out of shafts carrying rubble.  On this part alone the far kit went from z=1,584 to z=5,976 (lean: 1,440 to 5,976), and delivered 178,638 valuables against 48,423.
+mine, short of room, throws the rubble it carries away where it stands (outside the tunnel always; in it when its home would throw it away too; never in open water or while it wants filler): sysctl mine.dump=false carries it home.
+mine with a bucket fills its tank from the lava a shaft's scans show round it (sysctl mine.lava=false: only the lava its way touches).
+mine's wet stores stay single chests, and a trip to the start takes one back once the work is about 128 blocks on (never in open water); on its way back out it also takes the valuables chests the hauls emptied (sysctl mine.takeBack=false keeps them).
+mine, out of fuel at its working home, takes the fuel the homes behind keep (stocks and stashes, nearest first) before it goes to the start; the next trip out puts it back.
+mine sends spare coal to the start's chest only while that chest has room (10 slots free); otherwise it stays in the homes.
 == 0.70.2
 -- The SampleWorld sim: a lake at z=8,640 stopped the job asking for 36 cobblestone the start's bottom chest held, beyond what the tank could walk to and back.
 mine, out of bulk blocks for an open-water shell with none in the homes it can reach, goes back to the start for them (hauling the valuables) and takes them from the start's bottom chest or the bulk chests on the way out; with none anywhere it waits at the start, as for chests, rather than stopping.
