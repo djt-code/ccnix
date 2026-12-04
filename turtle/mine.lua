@@ -404,7 +404,11 @@
 --    10x10 scans from its four corners), and swaps back.  Then it seals the lava, water and
 --    waterlogged or thin blocks the scans show in the walls, looks by hand
 --    at any wall block no scan covered, and tunnels out to the ore they
---    found, anywhere in the scan, and follows each vein to its end.  Of
+--    found, anywhere in the scan, and follows each vein to its end.
+--    Short of room between two finds, it steps back to the tunnel (or the
+--    shaft) first and makes its trip home from there, so the way out to
+--    them isn't walked back and out again after (`sysctl
+--    mine.windBack=false`: the trip from where it stands).  Of
 --    each kind of ore but coal it fetches at most `mine.quota` (1) times
 --    the coal ore it has dug, plus 16, so the common ores don't eat the
 --    fuel and the rare ones are still taken; ore in the walls themselves
@@ -531,6 +535,7 @@ VEIN_REACH = 4       -- how far a vein is followed out from the tunnel
 SCAN_RADIUS = 8      -- Geo Scanner radius (free of fuel up to 8)
 SCAN_REACH = 6       -- with a scanner: how far out from the tunnel ore is fetched
 ROOM = 2             -- empty slots wanted before each dig
+TRIP_ROOM = ROOM + 1 -- and before setting off for a fetch's next deposit (see fetchTargets)
 UNLOAD_ROOM = ROOM + 4   -- empty slots an unload leaves: bulk blocks kept aboard give way
 FILLER_KEEP = 64     -- bulk blocks kept on board for sealing...
 FILLER_KEEP_WET = 192 -- ...once it has run out drying out water
@@ -610,6 +615,7 @@ packArg = T.setting("mine.pack", true, "Craft valuables and spare coal into bloc
 packOn, packValuables = packArg ~= false, packArg == true
 packLoad = false ~= T.setting("mine.packLoad", true, "With mine.pack: haul a load to the start as soon as the newest home's chest holds a full one of whole stacks (false: only when the chest is full)")
 unpackOn = true == T.setting("mine.unpack", false, "At the start, craft the blocks a haul brings back into items before they go in the top chest (false: the blocks go in as blocks, for a sorting system or smelters to unpack)")
+windBack = false ~= T.setting("mine.windBack", true, "Fetching ore, short of room between two finds: step back to the tunnel or the shaft first and make the trip home from there (false: from where it stands, the way out walked back and out again)")
 spacingArg, homeArg = opts.spacing and tonumber(opts.spacing), opts.home and tonumber(opts.home)
 doReset = args[1] == "reset"
 doHaul = args[1] == "haul"
@@ -4681,6 +4687,18 @@ function fetchTargets(which, near, lava)
     local dry = 0                  -- (lava) cells gone to in a row that gave nothing: flowing lava, a fall
     while true do
         if lava and (dry >= LAVA_DRY or not lavaRoom()) then break end
+        -- (the sim of the owner's world, 2026-12-01: a trip for room from out at a deposit walked the whole way
+        -- back to the shaft and, after the trip, out along it again, about 590 moves against 160 from the shaft:
+        -- two moves in five of a run)  Nearly full between two deposits: the way is wound back first, sealed as
+        -- ever, and the trip made from its foot; the next deposit is gone to from the shaft or the tunnel.
+        if windBack and not inTrip and not lava and out() > 0 and T.freeSlots() < TRIP_ROOM then
+            T.tidyInventory()
+            if T.freeSlots() < TRIP_ROOM and dumpBulk() then T.tidyInventory() end
+            if T.freeSlots() < TRIP_ROOM then
+                while out() > 0 do stepBack() end
+                trip("Inventory nearly full")
+            end
+        end
         local coal = fuelLow()
         local pick, pickCost, pickAt
         for i, t in ipairs(left) do

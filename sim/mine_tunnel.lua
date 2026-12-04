@@ -1978,6 +1978,137 @@ do
     check("never moved on an empty tank", on.dry == 0 and off.dry == 0, "tried " .. on.dry .. " and " .. off.dry)
 end
 
+-- (the sim of the owner's world, 2026-12-01: a trip for room from out at a deposit walked the whole way back to the
+-- shaft and out along it again, about 590 moves against 160 from the shaft) a trip out of a fetch starts from the
+-- foot of its way (mine.windBack).  Forty deposits wind down round a shaft 50 deep, three blocks out, each four
+-- steps from the last, so the way from one to the next grows to a hundred steps and more while the shaft is never
+-- more than six away; twice on the way down a run of nine new kinds fills the slots.  With mine.windBack off, each
+-- trip for room walks the way back and, after, out again.  On (the default), the way is wound back once, the trip
+-- made from the shaft, and the next deposit gone to from there: the same two trips, a fifth fewer moves (700
+-- against 890), the same ore at the start, nothing spilled.  With water and lava beside the way (water that flows, and lava that does):
+-- none left open to the shaft.  And stopped a few digs after such a trip (a reboot): `mine reset` climbs out to
+-- the start, and `mine --resume` fetches the rest.
+do
+    local SHAFT_Z = 4    -- the shaft of a 3-wide tunnel 8 long: half way along
+    local DEPOSITS = 40
+    -- (round three sides of the shaft and back, a block lower each time)
+    local function cellOf(i)
+        local ring = { { 3, 0 }, { 3, 3 }, { 0, 3 }, { -3, 3 }, { -3, 0 }, { -3, 3 }, { 0, 3 }, { 3, 3 } }
+        local r = ring[i % #ring + 1]
+        return 2 + r[1], -10 - i, SHAFT_Z + r[2]
+    end
+    -- (of every 20: eleven of four common kinds, then nine kinds met nowhere else; an ore the sim has no drop for
+    -- drops itself, one item a block)
+    local function kindOf(i)
+        local j = i % 20
+        if j < 11 then return "sim:common" .. (j % 4) .. "_ore" end
+        return "sim:rare" .. (j - 11) .. "_ore"
+    end
+    local function withWind(wind, ...)
+        local a = table.pack(...)
+        withSettings({ ["mine.shaft"] = 50, ["mine.windBack"] = wind, ["mine.quota"] = 0 },
+            function() runMine(table.unpack(a, 1, a.n)) end)
+    end
+    local function tally(r)
+        r.left, r.got, r.moves, r.dry, r.spilled = 0, 0, Mine.moves, DRY, SPILLED or 0
+        for i = 0, DEPOSITS - 1 do if isOreBlock(get(cellOf(i))) then r.left = r.left + 1 end end
+        local _, top = contents(chestAt(0, 1, 0))
+        for name, n in pairs(top) do if name:find("^sim:") then r.got = r.got + n end end
+        -- what's open to the shaft (air, from its bottom): water or lava beside any of it?
+        local seen, todo = {}, { { 2, -50, SHAFT_Z } }
+        r.wet, r.open = 0, 0
+        while #todo > 0 do
+            local c = table.remove(todo)
+            local k = c[1] .. "," .. c[2] .. "," .. c[3]
+            if not seen[k] and c[2] < 0 and c[2] >= -52 and math.abs(c[1]) <= 12 and math.abs(c[3]) <= 14 then
+                seen[k] = true
+                local b = get(c[1], c[2], c[3])
+                if b and (b.name == "minecraft:lava" or isWater(b)) then r.wet = r.wet + 1
+                elseif not b then
+                    r.open = r.open + 1
+                    for _, d in ipairs({ { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }) do
+                        todo[#todo + 1] = { c[1] + d[1], c[2] + d[2], c[3] + d[3] }
+                    end
+                end
+            end
+        end
+        r.top = solid(get(2, -1, SHAFT_Z))
+        r.done = jobState() == "done" and atStart()
+        return r
+    end
+    local function windRun(wind, fluid, flows, stopAfterTrip)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 } })
+        for i = 0, DEPOSITS - 1 do
+            local x, y, z = cellOf(i)
+            set(x, y, z, ore(kindOf(i)))
+        end
+        if fluid then
+            -- a water source over the way between two deposits at three heights, and a lava source at a fourth
+            for _, i in ipairs({ 5, 14, 27 }) do
+                local x, y, z = cellOf(i)
+                set(x, y + 1, z - 1, { name = "minecraft:water", level = 0 })
+            end
+            local x, y, z = cellOf(33)
+            set(x, y + 1, z - 1, { name = "minecraft:lava", level = 0 })
+        end
+        startAt(); Mine.inv, Mine.files = {}, {}
+        FUEL, LOWEST, DRY, SCANS, SPILLED = 20000, 20000, 0, 0, 0
+        WATERY, LAVA_FLOWS = fluid, flows
+        local r = { trips = 0 }
+        if stopAfterTrip then
+            ONPRINT = function(line)
+                if line:find("Inventory nearly full", 1, true) and not r.stopAt then
+                    r.stopAt = (DIGS or 0) + stopAfterTrip
+                    STOP_AT_DIG = r.stopAt
+                end
+            end
+        end
+        withWind(wind, "3", "3", "8", "--spacing", "8")
+        ONPRINT, STOP_AT_DIG = nil, nil
+        r.sealed = 0
+        for _, l in ipairs(Mine.log) do
+            if l:find("Inventory nearly full", 1, true) then r.trips = r.trips + 1 end
+            r.sealed = tonumber(l:match("(%d+) fluid blocks sealed")) or r.sealed
+        end
+        if stopAfterTrip then
+            r.stoppedAt = { x = P.x, y = P.y, z = P.z }
+            withWind(wind, "reset")
+            r.resetHome, r.resetSpilled = atStart(), SPILLED or 0
+            withWind(wind, "--resume")
+        end
+        WATERY, LAVA_FLOWS = nil, nil
+        return tally(r)
+    end
+    local off, on = windRun(false), windRun(nil)
+    check("(mine.windBack off) a trip for room from out along a fetch's way: the way walked back and out again",
+        off.trips >= 2 and off.left == 0 and off.done, off.trips .. " trips, " .. off.moves .. " moves, " .. off.left
+        .. " ore left")
+    check("(mine.windBack, the default) the way wound back once and the trip made from the shaft: far fewer moves",
+        on.trips >= 2 and on.moves <= 710 and off.moves >= 860 and on.done, on.trips .. " trips, " .. on.moves
+        .. " moves against " .. off.moves .. " (700 against 890 when this was written)")
+    check("...the same ore fetched and at the start, nothing spilled", on.left == 0 and on.got == DEPOSITS
+        and on.got == off.got and on.spilled == 0, on.got .. " against " .. off.got .. ", " .. on.left .. " ore left, "
+        .. on.spilled .. " spilled")
+    check("...the shaft's top filled, and never a move on an empty tank", on.top and on.dry == 0 and off.dry == 0,
+        "tried " .. on.dry .. " and " .. off.dry)
+    local wet = windRun(nil, true)
+    check("(water and lava beside the way) sealed as it goes and as it winds back: none left open to the shaft",
+        wet.wet == 0 and wet.sealed >= 3 and wet.open > 150 and wet.left == 0 and wet.top and wet.done,
+        wet.wet .. " fluid cells beside " .. wet.open .. " open ones, " .. wet.sealed .. " sealed, " .. wet.left
+        .. " ore left, " .. wet.trips .. " trips")
+    local hot = windRun(nil, true, true)
+    check("(lava that flows) the same", hot.wet == 0 and hot.sealed >= 3 and hot.left == 0 and hot.top and hot.done,
+        hot.wet .. " fluid cells beside " .. hot.open .. " open ones, " .. hot.sealed .. " sealed, " .. hot.left
+        .. " ore left")
+    local cut = windRun(nil, false, false, 6)
+    check("(stopped six digs after a wound-back trip, out along the next way) `mine reset` climbs out to the start",
+        cut.stoppedAt.y < -8 and (cut.stoppedAt.x ~= 2 or cut.stoppedAt.z ~= SHAFT_Z) and cut.resetHome
+        and cut.resetSpilled == 0, "stopped at " .. cut.stoppedAt.x .. "," .. cut.stoppedAt.y .. "," .. cut.stoppedAt.z
+        .. ", at the start " .. tostring(cut.resetHome))
+    check("...and `mine --resume` fetches the rest", cut.left == 0 and cut.got == DEPOSITS and cut.top and cut.done,
+        cut.left .. " ore left, " .. cut.got .. " at the start, job " .. tostring(jobState()))
+end
+
 -- (the sim of the owner's world, 2026-11-30: 62 lava sources burned in 44 shafts, with lakes of 41 to 338 within a
 -- scan of four of the first 22) the lava round a shaft fills the tank (mine.lava).  A lake of 24 sources two blocks
 -- from the shaft, 40 down, a bucket in the kit, 3000 fuel: it goes to the lake, takes up source after source
