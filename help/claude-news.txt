@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.70.2
+-- The SampleWorld sim: a lake at z=8,640 stopped the job asking for 36 cobblestone the start's bottom chest held, beyond what the tank could walk to and back.
+mine, out of bulk blocks for an open-water shell with none in the homes it can reach, goes back to the start for them (hauling the valuables) and takes them from the start's bottom chest or the bulk chests on the way out; with none anywhere it waits at the start, as for chests, rather than stopping.
 == 0.70.1
 -- The owner: magma blocks and mossy cobblestone are rare, yet went into the bulk chests (magma by name, mossy cobblestone by its cobblestone tag).
 mine keeps magma blocks and mossy cobblestone as valuables: they go in the homes' valuables chests and back to the start.
