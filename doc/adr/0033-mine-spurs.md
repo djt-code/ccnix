@@ -1,6 +1,6 @@
 # ADR-0033: mine digs spurs for bulk blocks and fuel
 
-**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D5 are open for the owner to change.
+**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D6 are open for the owner to change.
 **Date:** 2026-12-04
 **Deciders:** Dan Theisen
 
@@ -56,6 +56,9 @@ Each fuel spur's net is counted, less the walk to and from it: the fuel found ag
 - **The next spur is dug only while it can pay.** The hunt's average so far must beat the spur's cost (1,600 before the
   first spur is measured).
 - **The hunt ends** once a spur finds less than it spent.
+- **Fresh rock:** 8 segments on from such a spur, the measure starts again, one spur at a time. In the sim's first lean
+  run, one spur that found 56 less than it spent, at z=6,498, ended the hunting for the rest of the run. So the most
+  that spurs that find nothing can cost is one spur per 8 segments.
 
 ### Water
 
@@ -85,7 +88,7 @@ Nearer the start, the start gives the blocks, and a spur for fuel comes after th
 - `mine.spurs` (on): `false` digs none.
 - `mine.spurDeep` (500).
 
-## Open choices (D1 to D5)
+## Open choices (D1 to D6)
 
 These were taken without the owner's word, and are theirs to change:
 
@@ -97,6 +100,14 @@ These were taken without the owner's word, and are theirs to change:
   spur's walls. Water beside a spur, unscanned, stays in the rock, since the spur's wall is left standing.
 - **D5: deep in the tunnel, fuel spurs keep four segments' fuel at hand.** Fewer means hunts less often but each one
   more pressed; more means hunts sooner.
+- **D6: fresh rock 8 segments on.** That's how often a spur that finds nothing may be risked once one has. Never would
+  keep the owner's rule over the whole run, but one spur that found nothing would end the hunting for good.
+
+## A fix found on the way
+
+In the 0.73.1 far run, a trip to the start for fuel, made while the turtle carried bulk blocks for a shell, left them
+in the start's bottom chest. Back at work it stopped for them, then ran dry walking back (#571). The trip for fuel now
+brings them back out (sim S9).
 
 ## Consequences
 
@@ -112,7 +123,8 @@ These were taken without the owner's word, and are theirs to change:
 
 ## Action items
 
-1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S7: bulk, bulk past water, fuel, fuel past
-   water, no fuel out there, bulk before the walk back, a blocked fuel spur): 0.74.0.
+1. [x] Spurs in `turtle/mine.lua`, with the sim `sim/mine_spurs.lua` (S1 to S9: bulk, bulk past water, fuel, fuel past
+   water, no fuel out there, bulk before the walk back, a blocked fuel spur, fresh rock, a trip for fuel with the
+   shell's blocks): 0.74.0.
 2. [ ] The far and lean runs in SampleWorld, against ADR-0032's.
 3. [ ] An in-game check issue.
