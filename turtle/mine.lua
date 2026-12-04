@@ -3341,6 +3341,20 @@ function trip(why)
     fillerFromBehind(spurFirst and nearestDrySegment(home) or nil)
     if fillerShort() and spurFirst then
         bulkSpurs(fillerWant, home)
+        -- (the SampleWorld sim: 6 fuel short of the spur's walk, it walked 18,000 blocks to the start for the blocks,
+        -- with fuel in the homes behind) the fuel from the homes behind, and the spur again
+        if fillerShort() then
+            local working = home
+            local spurFuel = 2 * (home.z - homeAt(nearestDrySegment(home) + 1).z) + 2 * SPUR_BULK_MAX + FUEL_WORK
+            if not fuelToGoOn(spurFuel) then
+                if fuelFromBehind(spurFuel) then
+                    bulkSpurs(fillerWant, home)
+                elseif home ~= working then
+                    home = working
+                    if not tunnelHome() then stop("Couldn't get back to home " .. home.k .. " from " .. T.posString()) end
+                end
+            end
+        end
         if fillerShort() then fillerFromBehind() end
     end
     if fillerShort() and waitSupplies then

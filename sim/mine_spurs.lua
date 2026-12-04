@@ -336,3 +336,55 @@ do
     check("S10: ...the tunnel finished, never waited at the start", jobState() == "done" and (SLEPT or 0) == 0,
         tostring(jobState()))
 end
+
+--------------------------------------------------------------------------
+-- 11. (the SampleWorld sim) Short of the fuel for a spur, with fuel in the
+--    homes behind: the lake of 1, and at the first shortage the tank holds
+--    200 and no coal is aboard, too little for the spur and the way back.
+--    It takes fuel from the homes behind and digs the spur: before, it
+--    walked to the start for the blocks (in the lean run, 6 fuel short,
+--    18,000 blocks there and back).
+--------------------------------------------------------------------------
+do
+    setup(stock(8, 256))
+    table.insert(chestAt(0, -1, 0), { name = "minecraft:cobblestone", count = 64 })
+    lake(-3, 5, -3, 5, 100, 170)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, PLACED = 20000, 20000, 0, 0
+    WATERY = true
+    settleWater()
+    local done, refilled = false, false
+    ONPRINT = function(line)
+        if done and not refilled and line:find("^Spur for bulk") then      -- (the rest of the job's fuel: not this check's)
+            refilled = true
+            FUEL = 20000
+        end
+        if not line:find("^Out of blocks for the shell") then return end
+        noBulkAnywhere(true)
+        if done then return end
+        done = true
+        FUEL = 200
+        for _, c in ipairs(Mine.chests()) do       -- (the working home's own stock too: only homes 1 and 2 have fuel)
+            for i, it in pairs(c.z >= 96 and c.inv or {}) do
+                if type(i) == "number" and it.name:find("coal") then c.inv[i] = nil end
+            end
+        end
+        for s = 1, 16 do
+            if Mine.inv[s] and (Mine.inv[s].name:find("coal") or Mine.inv[s].name:find("cobble")) then Mine.inv[s] = nil end
+        end
+    end
+    ONSLEEP = function()
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "160", "--spacing", "32", "--no-lights") end)
+    ONPRINT, ONSLEEP = nil, nil
+    WATERY = false
+    check("S11: short of the fuel for a spur: fuel from the homes behind, then the spur, not the start",
+        logHas("^Fuel from the homes behind") and logHas("^Spur for bulk blocks at z=80 %(right wall%): %d+ out, [1-9]%d* bulk")
+        and not logHas("^Out of bulk blocks for the shell at z=%d+: back to the start"),
+        logCount("^Spur for bulk") .. " bulk spurs")
+    check("S11: ...the tunnel finished, never waited at the start", jobState() == "done" and (SLEPT or 0) == 0,
+        tostring(jobState()))
+end
