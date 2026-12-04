@@ -126,8 +126,9 @@ end
 -- 3. Fuel from a spur: a 3x3 tunnel 64 long with a Geo Scanner, homes
 --    every 32, no coal in the kit and little in the tank.  A seam of coal
 --    lies 18 to 22 blocks out from the right wall by the first segment's
---    middle (z=16), past what the tunnel's scans see.  Short of fuel at
---    the segment's end, it digs a spur 17 out from z=16, scans there,
+--    first place for a fuel spur (z=8: the segment has room for two, 17
+--    apart), past what the tunnel's scans see.  Short of fuel at the
+--    segment's end, it digs a spur 17 out from z=8, scans there,
 --    fetches the coal, fills the spur's foot and goes on: more fuel than
 --    it spent, and no trip to the start for fuel.
 -- 4. The same with water 5 out from the right wall: given up, and the
@@ -137,42 +138,57 @@ end
 -- 7. A spawner 2 out from the right wall (something it won't dig), the seam
 --    on both sides: that spur is given up, not counted as a hunt that found
 --    nothing, and the left wall's spur fetches the coal.
+-- 14. (the owner: all four sides) Water 5 out from both walls, the seam
+--    above the ceiling: both walls' spurs given up, and the ceiling's
+--    fetches the coal.
+-- 15. The same with water above the ceiling too, and the seam under the
+--    floor: the floor's spur fetches it.
 --------------------------------------------------------------------------
-local function seam(x0, x1)
+local function seam(x0, x1, y0, y1)
     local n = 0
-    for x = x0, x1 do for y = -2, 2 do for z = 13, 19 do
+    for x = x0, x1 do for y = y0 or -2, y1 or 2 do for z = 5, 11 do
         if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }); n = n + 1 end
     end end end
     return n
 end
-local function coalLeft(x0, x1)
+local function coalLeft(x0, x1, y0, y1)
     local n = 0
-    for x = x0, x1 do for y = -2, 2 do for z = 13, 19 do
+    for x = x0, x1 do for y = y0 or -2, y1 or 2 do for z = 5, 11 do
         local b = get(x, y, z)
         if b and b.name == "minecraft:coal_ore" then n = n + 1 end
     end end end
     return n
 end
 for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "5", none = true },
-                        { name = "7", blocked = true } }) do
+                        { name = "7", blocked = true }, { name = "14", up = true }, { name = "15", down = true } }) do
     local kit = stock(8, 0)
     kit[#kit + 1] = { name = SCANNER, count = 1 }
     setup(kit)
-    local x0, x1 = 20, 24
+    local x0, x1, y0, y1 = 20, 24, nil, nil
     if case.water then
-        lake(7, 9, -2, 2, 14, 18)
+        lake(7, 9, -2, 2, 6, 10)
         x0, x1 = -24, -20
     end
     if case.blocked then
-        set(4, 0, 16, { name = "minecraft:spawner" })
+        set(4, 0, 8, { name = "minecraft:spawner" })
         seam(20, 24)
         x0, x1 = -24, -20
     end
-    local placed = case.none and 0 or seam(x0, x1)
+    if case.up or case.down then
+        lake(7, 9, -2, 2, 6, 10)
+        lake(-7, -5, -2, 2, 6, 10)
+        x0, x1, y0, y1 = -1, 3, 20, 24
+    end
+    if case.down then
+        lake(-1, 3, 7, 9, 6, 10)
+        y0, y1 = -24, -20
+    end
+    local placed = case.none and 0 or seam(x0, x1, y0, y1)
     startAt(); Mine.inv, Mine.files = {}, {}
-    FUEL, LOWEST, DRY = 260, 260, 0
-    WATERY = case.water or false
-    if case.water then settleWater() end
+    FUEL = case.down and 400 or 260          -- (the floor comes after three spurs that met water)
+    LOWEST, DRY = FUEL, 0
+    WATERY = (case.water or case.up or case.down) and true or false
+    if WATERY then settleWater() end
     ONSLEEP = function()           -- (a wait at the start ends the run; the scanner's cooldown doesn't)
         if not logHas("Waiting at the start") then return end
         ONSLEEP = nil
@@ -185,30 +201,38 @@ for _, case in ipairs({ { name = "3" }, { name = "4", water = true }, { name = "
     local S = "S" .. case.name .. ": "
     if case.none then
         check(S .. "a spur with no coal out there: fuel spent, not found, and no more hunting",
-            logCount("^Spur for fuel at") == 1 and logHas("^Spur for fuel at z=16 %(right wall%): 17 out, fuel %-%d+ net"),
+            logCount("^Spur for fuel at") == 1 and logHas("^Spur for fuel at z=8 %(right wall%): 17 out, fuel %-%d+ net"),
             logCount("^Spur for fuel at") .. " fuel spurs")
         check(S .. "...then the start, for fuel", logHas("^Low on fuel: back to the start") or logHas("Waiting at the start"))
     else
-        local wall = (case.water or case.blocked) and "left" or "right"
+        local wall = (case.up and "ceiling") or (case.down and "floor") or ((case.water or case.blocked) and "left wall")
+            or "right wall"
         if case.blocked then
             check(S .. "the right wall's spur met a spawner: given up, another place",
-                logHas("^Spur at z=16 %(right wall%) blocked 2 out: given up") and get(4, 0, 16) ~= nil
-                and get(4, 0, 16).name == "minecraft:spawner")
+                logHas("^Spur at z=8 %(right wall%) blocked 2 out: given up") and get(4, 0, 8) ~= nil
+                and get(4, 0, 8).name == "minecraft:spawner")
         end
-        if case.water then
+        if case.water or case.up or case.down then
             check(S .. "the right wall's spur met water: sealed, given up",
-                logHas("^Spur at z=16 %(right wall%) met water %d+ out: sealed, and given up")
+                logHas("^Spur at z=8 %(right wall%) met water %d+ out: sealed, and given up")
                 and wetIn(0, 2, 0, 2, 1, 64) == 0, wetIn(0, 2, 0, 2, 1, 64) .. " water in the tunnel")
         end
-        local net = tonumber((table.concat(Mine.log, "\n"):match("Spur for fuel at z=16 %(" .. wall .. " wall%): 17 out, fuel %+(%d+) net")))
-        check(S .. "short of fuel: a spur 17 out from the " .. wall .. " wall at z=16, its coal fetched, more fuel than it spent",
-            net ~= nil and net > 0 and coalLeft(x0, x1) <= placed / 4,
-            tostring(net) .. " fuel net, " .. coalLeft(x0, x1) .. " of " .. placed .. " coal ore left")
+        if case.up or case.down then
+            check(S .. "...the left wall's too", logHas("^Spur at z=8 %(left wall%) met water %d+ out: sealed, and given up"))
+        end
+        if case.down then
+            check(S .. "...and the ceiling's", logHas("^Spur at z=8 %(ceiling%) met water %d+ out: sealed, and given up"))
+        end
+        local net = tonumber((table.concat(Mine.log, "\n"):match("Spur for fuel at z=8 %(" .. wall .. "%): 17 out, fuel %+(%d+) net")))
+        check(S .. "short of fuel: a spur 17 out from the " .. wall .. " at z=8, its coal fetched, more fuel than it spent",
+            net ~= nil and net > 0 and coalLeft(x0, x1, y0, y1) <= placed / 4,
+            tostring(net) .. " fuel net, " .. coalLeft(x0, x1, y0, y1) .. " of " .. placed .. " coal ore left")
         check(S .. "...no trip to the start for fuel, the tunnel done", not logHas("^Low on fuel: back to the start")
             and jobState() == "done" and atStart() and leftIn(0, 2, 0, 2, 1, 64) == 0,
             tostring(jobState()) .. ", " .. leftIn(0, 2, 0, 2, 1, 64) .. " left")
-        local mx = (case.water or case.blocked) and -1 or 3
-        check(S .. "...the spur's foot filled again", get(mx, 0, 16) ~= nil)
+        local foot = (case.up and { 1, 3 }) or (case.down and { 1, -1 }) or ((case.water or case.blocked) and { -1, 0 })
+            or { 3, 0 }
+        check(S .. "...the spur's foot filled again", get(foot[1], foot[2], 8) ~= nil)
     end
 end
 
@@ -216,8 +240,8 @@ end
 -- 8. A fuel hunt that found less than it spent doesn't end hunting for
 --    good: a 3x3 tunnel 640 long with a Geo Scanner, 40 coal in the kit
 --    and none near the start; a seam 17 to 21 out from the right wall
---    from z=360 on.  The first hunt's spur (z=112) finds nothing; 8
---    segments on (z=368) the rock is tried afresh, and the seam pays for
+--    from z=360 on.  The first hunt's spur (z=104) finds nothing; 8
+--    segments on (z=360) the rock is tried afresh, and the seam pays for
 --    the tunnel's end.
 --------------------------------------------------------------------------
 do
@@ -237,9 +261,9 @@ do
     end
     withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "640", "--spacing", "32", "--no-lights") end)
     ONSLEEP = nil
-    check("S8: a spur that found less than it spent (z=112), then the rock 8 segments on tried afresh (z=368): fuel found",
-        logHas("^Spur for fuel at z=112 %(right wall%): 17 out, fuel %-%d+ net")
-        and logHas("^Spur for fuel at z=368 %(right wall%): 17 out, fuel %+%d+ net"),
+    check("S8: a spur that found less than it spent (z=104), then the rock 8 segments on tried afresh (z=360): fuel found",
+        logHas("^Spur for fuel at z=104 %(right wall%): 17 out, fuel %-%d+ net")
+        and logHas("^Spur for fuel at z=360 %(right wall%): 17 out, fuel %+%d+ net"),
         logCount("^Spur for fuel at") .. " fuel spurs")
     check("S8: ...the tunnel done, no wait at the start", jobState() == "done" and not logHas("Waiting at the start"),
         tostring(jobState()))
@@ -482,4 +506,107 @@ do
     check("S13: ...the tunnel done, never on an empty tank", jobState() == "done" and DRY == 0,
         tostring(jobState()) .. ", " .. DRY .. " dry")
     mock.FUEL_LIMIT = limit
+end
+
+--------------------------------------------------------------------------
+-- 16. (the owner) More than one fuel spur a segment, from all four sides,
+--    and no two scans overlapping: a 3x3 tunnel 192 long with a Geo
+--    Scanner, homes every 32, no coal in the kit; thin coal 17 to 21
+--    blocks out from each side (right, left, above, below) all along it.
+--    Its spurs: some segment with more than one, three sides or more used
+--    (the nearest first: a hunt there had enough before the floor), and
+--    each spur's scan (from its end) more than 2 * 8 from every other's
+--    and from the tunnel's own.
+--------------------------------------------------------------------------
+do
+    local kit = stock(8, 0)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    local function thin(x, y, z)
+        if (x * 7 + y * 13 + z * 31) % 41 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end
+    for z = 1, 192 do
+        for a = -2, 4 do for b = 19, 23 do
+            thin(b, a - 1, z); thin(-b + 2, a - 1, z)       -- (the walls: x 19..23 and -21..-17)
+            thin(a - 1, b, z); thin(a - 1, -b + 2, z)       -- (above and below: y 19..23 and -21..-17)
+        end end
+    end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 260, 260, 0
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0 }, function() run("3", "3", "192", "--spacing", "32", "--no-lights") end)
+    ONSLEEP = nil
+    local ends, perSeg, sides = {}, {}, {}
+    local DIR = { ["right wall"] = { 1, 0, 2, 0 }, ["left wall"] = { -1, 0, 0, 0 }, ceiling = { 0, 1, 1, 2 },
+                  floor = { 0, -1, 1, 0 } }
+    for _, l in ipairs(Mine.log) do
+        local z, side, out = l:match("^Spur for fuel at z=(%d+) %((.-)%): (%d+) out")
+        if z then
+            z, out = tonumber(z), tonumber(out)
+            local d = DIR[side]
+            local e = d[1] ~= 0 and { x = d[3] + d[1] * out, y = 0, z = z } or { x = d[3], y = d[4] + d[2] * out, z = z }
+            ends[#ends + 1] = e
+            local seg = math.floor(z / 32)
+            perSeg[seg] = (perSeg[seg] or 0) + 1
+            sides[side] = true
+        end
+    end
+    local most, nSides = 0, 0
+    for _, n in pairs(perSeg) do most = math.max(most, n) end
+    for _ in pairs(sides) do nSides = nSides + 1 end
+    local apart = true
+    for i = 1, #ends do
+        local p = ends[i]
+        if p.x - 8 <= 2 + 8 and p.x + 8 >= 0 - 8 and p.y - 8 <= 2 + 8 and p.y + 8 >= 0 - 8 then apart = false end
+        for j = i + 1, #ends do
+            local q = ends[j]
+            if math.max(math.abs(p.x - q.x), math.abs(p.y - q.y), math.abs(p.z - q.z)) <= 16 then apart = false end
+        end
+    end
+    check("S16: fuel spurs from three sides or more (the floor: S15), more than one in a segment",
+        nSides >= 3 and most >= 2, #ends .. " fuel spurs, " .. nSides .. " sides, at most " .. most .. " in a segment")
+    check("S16: ...no two scans overlapping, nor the tunnel's", #ends > 0 and apart, #ends .. " fuel spurs")
+    check("S16: ...the tunnel done, no wait at the start", jobState() == "done" and not logHas("Waiting at the start"),
+        tostring(jobState()))
+end
+
+--------------------------------------------------------------------------
+-- 17. (the owner: no scans overlapping) A shaft's scans see under the
+--    floor: S15's water at the walls and over the ceiling, and its coal
+--    under the floor at z=1..6 (past the shaft's scans, inside the floor
+--    spur's), with shafts on (mine.shaft).  No spur from the floor
+--    (its scan would see what the shaft's saw); the shaft takes the coal.
+--------------------------------------------------------------------------
+do
+    local kit = stock(8, 0)
+    kit[#kit + 1] = { name = SCANNER, count = 1 }
+    setup(kit)
+    lake(7, 9, -2, 2, 6, 10)
+    lake(-7, -5, -2, 2, 6, 10)
+    lake(-1, 3, 7, 9, 6, 10)
+    for x = -1, 3 do for y = -24, -20 do for z = 1, 6 do
+        if (x + y + z) % 2 == 0 then set(x, y, z, { name = "minecraft:coal_ore" }) end
+    end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY = 2000, 2000, 0           -- (enough for the shaft; less than the 4 segments' fuel kept at hand)
+    WATERY = true
+    settleWater()
+    ONSLEEP = function()
+        if not logHas("Waiting at the start") then return end
+        ONSLEEP = nil
+        STOPPED_HERE = true
+        error("Terminated", 0)
+    end
+    withSettings({ ["mine.spurDeep"] = 0, ["mine.shaft"] = 99 },
+        function() run("3", "3", "64", "--spacing", "32", "--no-lights") end)
+    ONSLEEP = nil
+    WATERY = false
+    check("S17: shafts on: no spur from the floor, where a shaft's scans saw",
+        logHas("^Shaft at z=") and logHas("%(ceiling%) met water") and logCount("%(floor%)") == 0,
+        logCount("%(floor%)") .. " floor spurs")
 end
