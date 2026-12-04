@@ -1,6 +1,6 @@
 # ADR-0033: mine digs spurs for bulk blocks and fuel
 
-**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D6 are open for the owner to change.
+**Status:** Accepted (2026-12-04). The design is the owner's; D1 to D7 are open for the owner to change.
 **Date:** 2026-12-04
 **Deciders:** Dan Theisen
 
