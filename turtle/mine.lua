@@ -3343,9 +3343,11 @@ function trip(why)
         bulkSpurs(fillerWant, home)
         -- (the SampleWorld sim: 6 fuel short of the spur's walk, it walked 18,000 blocks to the start for the blocks,
         -- with fuel in the homes behind) the fuel from the homes behind, and the spur again
-        if fillerShort() then
+        -- (and a lake's run of segments: the nearest with a place left, 750 blocks further back than the nearest dry)
+        local seg = fillerShort() and bulkSpurSegment(home)
+        if seg then
             local working = home
-            local spurFuel = 2 * (home.z - homeAt(nearestDrySegment(home) + 1).z) + 2 * SPUR_BULK_MAX + FUEL_WORK
+            local spurFuel = 2 * (home.z - seg.z2) + 2 * SPUR_BULK_MAX + FUEL_WORK
             if not fuelToGoOn(spurFuel) then
                 if fuelFromBehind(spurFuel) then
                     bulkSpurs(fillerWant, home)
@@ -6366,6 +6368,14 @@ function segmentsBehind(working)
         list[#list + 1] = { k = k, z1 = homeAt(k).z + 1, z2 = homeAt(k + 1).z - 1 }
     end
     return list
+end
+
+-- The nearest segment behind home `working` with a place left for a spur for bulk blocks, or nil.
+function bulkSpurSegment(working)
+    for _, seg in ipairs(segmentsBehind(working)) do
+        if not wetSeg[seg.k] and #spurPlaces(seg, "bulk") > 0 then return seg end
+    end
+    return nil
 end
 
 -- The places for a spur in segment `seg`, as { z, side, id }: half way along it, the right wall first; for bulk also
