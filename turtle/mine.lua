@@ -83,6 +83,9 @@
 --    haul), as each trip is twice the tunnel's length.  On the walk back
 --    it tops up its fuel from each home's stock, a full inventory leaving
 --    its cheapest stack in that home to make room.
+--  * A walk longer than the tank holds (a trip out and back is twice
+--    the tunnel's length, the tank 20,000): the rest of its fuel rides
+--    as fuel items, burnt as the tank runs down.
 --  * Valuables are packed for the haul (`sysctl mine.pack=false` doesn't):
 --    with a crafting table, every nine of an ore's drop (raw copper, iron
 --    and gold, redstone, lapis, diamonds, emeralds, and a modded ore's,
@@ -3166,6 +3169,33 @@ function shrinkGrown(h)
 end
 
 function refuel() T.refuelFrom(home.val, fuelGoal + home.z) end
+
+-- (The tank holds 20,000, and a walk to the start and back out is twice the tunnel's length: past z=9,935 the tank
+-- alone never has it, and it waited at the start for ever with fuel in the chest.)  Fuel for `need` moves: in the
+-- tank, or with the fuel items it carries, which are burnt as the tank runs down (T.ensureFuel).
+function haveFuelFor(need) return T.hasFuel(need) or T.totalFuelAvailable() >= need end
+
+-- The fuel for `need` moves from the container on `side`: burnt into the tank as far as the tank holds, and what's
+-- over that taken aboard as fuel items (FUEL_ROOM slots stay free).  True with it.
+FUEL_ROOM = 2
+function fuelUp(side, need)
+    if haveFuelFor(need) then return true end
+    T.refuelFrom(side, need)
+    local limit = turtle.getFuelLimit()
+    if T.hasFuel(need) or type(limit) ~= "number" or turtle.getFuelLevel() < limit then return haveFuelFor(need) end
+    local counts = chestCounts(side)
+    for _, name in ipairs(tables.sortedKeys(counts)) do
+        local short = need - T.totalFuelAvailable()
+        if short <= 0 or T.freeSlots() <= FUEL_ROOM then break end
+        local per = T.fuel[name] and name ~= LAVA_BUCKET and T.FUEL_VALUE[name]
+        if per and per > 0 then
+            T.restockFrom(side, name, T.countItem(name) + math.min(counts[name], math.ceil(short / per)),
+                { quiet = true, room = FUEL_ROOM })
+        end
+    end
+    turtle.select(1)
+    return haveFuelFor(need)
+end
 
 -- Enough fuel to do some work and still get back to the start?  The fuel
 -- it carries counts: the tank is topped up from it on the way (T.ensureFuel).
@@ -6607,7 +6637,7 @@ function walkBackCollecting(keep, whole)
         alongAxis("z", h.z)
         if not T.at(h) then goRound(h) end
         takeWetStore(h)                    -- (one the work has left behind, when there's room aboard; else on the way out)
-        local needFuel = keep and was ~= "unlimited" and not T.hasFuel(h.z + T.cfg.fuelMargin + keep)
+        local needFuel = keep and was ~= "unlimited" and not haveFuelFor(h.z + T.cfg.fuelMargin + keep)
         -- (ADR-0028) the ledger says there's nothing there for it (no chest; or no valuables, no fuel it needs, and
         -- not a chest it takes back): passed without turning to the chest
         local has = ledgerHas(k)
@@ -6623,10 +6653,12 @@ function walkBackCollecting(keep, whole)
             if containerOn("front") then
                 bulkOutOfValuables(h)
                 if needFuel then
-                    local before = turtle.getFuelLevel()     -- (before the valuables fill the inventory)
+                    -- (before the valuables fill the inventory; what the tank has no room for comes aboard as
+                    -- items, so the homes after this one aren't each asked for the few moves the tank has room for)
+                    local before = T.totalFuelAvailable()
                     roomForFuel()
-                    T.refuelFrom("front", h.z + T.cfg.fuelMargin + keep)
-                    took = took + turtle.getFuelLevel() - before
+                    fuelUp("front", h.z + T.cfg.fuelMargin + keep)
+                    took = took + T.totalFuelAvailable() - before
                     if drained and fuelWorthIn("front") < FUEL_STOCK * 80 then drained[k] = true end
                 end
                 -- (mine.pack) from the home it leaves: a load of whole stacks (`whole`), and a slot left free where
@@ -6636,7 +6668,7 @@ function walkBackCollecting(keep, whole)
                 -- (takeExcessFuel), and the homes they leave give their chests back on the way out.
                 local load = whole and k == working
                 local spare = k == working and ((load and keep and was ~= "unlimited"
-                    and not T.hasFuel(h.z + T.cfg.fuelMargin + keep)) or (startRoomy and fuelToSpare(working)))
+                    and not haveFuelFor(h.z + T.cfg.fuelMargin + keep)) or (startRoomy and fuelToSpare(working)))
                 local left = collect("front", load, spare)
                 if left > 0 then leftBehind[k] = left end
                 if startRoomy then takeExcessFuel(fuelKeptAt(k)) end   -- (ADR-0031) in the room the valuables left
@@ -6649,7 +6681,7 @@ function walkBackCollecting(keep, whole)
     end
     wetFrom = from
     if took > 0 then
-        print(string.format("Fuel from the homes on the way: %d (fuel %s).", took, tostring(turtle.getFuelLevel())))
+        print(string.format("Fuel from the homes on the way: %d (fuel %s).", took, tostring(T.totalFuelAvailable())))
     end
     alongAxis("x", 0); alongAxis("y", 0)
     alongAxis("z", 0)
@@ -6781,15 +6813,15 @@ function unpackAtStart()
     if not ok then error(err, 0) end
 end
 
--- At the start: the tank filled from the top chest to `need`; with too
+-- At the start: the tank filled from the top chest to `need` (over the
+-- tank's limit, the rest as fuel items aboard: see fuelUp); with too
 -- little there, wait for more (mine.wait), looking every minute, or stop.
 function fuelAtStart(need, why)
     local told = false
     while true do
-        if not T.hasFuel(need) then T.refuelFrom("top", need) end
-        if T.hasFuel(need) then return end
+        if fuelUp("top", need) then return end
         waitOrStop(string.format("%s: it needs %d fuel and has %d; put fuel in the start's top chest.", why, need,
-            turtle.getFuelLevel()), told)
+            T.totalFuelAvailable()), told)
         told = true
     end
 end
@@ -7011,14 +7043,14 @@ function fetchLeftBehind(keep, wait, trips)
         if wait == true then
             fuelAtStart(need, "To fetch the rest from home " .. far)
         else
-            if not T.hasFuel(need) then T.refuelFrom("top", need) end
-            if not T.hasFuel(need) and wait == "spare" then
+            local ok = fuelUp("top", need)
+            if not ok and wait == "spare" then
                 print(string.format("Not the fuel at the start to fetch the rest from home %d: it stays for the next haul.", far))
                 leftBehind = {}
                 break
-            elseif not T.hasFuel(need) then
+            elseif not ok then
                 print(string.format("A trip out to home %d and back takes %d fuel; it has %d: the rest stays in the homes (`mine haul` brings it).",
-                    far, need, turtle.getFuelLevel()))
+                    far, need, T.totalFuelAvailable()))
                 break
             end
         end
@@ -7129,9 +7161,11 @@ function viaStart(why, need)
     end
     fuelAtStart(outAndBack, why)
     home = homeAt(0)
-    -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead)
+    -- (mine.pack) less what the tunnel holds for that work already, by the ledger (see fuelAhead); and what the tank
+    -- couldn't hold of the way out and back
     takeSupplies(ROOM + 2, function()
         return math.max(0, fuelToCarry(working) - (packOn and fuelAhead(working.k) or 0)) + stashShort(working.k)
+            + math.max(0, outAndBack - turtle.getFuelLevel())
     end)
     takeKit()
     -- a few bulk blocks along, to fill the wall where a chest comes out (the walk back left its own at the homes)
@@ -7170,8 +7204,7 @@ function haulSupplies(collecting)
     local last = homeAt(lastHome)
     for _ = 1, 10 do
         local need = 2 * last.z + T.cfg.fuelMargin + FUEL_WORK
-        if not T.hasFuel(need) then T.refuelFrom("top", need) end
-        if not T.hasFuel(need) then
+        if not fuelUp("top", need) then
             print(string.format("Not enough fuel to fetch the supplies from home %d; they stay there.", last.k))
             return
         end
@@ -7248,8 +7281,8 @@ function lightenLoad()
     if home.k == 0 then return keep end
     T.face(home.face)
     if not containerOn("front") then return keep end
-    T.refuelFrom("front", home.z + T.cfg.fuelMargin + keep)
     leaveSupplies()
+    fuelUp("front", home.z + T.cfg.fuelMargin + keep)
     local kept = 0
     for s = 1, 16 do
         local it = turtle.getItemDetail(s, true)
@@ -7310,10 +7343,9 @@ function haul()
     for _ = 1, 20 do
         if home.k == 0 then
             local need = 2 * last.z + T.cfg.fuelMargin + FUEL_WORK
-            if not T.hasFuel(need) then T.refuelFrom("top", need) end
-            if not T.hasFuel(need) then
+            if not fuelUp("top", need) then
                 print(string.format("A trip out to home %d and back takes %d fuel; it has %d. Put fuel in the top chest.",
-                    last.k, need, turtle.getFuelLevel()))
+                    last.k, need, T.totalFuelAvailable()))
                 return
             end
             print(string.format("Out to home %d (z=%d).", last.k, last.z))
@@ -8104,7 +8136,7 @@ T.withTool(pickaxe, function()
             local here, last = home, homeAt(job.homes)
             -- the walk out (and back to the start, should it have to) is
             -- longer than a segment's work: fill the tank for it first
-            T.refuelFrom(home.val, 2 * last.z - home.z + T.cfg.fuelMargin + FUEL_WORK)
+            fuelUp(home.val, 2 * last.z - home.z + T.cfg.fuelMargin + FUEL_WORK)
             -- (the field, 2026-11-30) resumed at an earlier home (a restart caught it on the walk out) without the fuel
             -- to get out to the last and back: the fuel is at the start, so it goes there for it first, collecting on
             -- the way, and walks out from there (it used to stop, asking for fuel in that home, and walk back anyway)

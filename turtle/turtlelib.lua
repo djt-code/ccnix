@@ -1206,22 +1206,27 @@ function T.hasFuel(n)
     return level == "unlimited" or level >= n
 end
 
--- Burn the selected slot's items, one at a time, till the tank holds `target`.  It ends when one more isn't burnt
--- too: at its limit the tank takes none and turtle.refuel still says true, so a target over the limit (or an item
--- that would overfill it, where that is refused) would be asked for for ever.
+-- Burn the selected slot's items one at a time until the tank holds
+-- `target`.  It stops when a burn doesn't raise the level: a full tank
+-- burns nothing, and turtle.refuel still answers true.
 local function burnTo(target)
     while turtle.getFuelLevel() < target do
-        local was = turtle.getFuelLevel()
-        if not turtle.refuel(1) or turtle.getFuelLevel() <= was then break end
+        local before = turtle.getFuelLevel()
+        if not turtle.refuel(1) or turtle.getFuelLevel() <= before then break end
     end
 end
 
 -- Burn fuel from the inventory until the tank holds `target`.  Only what
 -- T.fuel lists is burnt: logs, planks, sticks, chests and crafting tables
 -- burn too, but they're what chests and torches are made from.
+--
+-- A target over the tank's limit fills the tank and answers false.
 function T.refuelTo(target)
     if turtle.getFuelLevel() == "unlimited" then return true end
     if turtle.getFuelLevel() >= target then return true end
+    local asked = target
+    local limit = turtle.getFuelLimit and turtle.getFuelLimit()
+    if type(limit) == "number" then target = math.min(target, limit) end
     local sel = turtle.getSelectedSlot()
     for slot = 1, 16 do
         local it = turtle.getItemDetail(slot)
@@ -1232,7 +1237,7 @@ function T.refuelTo(target)
         if turtle.getFuelLevel() >= target then break end
     end
     turtle.select(sel)
-    return turtle.getFuelLevel() >= target
+    return turtle.getFuelLevel() >= asked
 end
 
 -- Fuel to get home from here: straight-line moves by default.  Programs

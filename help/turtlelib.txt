@@ -177,6 +177,8 @@ T.hasFuel(n)
 T.refuelTo(target)
     Burn fuel from the inventory until the tank holds `target`. Only what T.fuel lists is burnt: logs, planks, sticks, chests and crafting tables burn too, but they're what chests and torches are made from.
 
+    A target over the tank's limit fills the tank and answers false.
+
 T.homeCost()
     Fuel to get home from here: straight-line moves by default. Programs that travel at a set height or dig down to a chest override it.
 

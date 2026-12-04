@@ -51,7 +51,11 @@ The combined change, against 0.70.0:
 | mid at y=6 | z=468 → finished | 34 / +42 / 120 | 25,397 | 7 | |
 
 Negative coal means it brought back more than it drew. The far and lean runs stopped in a lake, out of bulk blocks for
-the shell with the start out of fuel reach. 0.70.2 makes that a wait at the start instead of a stop.
+the shell with the start out of fuel reach. 0.70.2 makes that a trip to the start for them instead of a stop. With it,
+the far run went back three times for shell blocks, worked through the lake, and waited at the start for fuel at
+z=9,252 (home 257: it needed 18,696 and had 3,872). By then it had delivered 275,864 valuables (7,736 diamonds), left
+none in the tunnel, and drawn 63 chests and the whole kit's coal and torches: the walks to the start and back from
+there burned the coal it had brought back.
 
 Two strategies were measured and left out:
 

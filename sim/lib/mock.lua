@@ -380,6 +380,10 @@ end
 -- Fuel: the global FUEL, a number (as on a survival server) or nil for a
 -- turtle that needs none.  Burning fuel is worth what `values` says
 -- (coal 80, charcoal 80, a lava bucket 1000, which leaves the bucket).
+-- The tank holds M.FUEL_LIMIT, as the game's does (CC:T 1.120's
+-- FurnaceRefuelHandler and TurtleBrain.addFuel): an item that fits only in
+-- part burns whole and the tank is capped; with no room left nothing
+-- burns, and refuel still answers true.
 M.FUEL_VALUE = { ["minecraft:coal"] = 80, ["minecraft:charcoal"] = 80, ["minecraft:coal_block"] = 800,
                  ["minecraft:lava_bucket"] = 1000 }
 M.FUEL_LIMIT = 20000
@@ -392,8 +396,8 @@ function M.fuelApi(S, values)
             if FUEL == nil then return true end
             n = math.min(n or it.count, it.count)
             for _ = 1, n do
-                if FUEL + values[it.name] > M.FUEL_LIMIT then break end
-                FUEL = FUEL + values[it.name]
+                if FUEL >= M.FUEL_LIMIT then break end
+                FUEL = math.min(M.FUEL_LIMIT, FUEL + values[it.name])
                 if it.name == "minecraft:lava_bucket" then
                     S.inv[S.sel] = { name = "minecraft:bucket", count = 1 }
                     break
