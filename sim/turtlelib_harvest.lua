@@ -580,7 +580,7 @@ do
     W.give(2, LAVA_BUCKET, 1)
     ok = T.refuelFromLava(1100)
     check("a lava bucket aboard is burned first, with no trip", ok == true and FUEL == 1200 and W.S.moves == 0 and carrying(LAVA_BUCKET) == 0 and carrying(BUCKET) == 1, tostring(FUEL))
-    FUEL = 19500
+    FUEL = turtle.getFuelLimit() - 500   -- (room for less than a bucket, whatever the limit)
     local ok2, gained = T.refuelFromLava()
     check("a tank with no room for another bucket: true, nothing done", ok2 == true and gained == 0 and W.S.moves == 0 and has(3, -1, 3, LAVA))
     FUEL = nil

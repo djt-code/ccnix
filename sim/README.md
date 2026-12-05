@@ -14,6 +14,7 @@ pip install lupa
 python sim/run.py                  # all of them, then an ok/ERROR summary
 python sim/run.py farm_clone       # by name, ".lua" optional
 python sim/run.py --check          # syntax-check the programs and these files
+python sim/run.py --fuel-limit 20000 mine_tunnel   # a tank of 20,000 (default 100,000, an advanced turtle's)
 ```
 
 `--check` also counts locals as CC's Lua does (`locals.py`): no function
