@@ -644,6 +644,8 @@ gatherOn = false ~= T.setting("mine.gather", true, "Out of chests: gather wood f
 QUOTA_RATIO = tonumber(T.setting("mine.quota", 1, "Of each kind of ore but coal, fetch at most this many times the coal ore found (0: fetch every ore)")) or 1
 bulkEveryArg = tonumber(T.setting("mine.bulkEvery", 0, "A bulk chest at every Nth home, for filler (0: about every 128 blocks); the excess bulk is thrown away")) or 0
 bottomUp = T.setting("mine.bottomUp", true, "Dig a segment a row at a time, the floor first and the ceiling last (false: a column at a time)") ~= false
+-- (ADR-0035 D1)
+storeWindow = tonumber(T.setting("mine.storeWindow", 8, "Keep the bulk stores and fuel stashes only this many store spacings (about 128 blocks each) behind the furthest home: walks take the ones further back in, fuel to the tank and on, the chests with them (0: keep them all)")) or 8
 bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
@@ -1144,16 +1146,25 @@ end
 -- water and bridge with; elsewhere the excess bulk is thrown away.  The
 -- start has one, and every home in the bulk haul mode (mine.bulkHaul).
 function bulkEvery() return bulkEveryArg > 0 and bulkEveryArg or math.max(1, math.floor(128 / SPACING + 0.5)) end
-function hasBulkStore(k) return k == 0 or bulkHaul or k % bulkEvery() == 0 end
+function hasBulkStore(k) return k == 0 or bulkHaul or (k % bulkEvery() == 0 and not behindWindow(k)) end
 
 -- (ADR-0031, the owner) Fuel stashes: every bulkEvery()-th home (D1) keeps STASH_FUEL fuel items (D2) in its valuables
 -- chest, to refuel from on the way out and back; the other homes keep FUEL_STOCK, the start none (its chest is the
 -- store).  stockOf(k): the fuel items home k keeps.  (About every 128 blocks, as the bulk chests are by default,
 -- whatever mine.bulkEvery says: a bulk chest at every home doesn't make every home a stash.)
 function stashEvery() return math.max(1, math.floor(128 / SPACING + 0.5)) end
-function isStash(k) return k > 0 and k % stashEvery() == 0 end
+function isStash(k) return k > 0 and k % stashEvery() == 0 and not behindWindow(k) end
+-- (ADR-0035 D1; F30-far, the bench's 30,000-block run of 0.75.2: it stopped out of chests at z=19,728 with 276 of its
+-- 278 chests standing, a bulk store and a stash every 144 blocks back to the start, 700,000 fuel in the stashes
+-- thousands of blocks behind the work, where no walk from it would go)  A home this far behind the furthest one
+-- keeps no store and no stock: a walk that passes it burns its fuel into the tank up to its limit, takes the rest on
+-- (to the start, or out to the work), and the chests go on with the supplies.  The owner: "if the fuel items cannot
+-- be used then they are useless".
+function behindWindow(k)
+    return storeWindow > 0 and k > 0 and k <= lastHome - storeWindow * stashEvery()
+end
 function stockOf(k)
-    if k == 0 then return 0 end
+    if k == 0 or behindWindow(k) then return 0 end
     return isStash(k) and STASH_FUEL or FUEL_STOCK
 end
 -- Home h's bulk chest is as it should be: there, where the home has one.  (A
@@ -1414,7 +1425,7 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0,
-          spurs = 0, spurBulk = 0, spurFuel = 0 }
+          spurs = 0, spurBulk = 0, spurFuel = 0, drained = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -4076,9 +4087,13 @@ end
 
 -- Running low: fewer chests than two more homes take, or torches than
 -- two segments do (none needed with --no-lights).
+-- (ADR-0035 D3; F30-far, the bench's 30,000-block run of 0.75.2: 67 stops out of chests, the wood for them often
+-- held at the home it stopped at)  Wood at hand over what the torches' sticks want (craftPlan) is made into chests
+-- whenever there are fewer than WOOD_HOMES homes' worth, not only once they're nearly gone.
 function suppliesLow()
-    local _, have = craftPlan(atHand())
+    local plan, have = craftPlan(atHand())
     return have.chests < 4 or have.torches < 2 * torchesPerSegment()
+        or (have.chests < 2 * WOOD_HOMES and plan.chests > 0)
 end
 
 -- The cell of the chest on a home's `side` ("top", "bottom" or "front").
@@ -7294,6 +7309,15 @@ function collectStacks(side, whole, spare)
     return left
 end
 
+-- (ADR-0035 D1) The fuel in the chest in front burned into the tank, up to its limit.
+function drainToTank()
+    local limit = turtle.getFuelLimit()
+    if type(limit) ~= "number" or turtle.getFuelLevel() >= limit or fuelWorthIn("front") == 0 then return end
+    local before = turtle.getFuelLevel()
+    T.refuelFrom("front", limit)
+    stats.drained = stats.drained + turtle.getFuelLevel() - before
+end
+
 -- (ADR-0028) Home h's valuables chest, its valuables collected, taken
 -- back: what's left in it (fuel, no more than the home's stock) comes
 -- aboard, the chest is dug and its wall cell filled.  The turtle is at
@@ -7306,6 +7330,10 @@ end
 function takeBack(h, out)
     if grown[h.k] and type(grown[h.k].val) == "number" then return false end
     if isStash(h.k) then return false end             -- (ADR-0031) a fuel stash stays
+    -- (ADR-0035 D1) behind the window: the tank filled from it, then all its fuel and supplies (wood, chests, torches)
+    -- come on, not only a stock's worth
+    local far = behindWindow(h.k)
+    if far then drainToTank() end
     local counts, worth, big = chestCounts("front"), 0, 0
     -- (the lean bench of 0.74.0: a cobblestone or two in the valuables chests of homes with no bulk chest to put them
     -- in (bulkOutOfValuables), which the ledger counts as nothing, so the way out was promised chests it refused, a
@@ -7313,11 +7341,14 @@ function takeBack(h, out)
     for name, n in pairs(counts) do
         if T.fuel[name] then
             worth, big = worth + n * (T.FUEL_VALUE[name] or 80), math.max(big, T.FUEL_VALUE[name] or 80)
-        elseif not isBulk({ name = name }) or isSupply(name) then
+        elseif not (far and isSupply(name)) and (not isBulk({ name = name }) or isSupply(name)) then
             return false
         end
     end
     local slots = 3
+    if far and not out then
+        for _, n in pairs(counts) do slots = slots + math.ceil(n / 64) end
+    end
     if out then
         local function joins(name, n)
             return T.findSlot(function(held, it) return held == name and it.count + n <= 64 end) ~= nil
@@ -7329,7 +7360,7 @@ function takeBack(h, out)
         slots = math.max(slots, worth > 0 and 1 or 0)   -- (a slot to take the fuel through)
         if T.countItem(function(n) return FILLER[n] end) == 0 then return false end
     end
-    if fuelOver(worth, big, FUEL_STOCK * 80) or T.freeSlots() < slots then return false end
+    if (not far and fuelOver(worth, big, FUEL_STOCK * 80)) or T.freeSlots() < slots then return false end
     for name, n in pairs(counts) do
         T.restockFrom("front", name, T.countItem(name) + n, { quiet = true, room = out and 0 or 1 })
     end
@@ -7425,13 +7456,15 @@ function walkBackCollecting(keep, whole)
         local takeable = takeBackOn and k ~= working and k ~= lastHome
         -- (ADR-0031) fuel over what it keeps, while the start has room for it
         local excess = startRoomy and has and has.fuelWorth and fuelOver(has.fuelWorth, has.fuelItem, fuelKeptAt(k))
+        local far = takeable and behindWindow(k)       -- (ADR-0035 D1) its fuel and supplies come on, and its chest
         if has and (has.gone or not (has.valuables or (needFuel and has.fuel > 0) or (takeable and not has.supplies)
-                or excess or (grown[k] and type(grown[k].val) == "number"))) then
+                or far or excess or (grown[k] and type(grown[k].val) == "number"))) then
             if not bulkHaul then leaveBulk(h, k > 1) end
         else
             T.face(h.face)
             if not bulkHaul then leaveBulk(h, k > 1) end   -- (home 1: the last of it; none goes to the start)
             if containerOn("front") then
+                if far then drainToTank() end      -- (ADR-0035 D1: into the tank first, before it comes aboard)
                 bulkOutOfValuables(h)
                 if needFuel then
                     -- (before the valuables fill the inventory; what the tank has no room for comes aboard as
@@ -7682,7 +7715,7 @@ function emptiedChest(k, upTo)
     if not takeBackOn or k >= upTo or k == lastHome or isStash(k) then return false end
     if grown[k] and type(grown[k].val) == "number" then return false end
     local has = ledgerHas(k)
-    return has ~= nil and not has.gone and not has.valuables and not has.supplies
+    return has ~= nil and not has.gone and not has.valuables and (not has.supplies or behindWindow(k))
 end
 
 -- The valuables chests a haul of every home would free for the way out to home `upTo` to bring (see emptiedChest):
@@ -9147,6 +9180,7 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
     .. (stats.shrunk > 0 and string.format(" Made %d double valuables chests single again on leaving their homes.",
         stats.shrunk) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
+    .. (stats.drained > 0 and string.format(" Burned %d fuel from the homes behind the window.", stats.drained) or "")
     .. (stats.overChecked > 0 and string.format(" Went up to seal the water over %d blocks of the top row as it dug them (%d needed it then).",
         stats.overChecked, stats.sealedOver) or "")
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
