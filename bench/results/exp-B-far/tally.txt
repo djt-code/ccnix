@@ -1,0 +1,219 @@
+6x6, LENGTH 12500, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99
+the furthest home 317 (z=11412); ended at z=0, fuel 24180, job active; 2221 s; moves 4005500, turns 484784, digs 870543, scans 4762
+waiting at the start: Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+   393902  minecraft:cobblestone
+   127566  minecraft:raw_copper
+   100922  minecraft:cobbled_deepslate
+    59484  minecraft:lapis_lazuli
+    51868  minecraft:redstone
+    39981  minecraft:coal
+    39902  minecraft:andesite
+    39120  minecraft:diorite
+    36411  minecraft:granite
+    35840  minecraft:raw_iron
+    22512  minecraft:gravel
+    17028  create:zinc_ore
+    16374  create:deepslate_zinc_ore
+    10539  minecraft:raw_gold
+     9611  minecraft:tuff
+     9549  createpropulsion:deepslate_platinum_ore
+     9352  minecraft:dirt
+     9329  minecraft:diamond
+     3946  minecraft:sand
+     1261  minecraft:oak_planks
+     1192  create:asurine
+      869  create:veridium
+      811  create:crimsite
+      758  minecraft:calcite
+      731  create:limestone
+      611  minecraft:smooth_basalt
+      384  minecraft:prismarine_bricks
+      373  minecraft:dripstone_block
+      289  create:ochrum
+      196  create:scoria
+      175  createpropulsion:platinum_ore
+      135  minecraft:prismarine
+      120  minecraft:amethyst_block
+       93  minecraft:oak_fence
+       86  minecraft:rail
+       76  minecraft:clay_ball
+       59  minecraft:pointed_dripstone
+       35  minecraft:torch
+       29  minecraft:magma_block
+       25  minecraft:infested_stone
+       19  minecraft:sea_lantern
+       18  minecraft:moss_block
+       17  minecraft:emerald
+       16  minecraft:sandstone
+       14  minecraft:dark_prismarine
+       13  minecraft:mossy_cobblestone
+       13  minecraft:raw_copper_block
+       12  minecraft:wheat_seeds
+       10  minecraft:sculk
+        9  minecraft:infested_deepslate
+        9  minecraft:raw_iron_block
+        8  minecraft:oak_log
+        7  minecraft:mossy_stone_bricks
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:sculk_vein
+        6  minecraft:suspicious_gravel
+        3  minecraft:cave_vines_plant
+        2  minecraft:stone_bricks
+        1  minecraft:cave_vines
+        1  minecraft:chain
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:moss_carpet
+        1  minecraft:obsidian
+        1  minecraft:spruce_planks
+
+Burnt for fuel:
+     4391  minecraft:coal
+     3187  minecraft:lava_bucket
+      613  minecraft:coal_block
+
+Crafted:
+    14023  minecraft:raw_copper_block
+     6557  minecraft:lapis_block
+     5746  minecraft:redstone_block
+     3961  minecraft:raw_iron_block
+     3840  minecraft:coal_block
+     1162  minecraft:raw_gold_block
+     1025  minecraft:diamond_block
+      920  minecraft:torch
+      232  minecraft:stick
+      146  minecraft:chest
+       28  minecraft:oak_planks
+        1  minecraft:emerald_block
+
+Swept out of the start's top chest:
+    17028  create:zinc_ore
+    16374  create:deepslate_zinc_ore
+    14036  minecraft:raw_copper_block
+     9549  createpropulsion:deepslate_platinum_ore
+     6557  minecraft:lapis_block
+     5746  minecraft:redstone_block
+     3970  minecraft:raw_iron_block
+     1293  minecraft:raw_copper
+     1192  create:asurine
+     1162  minecraft:raw_gold_block
+     1025  minecraft:diamond_block
+      868  create:veridium
+      811  create:crimsite
+      731  create:limestone
+      471  minecraft:lapis_lazuli
+      380  minecraft:prismarine_bricks
+      289  create:ochrum
+      196  create:scoria
+      187  minecraft:raw_iron
+      175  createpropulsion:platinum_ore
+      154  minecraft:redstone
+      134  minecraft:prismarine
+      120  minecraft:amethyst_block
+      104  minecraft:diamond
+       93  minecraft:oak_fence
+       86  minecraft:rail
+       81  minecraft:raw_gold
+       29  minecraft:magma_block
+       25  minecraft:infested_stone
+       19  minecraft:sea_lantern
+       14  minecraft:dark_prismarine
+       13  minecraft:mossy_cobblestone
+       12  minecraft:wheat_seeds
+       10  minecraft:sculk
+        9  minecraft:infested_deepslate
+        8  minecraft:emerald
+        7  minecraft:mossy_stone_bricks
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:sculk_vein
+        6  minecraft:suspicious_gravel
+        3  minecraft:cave_vines_plant
+        2  minecraft:stone_bricks
+        1  minecraft:cave_vines
+        1  minecraft:chain
+        1  minecraft:emerald_block
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:moss_carpet
+        1  minecraft:obsidian
+
+In the start's chests:
+     2617  minecraft:cobblestone
+     2148  minecraft:coal_block
+      256  minecraft:cobbled_deepslate
+      192  minecraft:diorite
+      128  minecraft:andesite
+       69  minecraft:gravel
+       64  minecraft:dirt
+       64  minecraft:granite
+       31  minecraft:coal
+
+In the homes (206 chests):
+    33131  minecraft:cobblestone
+     4297  minecraft:andesite
+     3031  minecraft:diorite
+     2876  minecraft:gravel
+     2409  minecraft:granite
+     1182  minecraft:dirt
+     1079  minecraft:coal_block
+      897  minecraft:coal
+      884  minecraft:sand
+      828  minecraft:cobbled_deepslate
+      231  minecraft:tuff
+       99  minecraft:smooth_basalt
+       20  minecraft:dripstone_block
+        5  minecraft:oak_planks
+        2  minecraft:stick
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+        1  minecraft:chest
+        1  minecraft:crafting_table
+        1  minecraft:oak_log
+        1  minecraft:spruce_planks
+
+Aboard:
+
+Thrown away: 411519
+
+The last lines:
+  Open water at z=11422..11424: rows 0 to 5, the floor, the ceiling.
+  Low on fuel at (5,5,11421): back to home 317.
+  Open water at z=11425..11426: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11426): back to home 317.
+  Took 287 bulk blocks from home 316.
+  Open water at z=11427..11429: rows 0 to 5, the floor, the ceiling.
+  Open water at z=11430..11431: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11431): back to home 317.
+  Took 231 bulk blocks from home 316.
+  Open water at z=11432..11433: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11433): back to home 317.
+  Took 247 bulk blocks from home 316.
+  Open water at z=11434..11436: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11436): back to home 317.
+  Took 239 bulk blocks from home 316.
+  Open water at z=11437..11438: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11438): back to home 317.
+  Took 255 bulk blocks from home 316.
+  Open water at z=11439..11441: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,11441): back to home 317.
+  Took 254 bulk blocks from home 316.
+  Open water at z=11442..11444: rows 0 to 5, the floor, the ceiling.
+  Open water at z=11445..11446: rows 0 to 5, the floor, the ceiling.
+  Open water at z=11447..11448: rows 0 to 5, the floor, the ceiling.
+  Low on fuel (11786): going for the coal the scanner found first.
+  Inventory nearly full at (5,-85,11430): back to home 317.
+  Inventory nearly full at (5,-83,11430): back to home 317.
+  Inventory nearly full at (5,-56,11430): back to home 317.
+  Inventory nearly full at (5,-32,11430): back to home 317.
+  Shaft at z=11430: 99 blocks down, 400 ore blocks.
+  Out of chests to build the next home: gathering wood from where it found some.
+  Gathering round z=10243 (8 wood, 0 rails, 4 openings seen there).
+  Not enough fuel to gather any further.
+  Gathered 0 blocks of wood.
+  Out of chests to build the next home: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 23920 (fuel 24000).
+  Out to home 317 (z=11412) for the rest.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 23040 (fuel 24216).
+  Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).

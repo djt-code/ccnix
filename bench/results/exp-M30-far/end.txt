@@ -1,0 +1,6 @@
+   Walking back to the start, collecting valuables.
+   Fuel from the homes on the way: 23520 (fuel 34778).
+   Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,0) facing 0
+bench: 6x6, home 464 (z=16704), job active (waiting at the start); delivered 114718 valuables (185 diamonds), stranded 40; drew 64 chests, -19843 coal, 128 torches; moves 7390778

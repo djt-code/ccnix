@@ -1,0 +1,126 @@
+{
+  "coal_dug": 57784,
+  "counts": {
+    "gathers": 91,
+    "hauls": 96,
+    "lowFuel": 1,
+    "noRoom": 0,
+    "walksBack": 283
+  },
+  "crafted_chests": 277,
+  "crafted_torches": 1408,
+  "delivered": {
+    "diamond": 522,
+    "emerald": 17,
+    "lapis": 1545,
+    "platinum": 15732,
+    "raw_copper": 1890,
+    "raw_gold": 387,
+    "raw_iron": 1224,
+    "redstone": 805,
+    "valuables": 125546,
+    "zinc": 52119
+  },
+  "delivered_per_1000_moves": 19.9,
+  "digs": 1220809,
+  "dug": {
+    "diamond": 15201,
+    "emerald": 17,
+    "lapis": 95028,
+    "platinum": 15733,
+    "raw_copper": 184809,
+    "raw_gold": 17136,
+    "raw_iron": 57672,
+    "redstone": 83592,
+    "valuables": 523093,
+    "zinc": 52131
+  },
+  "finished": false,
+  "fuel_by_item": {
+    "coal": {
+      "calls": 6528,
+      "gained": 522240,
+      "items": 6528,
+      "wasted": 0
+    },
+    "coal_block": {
+      "calls": 1769,
+      "gained": 1415200,
+      "items": 1769,
+      "wasted": 0
+    },
+    "lava_bucket": {
+      "calls": 4382,
+      "gained": 4382000,
+      "items": 4382,
+      "wasted": 0
+    }
+  },
+  "fuel_by_where": {
+    "face": {
+      "coal": 7760
+    },
+    "home": {
+      "coal": 470720,
+      "coal_block": 1415200
+    },
+    "shaft": {
+      "coal": 33280,
+      "lava_bucket": 4382000
+    },
+    "spur": {
+      "coal": 5280
+    },
+    "start": {
+      "coal": 4240
+    },
+    "tunnel": {
+      "coal": 960
+    }
+  },
+  "fuel_gained": 6319440,
+  "fuel_spent": 1904698,
+  "home_chests": 290,
+  "homes": 453,
+  "job": "active",
+  "kit": {
+    "chests": 16,
+    "coal": 32,
+    "fuel": 1000,
+    "torches": 0
+  },
+  "length_asked": 30000,
+  "moves": 6286698,
+  "net_drawn": {
+    "chests": 16,
+    "coal": -20009,
+    "torches": 0
+  },
+  "reach_z": 16308,
+  "scans": 5834,
+  "settings": "mine.shaft=99,mine.lavaFront=true,mine.seaShafts=true,mine.haulFar=5000",
+  "sim_seconds": 3557,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 0,
+    "raw_copper": 0,
+    "raw_gold": 0,
+    "raw_iron": 0,
+    "redstone": 0,
+    "valuables": 42,
+    "zinc": 0
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 1,
+    "coal": 14974,
+    "torches": 7
+  },
+  "thrown_away": 672714,
+  "timed_out": false,
+  "turns": 626462
+}

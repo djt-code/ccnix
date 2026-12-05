@@ -1,0 +1,6 @@
+   Fuel from the homes on the way: 2880 (fuel 3092).
+   No room on board for all of it: 1 homes' valuables stay in their homes for the next haul.
+   Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,0) facing 0
+bench: 6x6, home 40 (z=1440), job active (waiting at the start); delivered 43882 valuables (1264 diamonds), stranded 97; drew 16 chests, 32 coal, -6 torches; moves 497864

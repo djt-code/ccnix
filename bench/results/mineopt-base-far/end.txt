@@ -1,0 +1,6 @@
+   the map is over its cap (531781 bytes of 524288), and the 61 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+   Fuel from the homes on the way: 2720 (fuel 2972).
+   Low on fuel: it needs 4168 fuel and has 2936; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,0) facing 0
+bench: 6x6, home 44 (z=1584), job active (waiting at the start); delivered 48423 valuables (1408 diamonds), stranded 1; drew 64 chests, 128 coal, 126 torches; moves 596944

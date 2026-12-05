@@ -1,0 +1,82 @@
+{
+  "coal_dug": 6087,
+  "counts": {
+    "gathers": 8,
+    "hauls": 1,
+    "lowFuel": 3,
+    "noRoom": 0,
+    "walksBack": 71
+  },
+  "crafted_chests": 60,
+  "crafted_torches": 140,
+  "delivered": {
+    "diamond": 1264,
+    "emerald": 0,
+    "lapis": 7392,
+    "platinum": 1285,
+    "raw_copper": 17892,
+    "raw_gold": 1110,
+    "raw_iron": 4344,
+    "redstone": 6520,
+    "valuables": 43882,
+    "zinc": 4016
+  },
+  "delivered_per_1000_moves": 88.1,
+  "digs": 108100,
+  "dug": {
+    "diamond": 1264,
+    "emerald": 0,
+    "lapis": 7392,
+    "platinum": 1285,
+    "raw_copper": 17988,
+    "raw_gold": 1110,
+    "raw_iron": 4344,
+    "redstone": 6520,
+    "valuables": 43978,
+    "zinc": 4016
+  },
+  "finished": false,
+  "fuel_spent": 437864,
+  "home_chests": 51,
+  "homes": 40,
+  "job": "active",
+  "kit": {
+    "chests": 16,
+    "coal": 32,
+    "fuel": 1000,
+    "torches": 0
+  },
+  "length_asked": 12500,
+  "moves": 497864,
+  "net_drawn": {
+    "chests": 16,
+    "coal": 32,
+    "torches": -6
+  },
+  "reach_z": 1440,
+  "scans": 465,
+  "settings": "mine.shaft=99",
+  "sim_seconds": 227,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 0,
+    "raw_copper": 96,
+    "raw_gold": 0,
+    "raw_iron": 0,
+    "redstone": 0,
+    "valuables": 97,
+    "zinc": 0
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 1,
+    "coal": 585,
+    "torches": 0
+  },
+  "thrown_away": 11869,
+  "turns": 70368
+}

@@ -1,0 +1,82 @@
+{
+  "coal_dug": 1738,
+  "counts": {
+    "gathers": 0,
+    "hauls": 0,
+    "lowFuel": 0,
+    "noRoom": 11,
+    "walksBack": 1
+  },
+  "crafted_chests": 0,
+  "crafted_torches": 0,
+  "delivered": {
+    "diamond": 450,
+    "emerald": 0,
+    "lapis": 156,
+    "platinum": 46,
+    "raw_copper": 501,
+    "raw_gold": 43,
+    "raw_iron": 108,
+    "redstone": 100,
+    "valuables": 1481,
+    "zinc": 77
+  },
+  "delivered_per_1000_moves": 13.7,
+  "digs": 30376,
+  "dug": {
+    "diamond": 450,
+    "emerald": 0,
+    "lapis": 2202,
+    "platinum": 375,
+    "raw_copper": 4686,
+    "raw_gold": 305,
+    "raw_iron": 1224,
+    "redstone": 2252,
+    "valuables": 12658,
+    "zinc": 1159
+  },
+  "finished": true,
+  "fuel_spent": 99922,
+  "home_chests": 19,
+  "homes": 11,
+  "job": "done",
+  "kit": {
+    "chests": 64,
+    "coal": 128,
+    "fuel": 1000,
+    "torches": 128
+  },
+  "length_asked": 400,
+  "moves": 107922,
+  "net_drawn": {
+    "chests": 25,
+    "coal": -398,
+    "torches": 38
+  },
+  "reach_z": 396,
+  "scans": 129,
+  "settings": "mine.shaft=99",
+  "sim_seconds": 47,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 2046,
+    "platinum": 329,
+    "raw_copper": 4185,
+    "raw_gold": 262,
+    "raw_iron": 1116,
+    "redstone": 2152,
+    "valuables": 11177,
+    "zinc": 1082
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 0,
+    "coal": 97,
+    "torches": 0
+  },
+  "thrown_away": 5793,
+  "turns": 19354
+}

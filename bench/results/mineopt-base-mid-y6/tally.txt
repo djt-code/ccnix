@@ -1,0 +1,131 @@
+6x6, LENGTH 1950, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99
+the furthest home 13 (z=468); ended at z=0, fuel 1104, job active; 30 s; moves 48776, turns 11530, digs 25744, scans 161
+waiting at the start: Low on fuel: it needs 1250 fuel and has 1104; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+    14130  minecraft:cobblestone
+     3501  minecraft:cobbled_deepslate
+     2149  minecraft:andesite
+     1986  minecraft:lapis_lazuli
+     1492  minecraft:redstone
+     1242  minecraft:raw_copper
+     1218  minecraft:granite
+      504  minecraft:raw_iron
+      414  minecraft:dirt
+      383  minecraft:coal
+      351  minecraft:diorite
+      343  minecraft:diamond
+      327  minecraft:gravel
+      312  createpropulsion:deepslate_platinum_ore
+      297  minecraft:raw_gold
+      244  minecraft:tuff
+      240  create:zinc_ore
+      168  create:deepslate_zinc_ore
+       18  createpropulsion:platinum_ore
+        7  create:ochrum
+        5  minecraft:smooth_basalt
+        3  minecraft:dripstone_block
+        2  minecraft:torch
+        1  minecraft:raw_copper_block
+
+Burnt for fuel:
+      511  minecraft:coal
+        8  minecraft:lava_bucket
+
+Crafted:
+
+Swept out of the start's top chest:
+     1320  minecraft:lapis_lazuli
+      504  minecraft:raw_iron
+      343  minecraft:diamond
+      297  minecraft:raw_gold
+      153  minecraft:raw_copper
+      100  minecraft:redstone
+       36  createpropulsion:deepslate_platinum_ore
+       21  create:deepslate_zinc_ore
+       15  create:zinc_ore
+
+In the start's chests:
+      610  minecraft:cobblestone
+      292  minecraft:cobbled_deepslate
+      262  minecraft:granite
+      232  minecraft:andesite
+       64  minecraft:lapis_lazuli
+       64  minecraft:torch
+       41  minecraft:dirt
+       27  minecraft:tuff
+       14  minecraft:diorite
+        6  minecraft:gravel
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+
+In the homes (15 chests):
+     3218  minecraft:cobblestone
+     1392  minecraft:redstone
+     1089  minecraft:raw_copper
+      873  minecraft:cobbled_deepslate
+      657  minecraft:andesite
+      602  minecraft:lapis_lazuli
+      276  createpropulsion:deepslate_platinum_ore
+      225  create:zinc_ore
+      221  minecraft:granite
+      165  minecraft:gravel
+      147  create:deepslate_zinc_ore
+       94  minecraft:tuff
+       68  minecraft:diorite
+       66  minecraft:dirt
+       47  minecraft:chest
+       18  createpropulsion:platinum_ore
+       17  minecraft:torch
+        7  create:ochrum
+        3  minecraft:dripstone_block
+        2  minecraft:smooth_basalt
+        1  minecraft:crafting_table
+        1  minecraft:raw_copper_block
+
+Aboard:
+
+Thrown away: 12296
+
+The last lines:
+  Inventory nearly full at (-6,1,413): back to home 11.
+  Shaft at z=414: 0 blocks down, 0 ore blocks.
+  Built home 12 at z=432.
+  Segment z=433..468 from home 12: 12 lanes, fuel 842.
+  Low on fuel (814): going for the coal the scanner found first.
+  Inventory nearly full at (3,0,452): back to home 12.
+  Inventory nearly full at (5,4,448): back to home 12.
+  Inventory nearly full at (1,4,445): back to home 12.
+  Inventory nearly full at (-4,4,457): back to home 12.
+  Inventory nearly full at (4,8,463): back to home 12.
+  Shaft at z=450: 0 blocks down, 0 ore blocks.
+  Built home 13 at z=468.
+  Segment z=469..504 from home 13: 12 lanes, fuel 908.
+  Inventory nearly full at (4,1,492): back to home 13.
+  Inventory nearly full at (3,4,486): back to home 13.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 1120 (fuel 1190).
+  No room on board for all of it: 11 homes' valuables stay in their homes for the next haul.
+  Back out to home 13 (z=468).
+  7 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (2,2,482): back to home 13.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 1120 (fuel 1186).
+  No room on board for all of it: 10 homes' valuables stay in their homes for the next haul.
+  Back out to home 13 (z=468).
+  8 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-4,2,490): back to home 13.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 1200 (fuel 1274).
+  No room on board for all of it: 9 homes' valuables stay in their homes for the next haul.
+  Back out to home 13 (z=468).
+  9 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-4,-5,471): back to home 13.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 1040 (fuel 1140).
+  No room on board for all of it: 8 homes' valuables stay in their homes for the next haul.
+  Low on fuel: it needs 1250 fuel and has 1104; put fuel in the start's top chest. Waiting at the start (it looks every minute).

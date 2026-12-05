@@ -1,0 +1,224 @@
+6x6, LENGTH 12500, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99,mine.lavaFront=true
+the furthest home 336 (z=12096); ended at z=0, fuel 70, job active; 2588 s; moves 5187730, turns 542424, digs 930805, scans 5316
+waiting at the start: Low on fuel: it needs 24364 fuel and has 70; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+   426281  minecraft:cobblestone
+   130785  minecraft:raw_copper
+   107509  minecraft:cobbled_deepslate
+    62064  minecraft:lapis_lazuli
+    54564  minecraft:redstone
+    44245  minecraft:andesite
+    41715  minecraft:diorite
+    41662  minecraft:granite
+    41087  minecraft:coal
+    37326  minecraft:raw_iron
+    23326  minecraft:gravel
+    17479  create:zinc_ore
+    17225  create:deepslate_zinc_ore
+    11049  minecraft:raw_gold
+    10079  minecraft:tuff
+    10034  createpropulsion:deepslate_platinum_ore
+     9829  minecraft:diamond
+     9512  minecraft:dirt
+     3950  minecraft:sand
+     1238  create:asurine
+     1105  minecraft:oak_planks
+      865  create:veridium
+      816  create:crimsite
+      799  minecraft:calcite
+      742  create:limestone
+      652  minecraft:smooth_basalt
+      398  minecraft:dripstone_block
+      381  minecraft:prismarine_bricks
+      291  create:ochrum
+      235  create:scoria
+      190  createpropulsion:platinum_ore
+      133  minecraft:prismarine
+      107  minecraft:amethyst_block
+       95  minecraft:oak_fence
+       86  minecraft:rail
+       76  minecraft:clay_ball
+       69  minecraft:pointed_dripstone
+       38  minecraft:torch
+       31  minecraft:magma_block
+       25  minecraft:infested_stone
+       19  minecraft:sea_lantern
+       18  minecraft:moss_block
+       17  minecraft:emerald
+       16  minecraft:sandstone
+       15  minecraft:raw_copper_block
+       14  minecraft:dark_prismarine
+       14  minecraft:mossy_cobblestone
+       12  minecraft:wheat_seeds
+       11  minecraft:infested_deepslate
+       10  minecraft:sculk
+        9  minecraft:oak_log
+        9  minecraft:raw_iron_block
+        7  minecraft:mossy_stone_bricks
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:sculk_vein
+        6  minecraft:suspicious_gravel
+        3  minecraft:cave_vines_plant
+        2  minecraft:stone_bricks
+        1  minecraft:cave_vines
+        1  minecraft:chain
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:moss_carpet
+        1  minecraft:obsidian
+        1  minecraft:spruce_planks
+
+Burnt for fuel:
+    11185  minecraft:coal
+     3310  minecraft:coal_block
+     1644  minecraft:lava_bucket
+
+Crafted:
+    14432  minecraft:raw_copper_block
+     6853  minecraft:lapis_block
+     6034  minecraft:redstone_block
+     4120  minecraft:raw_iron_block
+     3310  minecraft:coal_block
+     1216  minecraft:raw_gold_block
+     1078  minecraft:diamond_block
+      960  minecraft:torch
+      240  minecraft:stick
+      126  minecraft:chest
+       36  minecraft:oak_planks
+        1  minecraft:emerald_block
+
+Swept out of the start's top chest:
+    17479  create:zinc_ore
+    17160  create:deepslate_zinc_ore
+    14447  minecraft:raw_copper_block
+    10034  createpropulsion:deepslate_platinum_ore
+     6853  minecraft:lapis_block
+     6034  minecraft:redstone_block
+     4129  minecraft:raw_iron_block
+     1216  minecraft:raw_gold_block
+     1192  create:asurine
+     1078  minecraft:diamond_block
+      854  create:veridium
+      822  minecraft:raw_copper
+      816  create:crimsite
+      704  create:limestone
+      381  minecraft:lapis_lazuli
+      372  minecraft:prismarine_bricks
+      285  create:ochrum
+      251  minecraft:redstone
+      232  minecraft:raw_iron
+      216  create:scoria
+      178  createpropulsion:platinum_ore
+      129  minecraft:prismarine
+      124  minecraft:diamond
+       98  minecraft:raw_gold
+       96  minecraft:amethyst_block
+       93  minecraft:oak_fence
+       80  minecraft:rail
+       25  minecraft:infested_stone
+       22  minecraft:magma_block
+       19  minecraft:sea_lantern
+       14  minecraft:dark_prismarine
+       13  minecraft:mossy_cobblestone
+       12  minecraft:wheat_seeds
+       11  minecraft:infested_deepslate
+       10  minecraft:sculk
+        8  minecraft:emerald
+        7  minecraft:mossy_stone_bricks
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:sculk_vein
+        6  minecraft:suspicious_gravel
+        3  minecraft:cave_vines_plant
+        2  minecraft:stone_bricks
+        1  minecraft:cave_vines
+        1  minecraft:chain
+        1  minecraft:emerald_block
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:moss_carpet
+        1  minecraft:obsidian
+
+In the start's chests:
+     2574  minecraft:cobblestone
+      221  minecraft:diorite
+      192  minecraft:cobbled_deepslate
+      128  minecraft:andesite
+       69  minecraft:gravel
+       64  create:deepslate_zinc_ore
+       34  minecraft:granite
+
+In the homes (187 chests):
+    32134  minecraft:cobblestone
+     4360  minecraft:andesite
+     3287  minecraft:gravel
+     3270  minecraft:diorite
+     2178  minecraft:granite
+      861  minecraft:sand
+      843  minecraft:dirt
+      515  minecraft:cobbled_deepslate
+      219  minecraft:tuff
+       99  minecraft:smooth_basalt
+       44  create:asurine
+       34  create:limestone
+       20  minecraft:dripstone_block
+       19  create:scoria
+       13  minecraft:oak_planks
+       12  createpropulsion:platinum_ore
+        6  minecraft:redstone
+        6  minecraft:torch
+        5  minecraft:raw_gold
+        5  minecraft:raw_iron
+        3  minecraft:diamond
+        3  minecraft:lapis_lazuli
+        3  minecraft:raw_copper
+        1  advancedperipherals:geo_scanner
+        1  create:veridium
+        1  minecraft:bucket
+        1  minecraft:crafting_table
+        1  minecraft:spruce_planks
+
+Aboard:
+
+Thrown away: 412806
+
+The last lines:
+  Out of blocks for the shell at (2,2,12096): back to home 336.
+  Took 192 bulk blocks from home 335.
+  Open water at z=12097..12098: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12098): back to home 336.
+  Open water at z=12099..12099: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12099): back to home 336.
+  Fuel from the homes behind (80 back to 64): 26400 (fuel 18986).
+  Open water at z=12100..12100: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12100): back to home 336.
+  Open water at z=12101..12101: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12101): back to home 336.
+  Spur for bulk blocks at z=11038 (left wall): 64 out, 181 bulk blocks.
+  Open water at z=12102..12104: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12104): back to home 336.
+  Fuel from the homes behind (64 back to 44): 27200 (fuel 18324).
+  Open water at z=12105..12105: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12105): back to home 336.
+  Open water at z=12106..12106: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12106): back to home 336.
+  Open water at z=12107..12107: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12107): back to home 336.
+  Open water at z=12108..12108: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12108): back to home 336.
+  Fuel from the homes behind (44 back to 24): 28800 (fuel 18498).
+  Open water at z=12109..12109: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12109): back to home 336.
+  Spur at z=11026 (right wall) met water 18 out: sealed, and given up (49 bulk blocks); another place.
+  Open water at z=12110..12110: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12110): back to home 336.
+  Open water at z=12111..12111: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12111): back to home 336.
+  Fuel from the homes behind (24 back to 4): 28800 (fuel 17068).
+  Spur at z=11026 (left wall) met water 44 out: sealed, and given up (123 bulk blocks); another place.
+  Open water at z=12112..12112: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12112): back to home 336.
+  Open water at z=12113..12113: rows 0 to 5, the floor, the ceiling.
+  Out of blocks for the shell at (2,2,12113): back to home 336.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  No room on board for all of it: 1 homes' valuables stay in their homes for the next haul.
+  Low on fuel: it needs 24364 fuel and has 70; put fuel in the start's top chest. Waiting at the start (it looks every minute).

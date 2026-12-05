@@ -1,0 +1,6 @@
+   No room to bring back 952 items from home 8 (z=288).
+   No room to bring back 996 items from home 9 (z=324).
+   No room to bring back 934 items from home 10 (z=360).
+   No room to bring back 552 items from home 11 (z=396).
+   ends at (0,0,0) facing 0
+bench: 6x6, home 11 (z=396), job done; delivered 1481 valuables (450 diamonds), stranded 11177; drew 25 chests, -398 coal, 38 torches; moves 107922

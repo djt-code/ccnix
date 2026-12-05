@@ -1,0 +1,167 @@
+6x6, LENGTH 4000, start fuel 1000 + 640 coal, 640 chests, 640 torches; scanner true; settings mine.shaft=99
+the furthest home 67 (z=2412); ended at z=0, fuel 2442, job active; 367 s; moves 907638, turns 115678, digs 178317, scans 807
+waiting at the start: Low on fuel: it needs 5780 fuel and has 2442; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+    81116  minecraft:cobblestone
+    28044  minecraft:raw_copper
+    19381  minecraft:cobbled_deepslate
+    12354  minecraft:lapis_lazuli
+    11276  minecraft:redstone
+     9594  minecraft:coal
+     7916  minecraft:diorite
+     7691  minecraft:andesite
+     7146  minecraft:granite
+     7079  minecraft:raw_iron
+     4218  minecraft:gravel
+     3642  create:zinc_ore
+     3060  create:deepslate_zinc_ore
+     2082  minecraft:sand
+     2077  minecraft:raw_gold
+     2068  minecraft:diamond
+     2053  createpropulsion:deepslate_platinum_ore
+     1891  minecraft:tuff
+     1667  minecraft:dirt
+      319  create:asurine
+      250  create:veridium
+      144  minecraft:calcite
+      124  minecraft:smooth_basalt
+      112  minecraft:clay_ball
+      107  create:limestone
+       66  create:ochrum
+       62  create:crimsite
+       45  createpropulsion:platinum_ore
+       18  minecraft:rail
+       16  minecraft:moss_block
+       13  minecraft:dripstone_block
+       12  minecraft:amethyst_block
+       12  minecraft:oak_fence
+        9  minecraft:torch
+        5  minecraft:oak_planks
+        4  minecraft:cave_vines_plant
+        4  minecraft:wheat_seeds
+        3  minecraft:raw_iron_block
+        2  create:scoria
+        1  minecraft:cave_vines
+        1  minecraft:mossy_cobblestone
+        1  minecraft:oak_log
+
+Burnt for fuel:
+    10151  minecraft:coal
+       97  minecraft:lava_bucket
+
+Crafted:
+
+Swept out of the start's top chest:
+    25318  minecraft:raw_copper
+    12354  minecraft:lapis_lazuli
+    11276  minecraft:redstone
+     7079  minecraft:raw_iron
+     3642  create:zinc_ore
+     3059  create:deepslate_zinc_ore
+     2077  minecraft:raw_gold
+     2068  minecraft:diamond
+     2053  createpropulsion:deepslate_platinum_ore
+      319  create:asurine
+      224  create:veridium
+       89  create:limestone
+       66  create:ochrum
+       62  create:crimsite
+       45  createpropulsion:platinum_ore
+       18  minecraft:rail
+       12  minecraft:oak_fence
+       10  minecraft:amethyst_block
+        4  minecraft:cave_vines_plant
+        4  minecraft:wheat_seeds
+        3  minecraft:raw_iron_block
+        1  minecraft:cave_vines
+
+In the start's chests:
+     1122  minecraft:cobblestone
+      783  minecraft:cobbled_deepslate
+      565  minecraft:diorite
+      198  minecraft:andesite
+      147  minecraft:gravel
+       88  minecraft:tuff
+       64  minecraft:raw_copper
+       64  minecraft:torch
+       50  minecraft:granite
+       20  minecraft:dirt
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+        1  minecraft:chest
+
+In the homes (88 chests):
+    60113  minecraft:cobblestone
+    16821  minecraft:cobbled_deepslate
+     6893  minecraft:andesite
+     6407  minecraft:granite
+     6187  minecraft:diorite
+     3786  minecraft:gravel
+     2662  minecraft:raw_copper
+     2081  minecraft:sand
+     1717  minecraft:tuff
+     1616  minecraft:dirt
+      500  minecraft:chest
+      351  minecraft:torch
+      144  minecraft:calcite
+      124  minecraft:smooth_basalt
+      112  minecraft:clay_ball
+       26  create:veridium
+       18  create:limestone
+       16  minecraft:moss_block
+       13  minecraft:dripstone_block
+        5  minecraft:oak_planks
+        2  create:scoria
+        2  minecraft:amethyst_block
+        1  create:deepslate_zinc_ore
+        1  minecraft:crafting_table
+        1  minecraft:mossy_cobblestone
+        1  minecraft:oak_log
+
+Aboard:
+
+Thrown away: 5951
+
+The last lines:
+  the map is over its cap (530085 bytes of 524288), and the 107 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 5680 (fuel 5900).
+  No room on board for all of it: 6 homes' valuables stay in their homes for the next haul.
+  Back out to home 67 (z=2412).
+  the map is over its cap (537052 bytes of 524288), and the 106 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  22 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-4,-7,2429): back to home 67.
+  the map is over its cap (525897 bytes of 524288), and the 106 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 5680 (fuel 5922).
+  No room on board for all of it: 5 homes' valuables stay in their homes for the next haul.
+  Back out to home 67 (z=2412).
+  the map is over its cap (537052 bytes of 524288), and the 106 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  23 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-3,-8,2428): back to home 67.
+  the map is over its cap (525868 bytes of 524288), and the 106 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 5600 (fuel 5864).
+  No room on board for all of it: 5 homes' valuables stay in their homes for the next haul.
+  Back out to home 67 (z=2412).
+  the map is over its cap (536883 bytes of 524288), and the 105 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  23 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-3,-8,2429): back to home 67.
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 5680 (fuel 5890).
+  No room on board for all of it: 5 homes' valuables stay in their homes for the next haul.
+  Back out to home 67 (z=2412).
+  the map is over its cap (536883 bytes of 524288), and the 105 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  24 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Low on fuel at (-2,-8,2429): back to home 67.
+  the map is over its cap (525999 bytes of 524288), and the 105 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Low on fuel: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 2240 (fuel 2478).
+  No room on board for all of it: 4 homes' valuables stay in their homes for the next haul.
+  Low on fuel: it needs 5780 fuel and has 2442; put fuel in the start's top chest. Waiting at the start (it looks every minute).
