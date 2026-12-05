@@ -383,10 +383,12 @@ end
 -- The tank holds M.FUEL_LIMIT, as the game's does (CC:T 1.120's
 -- FurnaceRefuelHandler and TurtleBrain.addFuel): an item that fits only in
 -- part burns whole and the tank is capped; with no room left nothing
--- burns, and refuel still answers true.
+-- burns, and refuel still answers true.  The limit is an advanced turtle's,
+-- 100,000, as the owner's turtles are and the bench runs them; a run sets
+-- another with `python sim/run.py --fuel-limit N` (SIM_FUEL_LIMIT).
 M.FUEL_VALUE = { ["minecraft:coal"] = 80, ["minecraft:charcoal"] = 80, ["minecraft:coal_block"] = 800,
                  ["minecraft:lava_bucket"] = 1000 }
-M.FUEL_LIMIT = 20000
+M.FUEL_LIMIT = tonumber(SIM_FUEL_LIMIT) or 100000
 function M.fuelApi(S, values)
     values = values or M.FUEL_VALUE
     return {

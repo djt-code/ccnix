@@ -3,6 +3,8 @@
     pip install lupa
     python sim/run.py                    every simulator, then a summary
     python sim/run.py farm_clone ...     just these (".lua" optional)
+    python sim/run.py --fuel-limit N ... a turtle's tank of N fuel (default
+                                         100000, an advanced turtle's)
     python sim/run.py --check            syntax-check the programs only (and
                                          that help/ and turtle/tl/index.txt are
                                          made from them, every public function of
@@ -52,6 +54,9 @@ def run_one(path):
     src = open(path, encoding="utf-8").read()
     rt = lua()
     rt.execute(CLOCK)
+    limit = os.environ.get("SIM_FUEL_LIMIT")
+    if limit:
+        rt.execute("SIM_FUEL_LIMIT = %d" % int(limit))
     runner = rt.eval("function(src, name, root) return assert(load(src, '@' .. name))(root) end")
     runner(src, os.path.basename(path), ROOT.replace("\\", "/"))
 
@@ -109,6 +114,9 @@ def check():
 
 
 def main(args):
+    if args[:1] == ["--fuel-limit"] and len(args) > 1:
+        os.environ["SIM_FUEL_LIMIT"] = str(int(args[1]))   # (the simulators' processes inherit it)
+        args = args[2:]
     if args[:1] == ["--one"]:
         run_one(args[1])
         return 0
