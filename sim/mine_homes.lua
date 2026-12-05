@@ -342,7 +342,7 @@ check("back at the start", atStart())
 --     more at the start; the stock it took from a home is put back on the
 --     way out from the start's top chest; only a tunnel with none left has
 --     it ask
-local function farHaul(emptyHomes, topUp, loot)
+local function farHaul(emptyHomes, topUp, loot, more)
     fresh(40, 200, { bigStart = true })
     FUEL, LOWEST = 300, 300
     local hauling = false
@@ -365,8 +365,9 @@ local function farHaul(emptyHomes, topUp, loot)
             for _ = 1, (loot and loot(k) or 0) do table.insert(chestAt(-1, 0, 16 * k), { name = "minecraft:diamond", count = 64 }) end
         end
     end
-    withSettings({ ["mine.haulEvery"] = 16, ["mine.wait"] = false },
-        function() run("2", "2", "264", "--spacing", "16") end)
+    local chosen = { ["mine.haulEvery"] = 16, ["mine.wait"] = false }
+    for k, v in pairs(more or {}) do chosen[k] = v end
+    withSettings(chosen, function() run("2", "2", "264", "--spacing", "16") end)
     ONPRINT = nil
     return hauling
 end
@@ -384,6 +385,14 @@ check("...the homes behind: their emptied valuables chests taken back, the stock
         and logHas("Took back 14 emptied"),
     tostring(chestAt(-1, 0, 16)) .. ", " .. tostring(chestAt(-1, 0, 240)))
 check("back at the start", atStart())
+
+-- (ADR-0035 D1) the same with mine.storeWindow 1 (a store spacing, 8 homes): home 8's stash is behind the window
+-- (16 - 8), so the walk back burns its fuel into the tank and takes its chest back too
+hauled = farHaul(never, nil, nil, { ["mine.storeWindow"] = 1 })
+check("a stash behind the window (mine.storeWindow 1): its fuel burned into the tank, its chest taken back",
+    hauled and jobState() == "done" and chestAt(-1, 0, 128) == nil and logHas("Took back 15 emptied")
+        and logHas("fuel from the homes behind the window"),
+    "chest there: " .. tostring(chestAt(-1, 0, 128) ~= nil) .. ", " .. tostring(jobState()))
 
 hauled = farHaul(function(k) return k == 16 end)
 check("its home out of fuel too: the stocks along the way take it back out",
