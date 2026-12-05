@@ -2,6 +2,10 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.75.1
+-- The SampleWorld benches: the dive kit stopped with "Not enough fuel to gather" at z=10,080 with 17,108 fuel aboard and 44,800 in the depot's chest beside it, and waited at the start a chest short; the lean kit's gathers went out at most 72 blocks to wood a shaft had seen 90 down, came back with none, and waited at the start the same way.  With the fix both finish the 12,492 strip.
+mine, out of chests and going for wood it saw, first takes the fuel for the gather from the home's chest it stands at (it used to count only what it carried, and stopped with the chest full of coal); so does `mine gather` run at a home.
+mine's gathers go out as far as the wood is (wood a shaft's scans saw 90 blocks down), not 72 steps at most.
 == 0.75.0
 -- ADR-0034, the owner's design: the traced far and lean benches of 0.74.0 both stopped at z=10,116 waiting for fuel; the wet stretch from z=7,500 had spent it on 873 trips for the shell's blocks (most to homes behind with none, while the wet stores' bulk was thrown away) and on walks of 3,000 to 9,000 blocks back for fuel.  With the depots, far reaches z=11,700 (delivering 79,298, was 68,558) and lean z=11,736 (79,711, was 69,010), for about the same fuel per valuable; the wet stretch from z=7,500 takes 18 to 27% fewer moves.  Both now stop at the start where the way out and back (23,600) is more than a tank.
 mine keeps a depot at the wet front (open water worked in its segment or the three before it): the home it works from holds the shell's bulk blocks and a leading home's fuel (nine stacks of coal's worth).

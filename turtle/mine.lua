@@ -8395,14 +8395,21 @@ function gatherAt(c)
     alongAxis("z", entry.z)
     alongAxis("x", entry.x); alongAxis("y", entry.y)
     local base, startFuel = #trail, turtle.getFuelLevel()
+    -- (the SampleWorld bench, 2026-12-04: the shafts to bedrock note wood in mineshafts 90 blocks below the tunnel;
+    -- out 3 * GATHER_RADIUS at most, the gathers stopped at y -72 with none, three in a row, and the lean run waited at
+    -- the start out of chests)  Out as far as the find is, and GATHER_FUEL to spend there on top of the way; a near
+    -- find keeps the old 3 * GATHER_RADIUS steps to get round what's in the way.
+    local reach = dist(T.pos, c)
     local function over()
         if T.freeSlots() <= ROOM then return true end
-        if startFuel ~= "unlimited" and startFuel - turtle.getFuelLevel() + (#trail - base) >= GATHER_FUEL then return true end
+        if startFuel ~= "unlimited" and startFuel - turtle.getFuelLevel() + (#trail - base) >= GATHER_FUEL + 2 * reach then
+            return true
+        end
         updateWoodNeed(false)
         return woodNeed <= 0
     end
     -- out to the find, through what's in the way (not a fluid, nor what it never digs)
-    for _ = 1, 3 * GATHER_RADIUS do
+    for _ = 1, math.max(3 * GATHER_RADIUS, reach + GATHER_RADIUS) do
         if T.at(c) or over() then break end
         local d = stepToward(c)
         local ok, data = look(d)
@@ -8439,7 +8446,12 @@ function gather(why)
         local e = finds[spots[i]]
         local c = gatherCell(e)
         if c then
-            if not fuelToGoOn(2 * math.abs(c.z - home.z) + GATHER_FUEL) then
+            -- (the dive bench, 2026-12-04: "Not enough fuel to gather" at the wet front's depot, 17,108 aboard and 44,800
+            -- in the chest beside it; it went to the start and waited there a chest short)  The home's fuel first.
+            local want = 2 * math.abs(c.z - home.z) + GATHER_FUEL
+            if home.val == "front" then T.face(home.face) end
+            if containerOn(home.val) then fuelUp(home.val, home.z + T.cfg.fuelMargin + want) end
+            if not fuelToGoOn(want) then
                 print("Not enough fuel to gather any further.")
                 break
             end
@@ -8871,8 +8883,14 @@ if doGather then
             takeKit()
             hasScanner = T.countItem(isScanner) > 0 or isScanner(T.equipped("left") or "") or isScanner(T.equipped("right") or "")
         end
-        if not fuelToGoOn(2 * (last.z - from.z) + GATHER_FUEL) then
-            print("Not enough fuel to go out and gather: put fuel in the top chest.")
+        local want = 2 * (last.z - from.z) + GATHER_FUEL
+        if from.k > 0 then       -- (from a home: its chest's fuel, as the gather's own check now takes)
+            T.face(from.face)
+            if containerOn("front") then fuelUp("front", from.z + T.cfg.fuelMargin + want) end
+        end
+        if not fuelToGoOn(want) then
+            print(from.k == 0 and "Not enough fuel to go out and gather: put fuel in the top chest."
+                or ("Not enough fuel to go out and gather: put fuel in home " .. from.k .. "'s chest or the start's top chest."))
             return
         end
         inTrip = true
