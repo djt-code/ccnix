@@ -76,7 +76,7 @@ local lastYield = os.clock()
 local function breathe()
     local t = os.clock()
     if t - lastYield > YIELD_EVERY then
-        sleep(0)
+        if os.queueEvent then os.queueEvent("tl_breathe"); os.pullEvent("tl_breathe") else sleep(0) end  -- (no tick; sleep(0) takes one)
         lastYield = os.clock()
     end
 end

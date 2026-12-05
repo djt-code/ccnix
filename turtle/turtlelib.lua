@@ -971,8 +971,16 @@ end
 
 -- What a dig with no tool on gets back from CC, and what puts one on for T.cfg.equipToDig (below, with the upgrades)
 local NO_TOOL = "No tool to dig with"
-local NOTHING_TO_DIG = "Nothing to dig here"         -- (what the game says to a dig of air)
+local NOTHING_TO_DIG = "Nothing to dig here"         -- (what the game says to a dig of air, and of a fluid)
 local equipToDig
+
+-- Blocks a turtle moves into without digging them.  A dig of one is answered NOTHING_TO_DIG here, as the game
+-- would, without the turtle command (a tick) the game takes to say so (the SampleWorld sim to z=19,728: mine's moves
+-- into water and lava sent some 240,000 such digs, 3.3 game hours).
+local FLUID = {
+    ["minecraft:water"] = true, ["minecraft:flowing_water"] = true,
+    ["minecraft:lava"] = true, ["minecraft:flowing_lava"] = true,
+}
 
 -- What a dig of these drops instead of the block itself (the common ones, with a pickaxe and no silk touch), for
 -- T.cfg.digNeedsRoom and for joining a part stack; false, nothing
@@ -1076,6 +1084,7 @@ for name, side in pairs(DIG_SIDE) do
                 .. "stow or drop something first, or set it false to let drops fall)"
         end
         if inspect and not ok and not hoeOn() then return false, NOTHING_TO_DIG end
+        if ok and type(data) == "table" and FLUID[data.name] then return false, NOTHING_TO_DIG end
         needTool()
         local putBack = ok and type(data) == "table" and data.name and joinPartStack(data.name)
         local res = table.pack(raw[name](...))
@@ -1976,12 +1985,6 @@ local DEFAULT_AVOID = { "*ladder", "*_trapdoor", "*_fence_gate", "*_sign", "lant
 for i, g in ipairs(HAZARDS) do table.insert(DEFAULT_AVOID, i, g) end
 T.DEFAULT_AVOID = DEFAULT_AVOID           -- (tl.path routes round the same by default)
 T.HAZARDS = HAZARDS
-
--- Blocks a turtle moves into without digging them
-local FLUID = {
-    ["minecraft:water"] = true, ["minecraft:flowing_water"] = true,
-    ["minecraft:lava"] = true, ["minecraft:flowing_lava"] = true,
-}
 
 T.nameTest = nameTest                     -- (tl.path reads opts.dig and opts.avoid the same way)
 

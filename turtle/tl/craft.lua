@@ -731,7 +731,7 @@ local function breathe()
     local t = os.clock()
     if t - lastYield > 0.4 then
         lastYield = t
-        sleep(0)
+        if os.queueEvent then os.queueEvent("tl_breathe"); os.pullEvent("tl_breathe") else sleep(0) end  -- (no tick; sleep(0) takes one)
     end
 end
 
