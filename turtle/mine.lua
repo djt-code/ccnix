@@ -4087,9 +4087,13 @@ end
 
 -- Running low: fewer chests than two more homes take, or torches than
 -- two segments do (none needed with --no-lights).
+-- (ADR-0035 D3; F30-far, the bench's 30,000-block run of 0.75.2: 67 stops out of chests, the wood for them often
+-- held at the home it stopped at)  Wood at hand over what the torches' sticks want (craftPlan) is made into chests
+-- whenever there are fewer than WOOD_HOMES homes' worth, not only once they're nearly gone.
 function suppliesLow()
-    local _, have = craftPlan(atHand())
+    local plan, have = craftPlan(atHand())
     return have.chests < 4 or have.torches < 2 * torchesPerSegment()
+        or (have.chests < 2 * WOOD_HOMES and plan.chests > 0)
 end
 
 -- The cell of the chest on a home's `side` ("top", "bottom" or "front").

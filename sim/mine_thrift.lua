@@ -335,3 +335,24 @@ for _, pack in ipairs({ false, true }) do
     check(T4 .. ": no chest dug with anything in it", (CHEST_SPILLED or 0) == 0, tostring(CHEST_SPILLED) .. " items spilled")
     check(T4 .. ": back at the start", atStart())
 end
+
+--------------------------------------------------------------------------
+-- T6. (ADR-0035 D3) chests made ahead: 6 chests (more than the 4 that set
+--     off a craft before), torches for many segments, a crafting table and
+--     64 planks.  The planks over what the torches' sticks want are made
+--     into chests at the start, before the first segment; before, nothing
+--     was crafted until it was down to 3 chests.
+--------------------------------------------------------------------------
+do
+    local start = stock(6, 128, 64)
+    start[#start + 1] = { name = "minecraft:crafting_table", count = 1 }
+    start[#start + 1] = { name = "minecraft:oak_planks", count = 64 }
+    setup(start)
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SPILLED, CHEST_SPILLED = 4000, 4000, 0, 0, 0
+    withSettings({}, function() run("2", "2", "16", "--spacing", "8") end)
+    check("T6: chests made ahead from the planks at the start, with 6 at hand",
+        logHas("^Crafting [1-9]%d* chests and %d+ torches at home 0") and jobState() == "done",
+        logCount("^Crafting [1-9]%d* chests") .. " crafts of chests, " .. tostring(jobState()))
+    check("T6: back at the start", atStart())
+end
