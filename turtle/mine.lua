@@ -2846,7 +2846,12 @@ function wetStore()
             end
         end
     end
-    if not placeChest(T.sideDir(home.bulk)) then return false end
+    -- (the SampleWorld sim: the cell flooded once dug, and drying it took the turtle down into it, turning to seal it;
+    -- back up facing the tunnel, the depot's fuel read 0 and the unload after found "The chests at home 475 (z=17100)
+    -- are missing.")  Facing the valuables chest again after, as it was.
+    local placed = placeChest(T.sideDir(home.bulk))
+    T.face(home.face)
+    if not placed then return false end
     if guardHomes then
         local x, y, z = chestCell(home, home.bulk)
         T.protect(HOME_AREA .. home.k .. " bulk", x, y, z, x, y, z)
