@@ -254,3 +254,36 @@ local withoutLeft = g8(false)
 check("G8: with a scanner, the room the walk couldn't see was found by a scan and dug", withLeft == 0
     and logHas("Gathered %d+ blocks of wood"), withLeft .. " planks left in it, " .. withScans .. " scans")
 check("...without one, it stays", withoutLeft == 4, withoutLeft .. " left")
+
+--------------------------------------------------------------------------
+-- G9. (the SampleWorld dive bench, 2026-12-04: "Not enough fuel to gather"
+--     at a depot with 17,108 fuel aboard and 44,800 in the chest beside
+--     it) G1's tunnel, stopped out of chests after home 1, then walked to
+--     home 1 (`mine reset --home 1`) with the tank nearly dry, no coal
+--     aboard or at the start, and the table and the coal in home 1's
+--     chest: the gather takes its fuel from that chest before its check,
+--     both by hand (`mine gather`) and out of chests (`mine --resume`)
+--------------------------------------------------------------------------
+local function g9(how)
+    setup(stock(2, 128, 16))
+    mineshaft()
+    startAt(); Mine.inv, Mine.files = {}, {}
+    FUEL, LOWEST, DRY, SPILLED = 2000, 2000, 0, 0
+    withSettings({ ["mine.wait"] = false }, function() run("3", "3", "24", "--spacing", "8") end)
+    local start = chestAt(0, 1, 0)
+    for i = #start, 1, -1 do if start[i].name == "minecraft:coal" then table.remove(start, i) end end
+    for s = 1, 16 do if Mine.inv[s] and Mine.inv[s].name == "minecraft:coal" then Mine.inv[s] = nil end end
+    table.insert(chestAt(-1, 0, 8), { name = TABLE, count = 1 })
+    FUEL = 60
+    startAt()
+    run("reset", "--home", "1")
+    local coal = count(chestAt(-1, 0, 8), "minecraft:coal")
+    withSettings({ ["mine.wait"] = false }, function() run(table.unpack(how)) end)
+    return coal, count(chestAt(-1, 0, 8), "minecraft:coal")
+end
+for _, how in ipairs({ { "gather" }, { "--resume" } }) do
+    local before, after = g9(how)
+    check("G9: `mine " .. how[1] .. "` at home 1, the tank short and the start dry: fuel from home 1's chest, and gathered",
+        not logHas("Not enough fuel") and logHas("Gathered %d+ blocks of wood") and planksLeft() <= 4 and after < before,
+        planksLeft() .. " planks left, home 1's coal " .. before .. " -> " .. after)
+end
