@@ -649,6 +649,9 @@ storeWindow = tonumber(T.setting("mine.storeWindow", 8, "Keep the bulk stores an
 bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
+-- (ADR-0035 D2)
+homeRunOn = false ~= T.setting("mine.homeRun", true, "Before each new segment, the fuel it can reach must cover bringing every standing chest's goods and the chests home to the start; short, it finds more first (false: only the way to the start counts)")
+HOME_RUN_ROOM = tonumber(T.setting("mine.homeRunRoom", 12, "Slots a load home is reckoned to fill, for the fuel to bring everything home (a guess: 16 less the scanner, the bucket, the filler and a slot to work in)")) or 12
 wellsOn = false ~= T.setting("mine.wells", true, "With a bucket: a shaft whose scans saw more lava than the tank had room for is a well, and a walk that passes it with room in the tank fills up there")
 lavaOn = false ~= T.setting("mine.lava", true, "With a bucket, from a shaft: fill the tank from the lava the shaft's scans show round it")
 spursOn = false ~= T.setting("mine.spurs", true, "Dig sideways spurs out of the tunnel for bulk blocks (short of them in open water) and, with a Geo Scanner, for fuel")
@@ -1426,7 +1429,7 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0,
-          spurs = 0, spurBulk = 0, spurFuel = 0, drained = 0 }
+          spurs = 0, spurBulk = 0, spurFuel = 0, drained = 0, homeRunShort = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -3272,6 +3275,50 @@ end
 
 -- Enough fuel to do some work and still get back to the start?  The fuel
 -- it carries counts: the tank is topped up from it on the way (T.ensureFuel).
+-- (ADR-0035 D2) The owner: "we always need to have enough coal to bring the remaining resources in chests back to the
+-- start, along with the chests themselves."  By the ledger: every standing chest's goods (its bulk stays) and the
+-- chests, in loads of HOME_RUN_ROOM slots from the furthest back, each load a walk out and back from the start (2 x
+-- its z; the chests last, from the nearest).  Returns that fuel, the loads, and the fuel it can reach for it: the
+-- tank, what it carries, the chests' fuel, and the lava wells' (a tank's worth at most).
+function homeRun()
+    local list, chests = {}, 0
+    for k = 1, lastHome do
+        local e = ledger[k]
+        if type(e) == "table" then
+            local slots = 0
+            for name, n in pairs(e) do
+                if not isBulk({ name = name }) or isSupply(name) then slots = slots + slotsOf(n) end
+            end
+            chests = chests + (hasBulkStore(k) and 2 or 1)
+            if slots > 0 then list[#list + 1] = { z = homeAt(k).z, slots = slots } end
+        end
+    end
+    table.sort(list, function(a, b) return a.z > b.z end)
+    if chests > 0 then list[#list + 1] = { z = homeAt(1).z, slots = slotsOf(chests) } end
+    local need, loads, load = 0, 0, 0
+    for _, c in ipairs(list) do
+        local s = c.slots
+        while s > 0 do
+            if load == 0 then need, loads = need + 2 * c.z, loads + 1 end
+            local take = math.min(s, HOME_RUN_ROOM - load)
+            load, s = load + take, s - take
+            if load >= HOME_RUN_ROOM then load = 0 end
+        end
+    end
+    local have = T.totalFuelAvailable()
+    for k = 1, lastHome do
+        local has = ledgerHas(k)
+        if has and not has.gone then have = have + (has.fuelWorth or 0) end
+    end
+    local limit = turtle.getFuelLimit()
+    if wellsOn and T.countItem(BUCKET) > 0 and type(limit) == "number" then
+        local lava = 0
+        for _, n in pairs(wells) do lava = lava + 1000 * n end
+        have = have + math.min(lava, limit)
+    end
+    return need, loads, have
+end
+
 function fuelToGoOn(extra)
     local need = home.z + T.cfg.fuelMargin + (extra or FUEL_WORK)
     return T.hasFuel(need) or T.totalFuelAvailable() >= need
@@ -4210,6 +4257,17 @@ function advance(tries)
     -- there: only the fuel to get there is needed
     local fuelNeed = next.z - home.z + (exists and 0 or 4 * SPACING)
     local working = home
+    -- (ADR-0035 D2) and the fuel to bring everything home: short of it, more found in the tunnel first (spurs, the
+    -- homes' stocks), then at the start; said once a home
+    if homeRunOn and not exists and home.k > 0 and turtle.getFuelLevel() ~= "unlimited" then
+        local need, loads, have = homeRun()
+        if have < need + fuelNeed then
+            stats.homeRunShort = stats.homeRunShort + 1
+            print(string.format("The fuel to bring everything home is short: %d for %d loads, %d within reach.", need,
+                loads, have))
+            fuelNeed = fuelNeed + need - have
+        end
+    end
     if not fuelToGoOn(fuelNeed) and not fuelInTunnel(fuelNeed, working) then
         if not waitSupplies or tries >= 3 then stop("Not enough fuel to build the next home and still get back.") end
         viaStart("Not enough fuel to build the next home", { fuel = fuelNeed, working = working })
@@ -9256,6 +9314,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
         stats.shrunk) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
     .. (stats.drained > 0 and string.format(" Burned %d fuel from the homes behind the window.", stats.drained) or "")
+    .. (stats.homeRunShort > 0 and string.format(" Was short of the fuel to bring everything home %d times.",
+        stats.homeRunShort) or "")
     .. (stats.overChecked > 0 and string.format(" Went up to seal the water over %d blocks of the top row as it dug them (%d needed it then).",
         stats.overChecked, stats.sealedOver) or "")
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")
