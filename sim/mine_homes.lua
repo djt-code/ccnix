@@ -394,6 +394,30 @@ check("a stash behind the window (mine.storeWindow 1): its fuel burned into the 
         and logHas("fuel from the homes behind the window"),
     "chest there: " .. tostring(chestAt(-1, 0, 128) ~= nil) .. ", " .. tostring(jobState()))
 
+-- (ADR-0035 D2) 26 stacks of diamonds put in each home's chest as it's built, no hauls (mine.haul off, mine.pack off:
+-- they stay there), 16 coal and 1,200 in the tank: bringing them home is more fuel than it can reach, so before a new segment it says so and
+-- looks for more; mine.homeRun off, it doesn't
+local function reserveRun(more)
+    fresh(40, 16, { bigStart = true })
+    FUEL, LOWEST = 1200, 1200
+    ONPRINT = function(line)
+        local k = tonumber(line:match("^Built home (%d+) at"))
+        if k then
+            local c = chestAt(-1, 0, 16 * k)
+            for s = 1, 26 do if not c[s] then c[s] = { name = "minecraft:diamond", count = 64 } end end
+        end
+    end
+    local chosen = { ["mine.haul"] = false, ["mine.pack"] = false, ["mine.wait"] = false }
+    for k, v in pairs(more or {}) do chosen[k] = v end
+    withSettings(chosen, function() run("2", "2", "160", "--spacing", "16") end)
+    ONPRINT = nil
+    return logHas("^The fuel to bring everything home is short")
+end
+local said = reserveRun()
+local saidOff = reserveRun({ ["mine.homeRun"] = false })
+check("the fuel to bring everything home short: said before the next segment (mine.homeRun off: not)",
+    said and not saidOff, tostring(said) .. ", off " .. tostring(saidOff))
+
 hauled = farHaul(function(k) return k == 16 end)
 check("its home out of fuel too: the stocks along the way take it back out",
     hauled and logHas("Fuel from the homes on the way") and not logHas("put fuel in the start's top chest")

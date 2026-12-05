@@ -649,6 +649,10 @@ storeWindow = tonumber(T.setting("mine.storeWindow", 8, "Keep the bulk stores an
 bulkHaul = true == T.setting("mine.bulkHaul", false, "Keep a bulk chest at every home, and haul bulk back to the start on the walks back, with the emptied chests")
 SHAFT_DEPTH = tonumber(T.setting("mine.shaft", 0, "With a Geo Scanner: a shaft this many blocks down from each segment (to bedrock at most), scanned on the way for the ore that's commoner deep (0: none)")) or 0
 dumpOn = false ~= T.setting("mine.dump", true, "Short of room, throw the bulk it carries away where it stands when its home would throw it away too (outside the tunnel: always), rather than go home with it")
+-- (ADR-0035 D2)
+homeRunOn = false ~= T.setting("mine.homeRun", true, "Before each new segment, the fuel it can reach must cover bringing every standing chest's goods and the chests home to the start; short, it finds more first (false: only the way to the start counts)")
+HOME_RUN_ROOM = tonumber(T.setting("mine.homeRunRoom", 12, "Slots a load home is reckoned to fill, for the fuel to bring everything home (a guess: 16 less the scanner, the bucket, the filler and a slot to work in)")) or 12
+wellsOn = false ~= T.setting("mine.wells", true, "With a bucket: a shaft whose scans saw more lava than the tank had room for is a well, and a walk that passes it with room in the tank fills up there")
 lavaOn = false ~= T.setting("mine.lava", true, "With a bucket, from a shaft: fill the tank from the lava the shaft's scans show round it")
 spursOn = false ~= T.setting("mine.spurs", true, "Dig sideways spurs out of the tunnel for bulk blocks (short of them in open water) and, with a Geo Scanner, for fuel")
 spurDeep = tonumber(T.setting("mine.spurDeep", 500, "Past this many blocks from the start, a spur for bulk blocks comes before the walk to the start")) or 500
@@ -1425,7 +1429,7 @@ stats = { veins = 0, ore = 0, sealed = 0, filled = 0, torches = 0, relit = 0, ho
           waits = 0,
           standing = 0, spawners = 0, spawnerTorches = 0, shell = 0, fill = 0, cap = 0, bulkhead = 0,
           traced = 0, bowls = 0, bowlBlocks = 0, shafts = 0, shaftDown = 0, shaftOre = 0, packed = 0,
-          spurs = 0, spurBulk = 0, spurFuel = 0, drained = 0 }
+          spurs = 0, spurBulk = 0, spurFuel = 0, drained = 0, homeRunShort = 0 }
 -- From the Geo Scanner (see there): the world direction of the tunnel's +z
 -- once lined up, this segment's blocks touching the tunnel ("rock",
 -- "ore", "fluid" or "air"), and its ore further out.
@@ -3271,6 +3275,50 @@ end
 
 -- Enough fuel to do some work and still get back to the start?  The fuel
 -- it carries counts: the tank is topped up from it on the way (T.ensureFuel).
+-- (ADR-0035 D2) The owner: "we always need to have enough coal to bring the remaining resources in chests back to the
+-- start, along with the chests themselves."  By the ledger: every standing chest's goods (its bulk stays) and the
+-- chests, in loads of HOME_RUN_ROOM slots from the furthest back, each load a walk out and back from the start (2 x
+-- its z; the chests last, from the nearest).  Returns that fuel, the loads, and the fuel it can reach for it: the
+-- tank, what it carries, the chests' fuel, and the lava wells' (a tank's worth at most).
+function homeRun()
+    local list, chests = {}, 0
+    for k = 1, lastHome do
+        local e = ledger[k]
+        if type(e) == "table" then
+            local slots = 0
+            for name, n in pairs(e) do
+                if not isBulk({ name = name }) or isSupply(name) then slots = slots + slotsOf(n) end
+            end
+            chests = chests + (hasBulkStore(k) and 2 or 1)
+            if slots > 0 then list[#list + 1] = { z = homeAt(k).z, slots = slots } end
+        end
+    end
+    table.sort(list, function(a, b) return a.z > b.z end)
+    if chests > 0 then list[#list + 1] = { z = homeAt(1).z, slots = slotsOf(chests) } end
+    local need, loads, load = 0, 0, 0
+    for _, c in ipairs(list) do
+        local s = c.slots
+        while s > 0 do
+            if load == 0 then need, loads = need + 2 * c.z, loads + 1 end
+            local take = math.min(s, HOME_RUN_ROOM - load)
+            load, s = load + take, s - take
+            if load >= HOME_RUN_ROOM then load = 0 end
+        end
+    end
+    local have = T.totalFuelAvailable()
+    for k = 1, lastHome do
+        local has = ledgerHas(k)
+        if has and not has.gone then have = have + (has.fuelWorth or 0) end
+    end
+    local limit = turtle.getFuelLimit()
+    if wellsOn and T.countItem(BUCKET) > 0 and type(limit) == "number" then
+        local lava = 0
+        for _, n in pairs(wells) do lava = lava + 1000 * n end
+        have = have + math.min(lava, limit)
+    end
+    return need, loads, have
+end
+
 function fuelToGoOn(extra)
     local need = home.z + T.cfg.fuelMargin + (extra or FUEL_WORK)
     return T.hasFuel(need) or T.totalFuelAvailable() >= need
@@ -3843,9 +3891,11 @@ function wholeStacks(side)
 end
 
 -- What a haul leaves in the last home's chest, to come back to (see leaveCarried): the torches and the fuel items,
--- the Geo Scanner and the empty bucket.
+-- and the empty bucket.  (ADR-0035 D5, the owner: the Geo Scanner rides, as the pickaxe and the chunk loader do; D7:
+-- and the bucket while there's a lava well for the walks to fill the tank at.)
 function staysHere(name)
-    return (lights and TORCHES[name]) or (T.fuel[name] and name ~= LAVA_BUCKET) or isScanner(name) or name == BUCKET
+    return (lights and TORCHES[name]) or (T.fuel[name] and name ~= LAVA_BUCKET)
+        or (name == BUCKET and not (wellsOn and next(wells)))
 end
 
 -- The slots a load to the start has, from the last home: those free now, those leaveCarried frees, less one for the
@@ -4207,6 +4257,17 @@ function advance(tries)
     -- there: only the fuel to get there is needed
     local fuelNeed = next.z - home.z + (exists and 0 or 4 * SPACING)
     local working = home
+    -- (ADR-0035 D2) and the fuel to bring everything home: short of it, more found in the tunnel first (spurs, the
+    -- homes' stocks), then at the start; said once a home
+    if homeRunOn and not exists and home.k > 0 and turtle.getFuelLevel() ~= "unlimited" then
+        local need, loads, have = homeRun()
+        if have < need + fuelNeed then
+            stats.homeRunShort = stats.homeRunShort + 1
+            print(string.format("The fuel to bring everything home is short: %d for %d loads, %d within reach.", need,
+                loads, have))
+            fuelNeed = fuelNeed + need - have
+        end
+    end
     if not fuelToGoOn(fuelNeed) and not fuelInTunnel(fuelNeed, working) then
         if not waitSupplies or tries >= 3 then stop("Not enough fuel to build the next home and still get back.") end
         viaStart("Not enough fuel to build the next home", { fuel = fuelNeed, working = working })
@@ -4798,6 +4859,16 @@ end
 -- happened to touch, 62 sources in 44 shafts, while 4 of the first 22 shafts had a lake of 41 to 338 within a scan
 -- of them and the tank at a quarter)  Is there room in the tank for a lava source, and a bucket to take it up with?
 LAVA_DRY = 6         -- lava cells gone to in a row that gave nothing, and it stops looking
+-- (ADR-0035 D7; F30-far, the bench's 30,000-block run of 0.75.2: every one of the 364 shafts that took lava left the
+-- tank at 99,000 or more of its 100,000, with lava still in its scans, while past z=12,500 the tank stood at a median
+-- 21,000 to 32,000 at the homes: the walks between drained it)  Lava wells: a shaft whose scans saw WELL_MIN or more
+-- lava cells it had no room for (wells: its z -> how many) is gone down again by a walk that passes it with
+-- WELL_ROOM free in the tank (at most half of it), and the tank filled there.
+-- (The defaults are guesses, to be measured: a visit is worth about 2 x 100 moves down and up and the lake's few
+-- dozen, against the room it fills.)
+WELL_ROOM = tonumber(T.setting("mine.wellRoom", 20000, "Room in the tank (fuel; at most half the tank) for a walk to go down a lava well it passes and fill up")) or 20000
+WELL_MIN = tonumber(T.setting("mine.wellMin", 4, "Lava cells a shaft's scans saw and it had no room for, to keep it as a well")) or 4
+wells = {}
 function lavaRoom()
     local level, limit = turtle.getFuelLevel(), turtle.getFuelLimit()
     return type(level) == "number" and type(limit) == "number" and limit - level >= 1000 and T.countItem(BUCKET) > 0
@@ -6372,6 +6443,57 @@ end
 --------------------------------------------------------------------------
 -- The shaft (mine.shaft, with a Geo Scanner): the ore that's commoner deep
 --------------------------------------------------------------------------
+-- (ADR-0035 D7, see WELL_ROOM) The lava cells `lake` picks that the scans saw and nothing has taken: the shaft at z
+-- a well if there are WELL_MIN or more, else none.
+function noteWell(z, lake)
+    if not (wellsOn and lavaOn and T.countItem(BUCKET) > 0) then return end
+    local left = 0
+    for k, t in pairs(lavaSeen) do
+        if lake(t) and not opened[k] then left = left + 1 end
+    end
+    wells[z] = left >= WELL_MIN and left or nil
+end
+
+-- Room in the tank for a well's visit: WELL_ROOM, or half the tank if that's less; and a bucket.
+function wellRoom()
+    local level, limit = turtle.getFuelLevel(), turtle.getFuelLimit()
+    if type(level) ~= "number" or type(limit) ~= "number" then return false end
+    return limit - level >= math.min(WELL_ROOM, limit / 2) and T.countItem(BUCKET) > 0
+end
+
+-- (ADR-0035 D7) On a walk: the wells with z1 < z < z2, in the order the walk passes them (`back`: down from z2), each
+-- gone down while the tank has room, scanned at the bottom, its lava taken up (fetchLava) and the top filled.  The
+-- ore that scan shows is left: the walk isn't for that.  Ends at the top of the last well it went down.
+function drawWells(z1, z2, back)
+    if not (wellsOn and lavaOn and SHAFT_DEPTH > 0 and next(wells)) then return end
+    local zs = {}
+    for z in pairs(wells) do if z > z1 and z < z2 then zs[#zs + 1] = z end end
+    table.sort(zs, function(a, b) if back then return a > b end return a < b end)
+    for _, sz in ipairs(zs) do
+        if not wellRoom() then return end
+        local bottom = shaftsDug[sz]
+        local sx = X1
+        if not bottom then wells[sz] = nil
+        else
+            tunnelTo({ x = sx, y = Y0, z = sz })
+            if not T.at({ x = sx, y = Y0, z = sz }) then return end
+            local viaBefore, kept, before = via, targets, stats.lava
+            via, targets = { x = sx, y = Y0 }, {}
+            while T.pos.y > bottom and go("down") do end
+            local R = SCAN_RADIUS
+            local function near(t) return { x = sx, y = math.max(T.pos.y, math.min(Y0 - 1, t.y)), z = sz } end
+            local function lake(t) return t.y <= Y0 - 3 and math.abs(t.x - sx) <= R and math.abs(t.z - sz) <= R end
+            if T.pos.y <= bottom and takeScan(sz - R, sz + R) then fetchLava(near, lake) end
+            noteWell(sz, lake)
+            alongAxis("y", Y0)
+            fill("down")
+            via, targets = viaBefore, kept
+            saveSpurs()
+            print(string.format("Lava well at z=%d: %d sources (fuel %s)%s.", sz, stats.lava - before,
+                tostring(turtle.getFuelLevel()), wells[sz] and string.format(", %d left", wells[sz]) or ", none left"))
+        end
+    end
+end
 -- Once a segment is dug: a shaft SHAFT_DEPTH blocks down (bedrock ends it sooner), from the far wall's bottom lane
 -- half way along the segment (clear of the homes' chests).  A scan every 2 * SCAN_RADIUS + 1 blocks on the way down,
 -- the first where the segment's own scans stop seeing, and one at the bottom; then the ore they found is fetched
@@ -6413,7 +6535,11 @@ function digShaft(z1, z2)
     alongAxis("y", Y0)
     fill("down")                                  -- (the floor whole again)
     via = viaBefore
-    if depth > 0 then shaftsDug[sz] = bottom; saveSpurs() end    -- (ADR-0033: no fuel spur's scan where its scans saw)
+    if depth > 0 then
+        shaftsDug[sz] = bottom
+        noteWell(sz, lake)
+        saveSpurs()
+    end    -- (ADR-0033: no fuel spur's scan where its scans saw)
     stats.shafts, stats.shaftDown = stats.shafts + 1, stats.shaftDown + depth
     stats.shaftOre = stats.shaftOre + stats.ore - ore0
     print(string.format("Shaft at z=%d: %d blocks down, %d ore blocks.", sz, depth, stats.ore - ore0))
@@ -6474,11 +6600,12 @@ function saveSpurs()
     for _, id in ipairs(tables.sortedKeys(spurBad)) do lines[#lines + 1] = "bad " .. id end
     for _, k in ipairs(tables.sortedKeys(wetSeg)) do lines[#lines + 1] = "wet " .. k end
     for _, z in ipairs(tables.sortedKeys(shaftsDug)) do lines[#lines + 1] = "shaft " .. z .. " " .. shaftsDug[z] end
+    for _, z in ipairs(tables.sortedKeys(wells)) do lines[#lines + 1] = "well " .. z .. " " .. wells[z] end
     if #lines == 0 then clearSpurs() else fileio.write(SPURS_FILE, table.concat(lines, "\n") .. "\n") end
 end
 
 function loadSpurs()
-    spurs, spurBad, wetSeg, shaftsDug = {}, {}, {}, {}
+    spurs, spurBad, wetSeg, shaftsDug, wells = {}, {}, {}, {}, {}
     local saved = fileio.read(SPURS_FILE)
     for _, line in ipairs(saved and text.lines(saved) or {}) do
         local w = text.words(line)
@@ -6490,12 +6617,14 @@ function loadSpurs()
             wetSeg[tonumber(w[2])] = true
         elseif w[1] == "shaft" and scan.isInteger(w[2] or "") and scan.isInteger(w[3] or "") then
             shaftsDug[tonumber(w[2])] = tonumber(w[3])
+        elseif w[1] == "well" and scan.isInteger(w[2] or "") and scan.isUnsigned(w[3] or "") then
+            wells[tonumber(w[2])] = tonumber(w[3])
         end
     end
 end
 
 function clearSpurs()
-    spurs, spurBad, wetSeg, shaftsDug = {}, {}, {}, {}
+    spurs, spurBad, wetSeg, shaftsDug, wells = {}, {}, {}, {}, {}
     if fs.exists(SPURS_FILE) then fs.delete(SPURS_FILE) end
 end
 
@@ -7443,6 +7572,7 @@ function walkBackCollecting(keep, whole)
             noteChest(home)
         end
     end
+    drawWells(homeAt(home.k).z, T.pos.z + 1, true)   -- (ADR-0035 D7: the wells past its home first)
     for k = home.k, 1, -1 do
         local h = homeAt(k)
         alongAxis("x", 0); alongAxis("y", 0)
@@ -7492,6 +7622,7 @@ function walkBackCollecting(keep, whole)
             end
         end
         if bulkHaul and k ~= working then haulBulkFrom(h) end
+        drawWells(homeAt(k - 1).z, h.z, true)        -- (ADR-0035 D7)
     end
     wetFrom = from
     if took > 0 then
@@ -7768,6 +7899,7 @@ function refillStocks(upTo, filler, fuelNeed)
     local front = not bulkHaul and wetFront(upTo)
     for k = 1, upTo - 1 do
         local h = homeAt(k)
+        drawWells(homeAt(k - 1).z, h.z)            -- (ADR-0035 D7)
         local tookFuel = fuelOnTheWay(k, fuelNeed)
         -- (filler: bulk blocks wanted for a shell) from each bulk chest it passes, till it has them
         if filler and hasBulkStore(k) and T.countItem(isFiller) < filler then
@@ -7812,6 +7944,7 @@ function refillStocks(upTo, filler, fuelNeed)
             if have < stock then short = short + 1 else borrowed[k] = nil end
         end
     end
+    if upTo > 0 then drawWells(homeAt(math.max(0, upTo - 1)).z, homeAt(upTo).z) end
     if short > 0 then
         print(string.format("%d homes are short of their fuel stock (%d each, %d a stash): none left to put back.", short,
             FUEL_STOCK, STASH_FUEL))
@@ -9181,6 +9314,8 @@ final = string.format("%s: %d homes built, %d veins (%d ore blocks), %d fluid bl
         stats.shrunk) or "")
     .. (stats.takenBack > 0 and string.format(" Took back %d emptied valuables chests.", stats.takenBack) or "")
     .. (stats.drained > 0 and string.format(" Burned %d fuel from the homes behind the window.", stats.drained) or "")
+    .. (stats.homeRunShort > 0 and string.format(" Was short of the fuel to bring everything home %d times.",
+        stats.homeRunShort) or "")
     .. (stats.overChecked > 0 and string.format(" Went up to seal the water over %d blocks of the top row as it dug them (%d needed it then).",
         stats.overChecked, stats.sealedOver) or "")
     .. (stats.bulkBack > 0 and string.format(" Hauled bulk back and took back %d emptied bulk chests.", stats.bulkBack) or "")

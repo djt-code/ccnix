@@ -2171,3 +2171,36 @@ do
         and flowing.top and flowing.inTunnel == 0 and flowing.done, flowing.burned .. " burned, fuel " .. flowing.fuel
         .. ", " .. flowing.inTunnel .. " in the tunnel, " .. flowing.hot .. " lava cells open to the shaft")
 end
+
+-- (ADR-0035 D7) A lava well: a lake of 60 sources by the shaft, the tank nearly full (95,000 of 100,000) when the
+-- shaft is dug, so it takes a few and leaves the rest it saw.  Home 1 built, a haul (mine.haulEvery 1), the tank
+-- drained (as by a long walk) as it sets off back to the start: the walk goes down the shaft again, fills the tank
+-- from the lake, and fills the shaft's top again.  mine.wells off: it walks past.
+do
+    local function wellRun(wellsOn)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 },
+                { name = "minecraft:bucket", count = 1 } })
+        for x = 4, 7 do for y = -42, -40 do for z = 2, 6 do set(x, y, z, { name = "minecraft:lava", level = 0 }) end end end
+        startAt(); Mine.inv, Mine.files = {}, {}
+        local limit = turtle.getFuelLimit()
+        FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
+        local drained, back = false, nil
+        ONPRINT = function(line)
+            if not drained and line:find("^Walking back to the start") then drained, FUEL = true, 3000 end
+            if drained and not back and line:find("^Back out to home") then back = FUEL end
+        end
+        withSettings({ ["mine.shaft"] = 50, ["mine.wells"] = wellsOn, ["mine.haulEvery"] = 1 },
+            function() runMine("3", "3", "16", "--spacing", "8") end)
+        ONPRINT = nil
+        return { back = back or 0, dry = DRY, drained = drained, done = jobState() == "done" and atStart(),
+                 top = solid(get(2, -1, 4)) }
+    end
+    local on = wellRun(nil)
+    check("(mine.wells, the default) the walk back, its tank drained, filled it again at the shaft's lake",
+        on.drained and logHas("^Lava well at z=4: %d+ sources") and on.back >= 40000 and on.done,
+        "fuel " .. on.back .. " back at the start")
+    check("...the shaft's top filled again, never a move on an empty tank", on.top and on.dry == 0, "tried " .. on.dry)
+    local off = wellRun(false)
+    check("(mine.wells off) the walk back passes it", off.drained and not logHas("^Lava well") and off.back < 5000
+        and off.done, "fuel " .. off.back .. " back at the start")
+end

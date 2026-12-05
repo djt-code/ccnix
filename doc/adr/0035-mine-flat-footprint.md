@@ -172,23 +172,24 @@ fill up from an underground lava lake afterwards is less expensive)." The F30-fa
 
 The run took nearly all the lava it saw. It saw only what a scan from the tunnel or a shaft reaches (8 blocks), and
 lava is taken only from the shafts. Lakes of a million fuel stood 25 to 72 blocks off the tunnel at z=11,000,
-13,000 and 15,000, and 314,000 fuel lay 9 to 24 off it at z=18,500. So:
+13,000 and 15,000, and 314,000 fuel lay 9 to 24 off it at z=18,500.
 
-1. **Leads.** Every scan's lava (tunnel, shaft, spur) is kept as a lead in the spur ledger (`mine.spurs`), not only
-   a shaft's. A source near a scan's edge, or flowing lava (it flows from a source), points to more lava further
-   out, in that direction. Leads stay in the ledger after the scan that made them.
-2. **Wider looks, measured.** Where the scanner's config allows a radius over 8 (Advanced Peripherals charges fuel
-   for it), a wide scan now and then (every so many segments, and at a lead) is tried on the bench against its
-   cost. The cost per radius is the server's config (to check), and T.cfg.scanFuel prices it already.
-3. **Lava spurs.** With a bucket and room in the tank (`lavaRoom`, a lead's worth or more), a spur to a lead: a 1x1
-   way dug toward it, sealing water as spurs do. A scan every 8 blocks updates the lead. At the lake, it takes up
-   the sources beside it, steps into the cells it emptied (no move into lava itself) and goes on, as fetchLava does
-   from a shaft today. It turns back when the tank is full, the lake is empty, or LAVA_DRY cells in a row gave
-   nothing. The pay rule is the owner's: a spur's moves are worth it when it fills up at the end of it, so a lead
-   goes when the lava it expects (the sources seen, or a learned average per lead) is 3 times the spur's moves or
-   more.
-4. **The tank as the store.** Lava can't be carried (a bucket at a time), so a lake fills the tank, and what's left
-   stays a lead. Known lakes near the tunnel count as reachable fuel for D2's reserve and D6a's way home.
+**Measured (2026-12-05), before building it.** Where that lava is (`lavawhere.py`, the 30k strips): of the tall
+strip's 217,000 sources, 196,000 lie more than 72 blocks *below* the tunnel, at world y of about -30 to -60, the
+deep lava the shafts go down to (87 to 99 blocks, all along the run); about 2,700 lie 9 to 72 to the side. And the
+shafts weren't short of it: every one of the 364 shaft fills in F30-far left the tank at 99,000 or more of 100,000,
+lava still in its scans. The tank is the cap, not the lava. Past z=12,500 it stood at a median 21,000 to 32,000 at
+the homes: the long walks between the shafts drained it. So the honing that pays is on the walks:
+
+1. **Lava wells** (built, `mine.wells`): a shaft whose scans saw `mine.wellMin` (4) or more lava cells it had no
+   room for is kept as a well in the spur ledger. A walk (back to the start, or out) that passes a well with
+   `mine.wellRoom` (20,000, at most half the tank) free in the tank goes down it, scans at the bottom, fills the tank
+   (fetchLava, as the shaft did) and fills the shaft's top again. With a well to draw, the bucket rides on the walks
+   (D5: the scanner always does).
+2. **Known lakes as fuel** for D2's reserve and D6a's way home: the wells.
+3. **Leads and spurs to the side** (every scan's lava kept as a lead, a 1x1 spur to it when the lava it expects is 3
+   times the spur's moves): only if a run with wells still runs short. Wider scans (Advanced Peripherals charges fuel
+   over radius 8) are measured then.
 
 ## Consequences
 
@@ -203,11 +204,12 @@ Each a pull request with its sim scenario first (failing on the code before it),
 after the ones that change reach, and the report's charts redrawn from them:
 
 1. [x] Phase 1: no digs at fluids, tick-free yields (#584, 0.75.3).
-2. [ ] D1: stores behind the window taken in on every walk that passes them (fuel burned to the limit, packed, carried
+2. [x] D1: stores behind the window taken in on every walk that passes them (fuel burned to the limit, packed, carried
    forward with the wood; bulk thrown; the chest carried).
-3. [ ] D3: chests crafted ahead (under WOOD_HOMES homes' worth, with wood at hand).
+3. [x] D3: chests crafted ahead (under WOOD_HOMES homes' worth, with wood at hand).
 4. [ ] D2: the reserve for the way home, checked at each home, and said when it's short.
-5. [ ] D7: lava leads from every scan, lava spurs to them; wide scans measured.
+5. [x] D7: lava wells drawn on the walks (the measurements showed the tank, not the lava, is the cap); leads and side
+   spurs only if a run still runs short.
 6. [ ] D5: only the pickaxe, scanner and chunk loader aboard; the packing kit benched against the inventory-full trips.
 7. [ ] D4: wood spurs down, then up to the surface trees, if a run is still short of wood after D1 and D3.
 8. [ ] D6a, if the owner accepts it: the end decided, the final haul home.
