@@ -56,10 +56,11 @@ end
 --     bulk aboard, and at home 7 the depot gets it and the fuel carried
 --     out from the start's top chest.
 --------------------------------------------------------------------------
-do
+local function d1(extra)
     setup(stock(40, 1280))
     lake(-3, 5, -3, 5, 40, 46)
     lake(-3, 5, -3, 5, 196, 206)
+    if extra then extra() end
     startAt(); Mine.inv, Mine.files = {}, {}
     FUEL, LOWEST, DRY = 20000, 20000, 0
     WATERY = true
@@ -71,6 +72,10 @@ do
         local f, b = l:match("^The depot at home 7 %(the wet front%): (%d+) fuel, (%d+) bulk blocks")
         if f then fuel, bulk = math.max(fuel, tonumber(f)), math.max(bulk, tonumber(b)) end
     end
+    return fuel, bulk
+end
+do
+    local fuel, bulk = d1()
     check("D1: the walk out took back a wet store the work had left behind with its bulk aboard, for the depot",
         logHas("^Took back the wet store at home %d+: [1-9]%d* bulk blocks aboard, on to the depot at home 7"))
     check("D1: ...the depot at home 7 (the wet front) holds more than a home's fuel stock, carried out from the start",
@@ -80,4 +85,20 @@ do
         and leftIn(0, 2, 0, 2, 1, 256) == 0 and wetIn(0, 2, 0, 2, 1, 256) == 0,
         tostring(jobState()) .. ", " .. leftIn(0, 2, 0, 2, 1, 256) .. " left, " .. wetIn(0, 2, 0, 2, 1, 256) .. " water")
     check("D1: ...never waited at the start", (SLEPT or 0) == 0, tostring(SLEPT) .. " s")
+end
+
+--------------------------------------------------------------------------
+-- D2. (the SampleWorld 30k sim: "The depot at home 475 (the wet front): 0
+--     fuel", then "Stopping: The chests at home 475 (z=17100) are
+--     missing." with them there) D1 with a water source under home 7's
+--     valuables chest: the depot's bulk chest, put in on the walk out,
+--     floods its cell once dug, and the turtle goes down into it to seal
+--     it, turning; it faces the valuables chest again after
+--------------------------------------------------------------------------
+do
+    local fuel = d1(function() set(-1, -1, 224, { name = "minecraft:water", level = 0 }) end)
+    check("D2: the depot's flooded cell sealed: its fuel read from the valuables chest, and no chests \"missing\"",
+        logHas("^Wet ground: a bulk chest at home 7,") and fuel > 8 * 80 and not logHas("are missing"),
+        fuel .. " fuel")
+    check("D2: ...the tunnel finished, back at the start", jobState() == "done" and atStart(), tostring(jobState()))
 end

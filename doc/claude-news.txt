@@ -2,6 +2,9 @@ claude-news: what changed for claude (the model driving a turtle), by version, n
 
 When a turtle's ccnix is updated, claude tells the model, with its first goal, the lines under each version since the one it last ran with (kept in /claude/.version).  Each version has a "== 0.51.0" heading; the short lines under it are written to the model, in its terms.  Lines starting "--" are notes for people, not shown to it.
 
+== 0.75.2
+-- The SampleWorld 30k sim, combined kit: on the walk out to the wet front, the depot's new bulk chest flooded its cell; drying it left the turtle facing the tunnel, so the depot said "0 fuel" and the run stopped with "The chests at home 475 (z=17100) are missing." while they stood there.
+mine, putting a bulk chest in under a home on wet ground, faces the home's valuables chest again after sealing water in its cell (it went on facing the tunnel, read the depot's fuel as 0, and could stop with the home's chests "missing").
 == 0.75.1
 -- The SampleWorld benches: the dive kit stopped with "Not enough fuel to gather" at z=10,080 with 17,108 fuel aboard and 44,800 in the depot's chest beside it, and waited at the start a chest short; the lean kit's gathers went out at most 72 blocks to wood a shaft had seen 90 down, came back with none, and waited at the start the same way.  With the fix both finish the 12,492 strip.
 mine, out of chests and going for wood it saw, first takes the fuel for the gather from the home's chest it stands at (it used to count only what it carried, and stopped with the chest full of coal); so does `mine gather` run at a home.
