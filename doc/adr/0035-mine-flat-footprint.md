@@ -1,7 +1,8 @@
 # ADR-0035: mine keeps a footprint that doesn't grow with the tunnel
 
-**Status:** Proposed (2026-12-05). The goal is the owner's: "keep the spend graphs as flat as possible, and reduce
-the diminishing returns towards the ends of the runs ... an infinite miner that doesn't need too much to start".
+**Status:** Accepted (2026-12-05): D1 as the owner refined it, D2, D3, D4 with surface trees allowed, D5, and D7
+(lava, the owner's); D6 stays open, with a proposal for the end state (D6a). The goal is the owner's: "keep the spend
+graphs as flat as possible, and reduce the diminishing returns towards the ends of the runs ... an infinite miner that doesn't need too much to start".
 **Date:** 2026-12-05
 **Deciders:** Dan Theisen
 
@@ -52,19 +53,28 @@ default, never on main) is dropped from the bench's kit.
   command.
 - The tl modules' breathe yields with a queued event, not `sleep(0)`.
 
-### D1: stores and stashes only near the work (recommended)
+### D1: stores and stashes only near the work (accepted)
 
 The bulk chests and fuel stashes are kept only within a window behind the working home: `mine.storeWindow` store
-spacings (default 8, about 1,150 blocks). Further back, a walk that passes one takes it back as a wet store is taken
-(ADR-0029): the bulk thrown behind the home but a stack, the fuel aboard (forward on the way out, to the start's
-chest on the way back), the chest dug and its floor filled, and the chest goes on with the supplies. Standing chests
-are then about 16 plus the homes of the window, whatever the tunnel's length, and the chest wall is gone. Wood is
-then wanted for torches' sticks and a few new chests, not for the length of the tunnel.
+spacings (default 8, about 1,150 blocks). The window is what keeps a walk for supplies short: what's behind it is
+too far back to be worth a walk from the working home.
 
-Alternative: shrink the stores (a stash in a single chest's worth of a home's valuables chest, no bulk chest at all
-behind the wet front). Fewer chests per 144 blocks, but still a straight line.
+The owner: "always drain, consume up to the limit, pack, (and move forward) fuel and wood stashes that are further
+back in the tunnel than are useful to the algorithm". So a walk that passes a store behind the window always takes
+it in, every time:
 
-### D2: fuel for the way home (the owner's rule)
+- **fuel:** burned into the tank up to its limit, the rest packed (coal into coal blocks) and carried forward to the
+  nearest stash in the window (on a walk back to the start, into the start's chest);
+- **wood:** carried forward the same way, to the window's nearest stash, for D3's chests;
+- **bulk:** thrown behind the home but a stack (it's filler for water sealed long ago);
+- **the chest:** dug, its floor filled, and carried on with the supplies.
+
+Standing chests are then about 16 plus the homes of the window, whatever the tunnel's length, and the chest wall is
+gone. Wood is then wanted for torches' sticks and a few new chests, not for the tunnel's length.
+
+(Rejected: shrinking the stores, fewer chests per 144 blocks but still a straight line.)
+
+### D2: fuel for the way home (the owner's rule; accepted)
 
 "We always need to have enough coal to bring the remaining resources in chests back to the start, along with the
 chests themselves." Before it goes on from a home, the fuel it can reach (its tank, what it carries, its working
@@ -73,23 +83,26 @@ to the start: the walks a haul would take, from how many loads stand where. Shor
 fuel ahead of hauls: spurs, lava, the homes), and says so. The trend of "Do coal and lava pay for it?" can then go
 down without ending the run.
 
-### D3: chests made before they're needed
+### D3: chests made before they're needed (accepted)
 
 The working home crafts chests whenever it holds wood and its chests on hand are under WOOD_HOMES (8) homes' worth,
 not only when it runs out. The 67 out-of-chests stops of the run each began with chests it could have made earlier
 from wood it held.
 
-### D4: wood spurs (after D1, measured)
+### D4: wood spurs (after D1, measured; accepted, surface trees allowed)
 
 With D1 the need for wood is small and steady. If a run still runs short, a spur for wood: while wood is wanted and
-the scans see none, a spur down from the floor to the mineshafts' depths, scanning there (the scanner can't see
-the trees, and a spur up to them would open the ground's surface, which ADR-0033 keeps whole). A spur up to the
-trees is the owner's call.
+the scans see none, first a spur down from the floor to the mineshafts' depths, scanning there. The owner: "take
+surface trees far out if needed": failing that, a spur up to the surface, to the trees (90% of the wood near the
+F30-far stop was trees 24 to 63 blocks above the floor), far out from the tunnel if that's where they are. It goes up
+a 1x1 shaft and stops a block under the ground's surface. From there it scans for logs, and fells a tree from
+below or from beside the trunk. It then closes the hole it made in the surface with the block it dug, so ADR-0033's
+whole surface is broken only where the trees are fetched, and only when it needs them.
 
 The owner, on the stashes: "if the fuel items cannot be used then they are useless." A stash is worth its chest only
 while a walk can refuel from it; 700,000 fuel stood in stashes the work had left thousands of blocks behind.
 
-### D5: what rides aboard (the owner's)
+### D5: what rides aboard (the owner's; the packing kit accepted for the bench)
 
 The owner: the tools don't need to travel with the turtle when it keeps track of where they are; only what it can't
 work without rides aboard: the pickaxe, the Geo Scanner (when it has one) and the chunk loader. Every other slot is
@@ -111,9 +124,90 @@ the last limit to a flat spend. The ways out are the owner's to choose:
 - a mod's linked storage (an ender-chest kind a turtle can drop into), if the pack has one: no walks at all;
 - or accept it: `mine.haulFar` as it is, with D2's reserve.
 
+The owner keeps it open: a moving start is interesting, but its logistics are serious. If the one start is kept,
+"we need to find a final end state, and then plan to haul EVERYTHING (with fuel budget, or fetching more fuel along
+the way) back to the original start." The proposal for that:
+
+**D6a (proposed): the end state, and everything home.**
+
+1. **The end is decided, not hit.** The run ends at the first of these:
+   - the length asked (`mine <length>`);
+   - the strip's or world's end;
+   - the owner's stop (a `mine stop` file or command, read at each home);
+   - the reserve's end: D2 holds at every home, and the run measures, segment by segment, the fuel gained against
+     the reserve's growth. When the trend says the next `mine.endLook` segments (default 4) can't keep the reserve
+     from the fuel reachable (the tank, the window's stashes, the lava leads of D7), it ends there.
+
+   It never ends on a missing chest or torch: D1 and D3 keep them made ahead.
+2. **The final haul: everything home.** From the last home, it works back toward the start once:
+   - **pack first:** at each home, everything packs into storage blocks where a recipe exists (coal, iron, gold,
+     redstone, lapis, diamond, emerald, the raw ores' blocks: up to 9 times fewer slots), with D5's kit;
+   - **the window swept toward the start:** each chest's goods are taken in (fuel into the tank up to its limit,
+     the rest packed). The chest is dug, its floor filled, and the chests carried (64 to a slot). Everything is
+     gathered into full loads at the window's back end (a walk of about the window's length a load);
+   - **then the loads walk to the start,** full each time, about 2 x z a load (the last one doesn't come back).
+     With D1 there's little left to carry: at F30-far's stop that's about ten packed loads at z=19,728, 0.4 million
+     fuel against the 11 million the run took from the ground. That is D2's reserve, kept from home to home;
+   - **short of fuel on the way** (a measurement was off), it burns the coal in its load first (the valuables'
+     coal is fuel), then fills from the lava leads it knows near the tunnel (D7) before going on;
+   - **bulk filler** stays (the bulk chests' cobblestone is thrown behind the homes, as D1 does), so it's only
+     resources and chests that come home. Whether bulk comes home too is the owner's call (recommended: no);
+   - **the turtle's own:** the chunk loader comes home with it, the torches stay (the tunnel is a road), and the
+     homes' chests come home.
+3. **At the start:** the start's chest (the player's) may not hold it all. The turtle places the chests it carried
+   home as a store beside it, fills them, and says what's where. It ends with a report: what it delivered, the fuel
+   left, the reach, and the reason it ended.
+
+### D7: lava from further out (the owner's; accepted)
+
+The owner: "there's lots of lava sources outside much of the tunnel. try to hone in on them (movement when you can
+fill up from an underground lava lake afterwards is less expensive)." The F30-far numbers (`coallava.py`, in fuel,
+1000 a source, flowing lava none) agree:
+
+| lava sources, by distance outside the tunnel | left in the ground | taken |
+|---|---|---|
+| within 8 (the scanner's radius) | 0.59 million | 5.61 million in all |
+| 9 to 24 | 2.5 million | |
+| 25 to 72 | 23 million | |
+
+The run took nearly all the lava it saw. It saw only what a scan from the tunnel or a shaft reaches (8 blocks), and
+lava is taken only from the shafts. Lakes of a million fuel stood 25 to 72 blocks off the tunnel at z=11,000,
+13,000 and 15,000, and 314,000 fuel lay 9 to 24 off it at z=18,500. So:
+
+1. **Leads.** Every scan's lava (tunnel, shaft, spur) is kept as a lead in the spur ledger (`mine.spurs`), not only
+   a shaft's. A source near a scan's edge, or flowing lava (it flows from a source), points to more lava further
+   out, in that direction. Leads stay in the ledger after the scan that made them.
+2. **Wider looks, measured.** Where the scanner's config allows a radius over 8 (Advanced Peripherals charges fuel
+   for it), a wide scan now and then (every so many segments, and at a lead) is tried on the bench against its
+   cost. The cost per radius is the server's config (to check), and T.cfg.scanFuel prices it already.
+3. **Lava spurs.** With a bucket and room in the tank (`lavaRoom`, a lead's worth or more), a spur to a lead: a 1x1
+   way dug toward it, sealing water as spurs do. A scan every 8 blocks updates the lead. At the lake, it takes up
+   the sources beside it, steps into the cells it emptied (no move into lava itself) and goes on, as fetchLava does
+   from a shaft today. It turns back when the tank is full, the lake is empty, or LAVA_DRY cells in a row gave
+   nothing. The pay rule is the owner's: a spur's moves are worth it when it fills up at the end of it, so a lead
+   goes when the lava it expects (the sources seen, or a learned average per lead) is 3 times the spur's moves or
+   more.
+4. **The tank as the store.** Lava can't be carried (a bucket at a time), so a lake fills the tank, and what's left
+   stays a lead. Known lakes near the tunnel count as reachable fuel for D2's reserve and D6a's way home.
+
 ## Consequences
 
 - The bench's reach no longer follows the chest count; the next stop shows the next wall. A 30k strip may then be
   too short: a fresh world (a new 30,000-block stretch) is planned for testing.
 - D1 takes chests back on walks that already happen; it adds moves only where a store is out of the walk's way.
 - The water mechanics in the sim are the least proven part of it; none of this decision depends on them.
+
+## Order of work
+
+Each a pull request with its sim scenario first (failing on the code before it), the bench's 30k far and lean runs
+after the ones that change reach, and the report's charts redrawn from them:
+
+1. [x] Phase 1: no digs at fluids, tick-free yields (#584, 0.75.3).
+2. [ ] D1: stores behind the window taken in on every walk that passes them (fuel burned to the limit, packed, carried
+   forward with the wood; bulk thrown; the chest carried).
+3. [ ] D3: chests crafted ahead (under WOOD_HOMES homes' worth, with wood at hand).
+4. [ ] D2: the reserve for the way home, checked at each home, and said when it's short.
+5. [ ] D7: lava leads from every scan, lava spurs to them; wide scans measured.
+6. [ ] D5: only the pickaxe, scanner and chunk loader aboard; the packing kit benched against the inventory-full trips.
+7. [ ] D4: wood spurs down, then up to the surface trees, if a run is still short of wood after D1 and D3.
+8. [ ] D6a, if the owner accepts it: the end decided, the final haul home.
