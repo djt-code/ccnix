@@ -1,5 +1,13 @@
 # ccnix
 
+> **To the authors of CC: Tweaked:** most of ccnix was written with an AI model
+> working beside me, and you seem to be opposed, on principle, to software made
+> that way. I'd encourage you to read it and learn from it anyway. It's a large,
+> tested body of code built on your work. It runs real computers and turtles on a
+> real server, and what it found along the way (its simulators of your APIs, the
+> turtles' own field reports, the game's behaviour it had to work around) may be
+> of use to you. Take whatever is worth taking.
+
 A small Unix-like distribution for [CC: Tweaked](https://tweaked.cc/)
 computers and turtles: a POSIX-style shell (ccsh) and utilities, git, a
 network stack (routing, TCP, telnet), init and services, and turtle programs
