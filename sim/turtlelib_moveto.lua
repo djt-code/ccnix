@@ -27,6 +27,7 @@ local function fluid(name, state) return { name = name, fluid = true, state = st
 local ENTITY = { entity = true }            -- a mob: nothing to inspect, but it can't be moved into
 S.get = get
 local DIGS = 0
+local FLUID_DIGS = 0           -- digs the game was sent at water or lava (it refuses each, a tick)
 
 local function inspectAt(x, y, z)
     local b = get(x, y, z)
@@ -39,6 +40,7 @@ turtle = M.merge(
     M.lookingApi(S, inspectAt, function(b) return b ~= nil and not b.fluid end),
     M.actingApi(S, "dig", function(x, y, z)
         local b = get(x, y, z)
+        if b and b.fluid then FLUID_DIGS = FLUID_DIGS + 1 end
         if not b or b.fluid then return false, "Nothing to dig here" end
         if b.name == "minecraft:bedrock" then return false, "Unbreakable block detected" end
         DIGS = DIGS + 1
@@ -428,3 +430,18 @@ ok, why = T.moveTo(3, 0, 0, { order = "x", digOnly = { "2,0" } })
 check("...a cell that isn't one: false and why", ok == false and why:find("opts.digOnly: a cell is", 1, true), tostring(why))
 check("T.cellSet: a list, a set and one cell", T.cellSet({ "1,2,3", { 4, 5, 6 } })["4,5,6"] and T.cellSet({ ["1,2,3"] = true })["1,2,3"]
     and T.cellSet({ x = 1, y = 2, z = 3 })["1,2,3"] and T.cellSet("1,2,3") == nil)
+--------------------------------------------------------------------------
+-- A dig of a fluid: refused without the turtle command (a tick in the game)
+--------------------------------------------------------------------------
+freshT()
+T.diggable = { "minecraft:water", "minecraft:lava" }
+set(1, 0, 0, fluid("minecraft:water", { level = 0 })); set(2, 0, 0, fluid("minecraft:water", { level = 8 }))
+home(0, 0, 0, 1)
+ok = T.forward() and T.forward() and T.forward()
+check("moving through water T.diggable lists (a source, then flowing): there, with no dig sent at it", ok == true and at() == "(3,0,0)" and FLUID_DIGS == 0,
+    at() .. " " .. FLUID_DIGS)
+home(0, 0, 0, 1)
+local dug, digWhy = turtle.dig()
+check("...and turtle.dig at water: false, \"Nothing to dig here\", with none sent", dug == false and digWhy == "Nothing to dig here" and FLUID_DIGS == 0,
+    tostring(digWhy) .. " " .. FLUID_DIGS)
+T.diggable = {}
