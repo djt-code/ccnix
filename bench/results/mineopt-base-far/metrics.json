@@ -1,0 +1,82 @@
+{
+  "coal_dug": 6589,
+  "counts": {
+    "gathers": 4,
+    "hauls": 0,
+    "lowFuel": 32,
+    "noRoom": 0,
+    "walksBack": 103
+  },
+  "crafted_chests": 18,
+  "crafted_torches": 24,
+  "delivered": {
+    "diamond": 1408,
+    "emerald": 0,
+    "lapis": 8196,
+    "platinum": 1406,
+    "raw_copper": 19671,
+    "raw_gold": 1217,
+    "raw_iron": 4769,
+    "redstone": 7220,
+    "valuables": 48423,
+    "zinc": 4494
+  },
+  "delivered_per_1000_moves": 81.1,
+  "digs": 117601,
+  "dug": {
+    "diamond": 1408,
+    "emerald": 0,
+    "lapis": 8196,
+    "platinum": 1406,
+    "raw_copper": 19671,
+    "raw_gold": 1217,
+    "raw_iron": 4769,
+    "redstone": 7220,
+    "valuables": 48424,
+    "zinc": 4494
+  },
+  "finished": false,
+  "fuel_spent": 534944,
+  "home_chests": 51,
+  "homes": 44,
+  "job": "active",
+  "kit": {
+    "chests": 64,
+    "coal": 128,
+    "fuel": 1000,
+    "torches": 128
+  },
+  "length_asked": 12500,
+  "moves": 596944,
+  "net_drawn": {
+    "chests": 64,
+    "coal": 128,
+    "torches": 126
+  },
+  "reach_z": 1584,
+  "scans": 504,
+  "settings": "mine.shaft=99",
+  "sim_seconds": 238,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "Low on fuel: it needs 4168 fuel and has 2936; put fuel in the start's top chest. Waiting at the start (it looks every minute).",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 0,
+    "raw_copper": 0,
+    "raw_gold": 0,
+    "raw_iron": 0,
+    "redstone": 0,
+    "valuables": 1,
+    "zinc": 0
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 4,
+    "coal": 0,
+    "torches": 0
+  },
+  "thrown_away": 11365,
+  "turns": 75252
+}

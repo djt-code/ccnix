@@ -1,0 +1,6 @@
+   Out to home 314 (z=11304) for the rest.
+   Walking back to the start, collecting valuables.
+   Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,0) facing 0
+bench: 6x6, home 314 (z=11304), job active (waiting at the start); delivered 92420 valuables (135 diamonds), stranded 2; drew 16 chests, -22692 coal, 0 torches; moves 4249886

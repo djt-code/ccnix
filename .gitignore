@@ -5,3 +5,7 @@ sim/logs/
 claude.key
 claude.log
 __pycache__/
+
+# the bench's strips and runs (see bench/README.md)
+bench/world/
+bench/out/

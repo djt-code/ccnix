@@ -1,0 +1,6 @@
+   The supplies are at the start.
+   Out to home 11 (z=396) for the rest.
+   Walking back to the start, collecting valuables.
+   Done: 11 homes built, 98 veins (7721 ore blocks), 2029 fluid blocks sealed, 155 floor holes filled, 37 torches placed (3 put back after digging knocked them off), 1163 deposits fetched from further out. Dug 16 blocks of wood for chests and torches. Burned 114 lava sources for fuel. Grew 10 home chests into double chests. Picked up 1 emptied ones. Made 9 double valuables chests single again on leaving their homes. Took back 8 emptied valuables chests. Took back 3 wet-ground bulk chests once the work had moved on. Hauled to the start 2 times. Packed 1316 blocks of nine at the homes for the haul. Dug 12 shafts (1188 blocks down in all), with 4702 ore blocks from them. Threw away 14254 bulk blocks (no bulk chest at the home, or no room in it). Through open water: 84 blocks of shell, 787 filled in and dug out again.
+   ends at (0,0,0) facing 0
+bench: 6x6, home 11 (z=396), job done; delivered 3666 valuables (73 diamonds), stranded 0; drew 8 chests, -1529 coal, 38 torches; moves 59240

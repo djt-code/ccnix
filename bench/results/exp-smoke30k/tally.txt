@@ -1,0 +1,138 @@
+6x6, LENGTH 400, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99
+the furthest home 11 (z=396); ended at z=0, fuel 62560, job done; 38 s; moves 59240, turns 14702, digs 29736, scans 129
+
+Dug:
+    12092  minecraft:cobblestone
+     4734  minecraft:raw_copper
+     3323  minecraft:cobbled_deepslate
+     3115  minecraft:diorite
+     2252  minecraft:redstone
+     2202  minecraft:lapis_lazuli
+     1738  minecraft:coal
+     1227  minecraft:raw_iron
+      880  minecraft:andesite
+      870  minecraft:gravel
+      844  minecraft:granite
+      652  create:zinc_ore
+      507  create:deepslate_zinc_ore
+      451  minecraft:diamond
+      360  createpropulsion:deepslate_platinum_ore
+      325  minecraft:dirt
+      313  minecraft:raw_gold
+      303  minecraft:tuff
+       62  create:crimsite
+       58  minecraft:oak_planks
+       15  create:ochrum
+       15  createpropulsion:platinum_ore
+        4  minecraft:sand
+        3  minecraft:calcite
+        2  minecraft:dripstone_block
+        2  minecraft:torch
+        1  minecraft:rail
+
+Burnt for fuel:
+      114  minecraft:lava_bucket
+       85  minecraft:coal
+
+Crafted:
+      469  minecraft:raw_copper_block
+      239  minecraft:redstone_block
+      227  minecraft:lapis_block
+      185  minecraft:coal_block
+      124  minecraft:raw_iron_block
+       42  minecraft:diamond_block
+       30  minecraft:raw_gold_block
+
+Swept out of the start's top chest:
+      652  create:zinc_ore
+      513  minecraft:raw_copper
+      507  create:deepslate_zinc_ore
+      469  minecraft:raw_copper_block
+      360  createpropulsion:deepslate_platinum_ore
+      239  minecraft:redstone_block
+      227  minecraft:lapis_block
+      159  minecraft:lapis_lazuli
+      124  minecraft:raw_iron_block
+      111  minecraft:raw_iron
+      101  minecraft:redstone
+       73  minecraft:diamond
+       62  create:crimsite
+       43  minecraft:raw_gold
+       42  minecraft:diamond_block
+       30  minecraft:raw_gold_block
+       15  create:ochrum
+       15  createpropulsion:platinum_ore
+        1  minecraft:rail
+
+In the start's chests:
+      568  minecraft:cobblestone
+      173  minecraft:coal_block
+      100  minecraft:coal
+       90  minecraft:torch
+       69  minecraft:diorite
+       69  minecraft:gravel
+       58  minecraft:oak_planks
+       56  minecraft:chest
+       28  minecraft:andesite
+       24  minecraft:granite
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+        1  minecraft:crafting_table
+
+In the homes (8 chests):
+     2677  minecraft:cobblestone
+      248  minecraft:granite
+      204  minecraft:diorite
+      191  minecraft:andesite
+      181  minecraft:dirt
+      131  minecraft:cobbled_deepslate
+       23  minecraft:gravel
+       16  minecraft:coal
+       12  minecraft:coal_block
+
+Aboard:
+
+Thrown away: 14254
+
+The last lines:
+  Inventory nearly full at (5,-36,342): back to home 9.
+  Shaft at z=342: 99 blocks down, 418 ore blocks.
+  A load of valuables is packed at home 9: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Back out to home 9 (z=324).
+  Took 2 chests back from the homes behind on the way out.
+  Home 9's valuables chest is a single chest again (2 stacks); took the other back.
+  Home 10's valuables chest is a double chest now (z=360 and 359).
+  Built home 10 at z=360.
+  Segment z=361..396 from home 10: 12 lanes, fuel 72204.
+  Inventory nearly full at (0,1,391): back to home 10.
+  Wet ground: a bulk chest at home 10, a store of filler.
+  Inventory nearly full at (3,1,388): back to home 10.
+  Inventory nearly full at (5,1,363): back to home 10.
+  Inventory nearly full at (3,4,380): back to home 10.
+  Inventory nearly full at (0,4,395): back to home 10.
+  Inventory nearly full at (0,5,396): back to home 10.
+  Inventory nearly full at (5,-99,378): back to home 10.
+  Inventory nearly full at (5,-99,378): back to home 10.
+  Inventory nearly full at (5,-53,378): back to home 10.
+  Shaft at z=378: 99 blocks down, 372 ore blocks.
+  Home 10's valuables chest is a single chest again (2 stacks); took the other back.
+  Home 11's valuables chest is a double chest now (z=396 and 395).
+  Built home 11 at z=396.
+  Segment z=397..400 from home 11: 12 lanes, fuel 67538.
+  Inventory nearly full at (0,4,400): back to home 11.
+  Wet ground: a bulk chest at home 11, a store of filler.
+  Inventory nearly full at (5,-90,398): back to home 11.
+  Inventory nearly full at (5,-87,398): back to home 11.
+  Inventory nearly full at (5,-94,398): back to home 11.
+  Inventory nearly full at (5,-43,398): back to home 11.
+  Inventory nearly full at (5,-30,398): back to home 11.
+  Shaft at z=398: 99 blocks down, 332 ore blocks.
+  Walking back to the start, collecting valuables.
+  Out to home 11 (z=396) for the supplies.
+  Walking back to the start, collecting valuables.
+  Home 11's valuables chest is a single chest again (6 stacks); took the other back.
+  The supplies are at the start.
+  Out to home 11 (z=396) for the rest.
+  Walking back to the start, collecting valuables.
+  Done: 11 homes built, 98 veins (7721 ore blocks), 2029 fluid blocks sealed, 155 floor holes filled, 37 torches placed (3 put back after digging knocked them off), 1163 deposits fetched from further out. Dug 16 blocks of wood for chests and torches. Burned 114 lava sources for fuel. Grew 10 home chests into double chests. Picked up 1 emptied ones. Made 9 double valuables chests single again on leaving their homes. Took back 8 emptied valuables chests. Took back 3 wet-ground bulk chests once the work had moved on. Hauled to the start 2 times. Packed 1316 blocks of nine at the homes for the haul. Dug 12 shafts (1188 blocks down in all), with 4702 ore blocks from them. Threw away 14254 bulk blocks (no bulk chest at the home, or no room in it). Through open water: 84 blocks of shell, 787 filled in and dug out again.

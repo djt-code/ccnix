@@ -1,0 +1,83 @@
+{
+  "coal_dug": 42711,
+  "counts": {
+    "gathers": 33,
+    "hauls": 13,
+    "lowFuel": 4,
+    "noRoom": 0,
+    "walksBack": 245
+  },
+  "crafted_chests": 194,
+  "crafted_torches": 1040,
+  "delivered": {
+    "diamond": 135,
+    "emerald": 8,
+    "lapis": 390,
+    "platinum": 12032,
+    "raw_copper": 918,
+    "raw_gold": 116,
+    "raw_iron": 239,
+    "redstone": 352,
+    "valuables": 92420,
+    "zinc": 39320
+  },
+  "delivered_per_1000_moves": 21.7,
+  "digs": 937405,
+  "dug": {
+    "diamond": 11889,
+    "emerald": 17,
+    "lapis": 72288,
+    "platinum": 12032,
+    "raw_copper": 135498,
+    "raw_gold": 13143,
+    "raw_iron": 43058,
+    "redstone": 65044,
+    "valuables": 393684,
+    "zinc": 39325
+  },
+  "finished": false,
+  "fuel_spent": 634886,
+  "home_chests": 207,
+  "homes": 314,
+  "job": "active",
+  "kit": {
+    "chests": 16,
+    "coal": 32,
+    "fuel": 1000,
+    "torches": 0
+  },
+  "length_asked": 12500,
+  "moves": 4249886,
+  "net_drawn": {
+    "chests": 16,
+    "coal": -22692,
+    "torches": 0
+  },
+  "reach_z": 11304,
+  "scans": 5294,
+  "settings": "mine.shaft=99,mine.lavaFront=true,mine.seaShafts=true",
+  "sim_seconds": 2729,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 0,
+    "raw_copper": 0,
+    "raw_gold": 0,
+    "raw_iron": 0,
+    "redstone": 0,
+    "valuables": 2,
+    "zinc": 0
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 1,
+    "coal": 11902,
+    "torches": 2
+  },
+  "thrown_away": 453507,
+  "timed_out": false,
+  "turns": 520322
+}

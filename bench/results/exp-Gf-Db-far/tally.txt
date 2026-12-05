@@ -1,0 +1,205 @@
+6x6, LENGTH 12500, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99
+the furthest home 347 (z=12492); ended at z=0, fuel 226, job done; 2125 s; moves 3882454, turns 455348, digs 891818, scans 4131
+
+Dug:
+   397648  minecraft:cobblestone
+   134661  minecraft:raw_copper
+   100163  minecraft:cobbled_deepslate
+    64734  minecraft:lapis_lazuli
+    56396  minecraft:redstone
+    42135  minecraft:coal
+    40709  minecraft:raw_iron
+    40321  minecraft:andesite
+    40123  minecraft:diorite
+    37080  minecraft:granite
+    22250  minecraft:gravel
+    18843  create:zinc_ore
+    17706  create:deepslate_zinc_ore
+    11541  minecraft:raw_gold
+    10391  createpropulsion:deepslate_platinum_ore
+    10216  minecraft:tuff
+    10056  minecraft:diamond
+     9048  minecraft:dirt
+     1774  minecraft:oak_planks
+     1603  create:limestone
+     1244  create:asurine
+     1171  minecraft:dripstone_block
+      877  minecraft:calcite
+      807  minecraft:sand
+      704  create:crimsite
+      695  create:ochrum
+      646  minecraft:smooth_basalt
+      615  create:veridium
+      239  create:scoria
+      196  createpropulsion:platinum_ore
+      165  minecraft:amethyst_block
+      140  minecraft:clay_ball
+      115  minecraft:oak_fence
+      101  minecraft:rail
+       63  minecraft:pointed_dripstone
+       46  minecraft:moss_block
+       38  minecraft:torch
+       32  minecraft:grass_block
+       25  minecraft:infested_stone
+       20  minecraft:magma_block
+       17  minecraft:emerald
+       16  minecraft:packed_ice
+       16  minecraft:wheat_seeds
+       12  minecraft:raw_copper_block
+       11  minecraft:sandstone
+       10  minecraft:sculk
+        9  minecraft:infested_deepslate
+        8  minecraft:cave_vines
+        8  minecraft:raw_iron_block
+        7  minecraft:moss_carpet
+        6  minecraft:big_dripleaf_stem
+        6  minecraft:cave_vines_plant
+        6  minecraft:sculk_vein
+        5  minecraft:oak_log
+        3  minecraft:big_dripleaf
+        3  minecraft:mossy_cobblestone
+        1  minecraft:chain
+        1  minecraft:obsidian
+        1  minecraft:vine
+
+Burnt for fuel:
+     3466  minecraft:coal
+     3338  minecraft:lava_bucket
+      333  minecraft:coal_block
+
+Crafted:
+    14834  minecraft:raw_copper_block
+     7132  minecraft:lapis_block
+     6225  minecraft:redstone_block
+     4476  minecraft:raw_iron_block
+     4125  minecraft:coal_block
+     1265  minecraft:raw_gold_block
+     1100  minecraft:diamond_block
+     1024  minecraft:torch
+      256  minecraft:stick
+      207  minecraft:chest
+       20  minecraft:oak_planks
+        1  minecraft:emerald_block
+
+Swept out of the start's top chest:
+    18843  create:zinc_ore
+    17706  create:deepslate_zinc_ore
+    14846  minecraft:raw_copper_block
+    10391  createpropulsion:deepslate_platinum_ore
+     7132  minecraft:lapis_block
+     6225  minecraft:redstone_block
+     4484  minecraft:raw_iron_block
+     1600  create:limestone
+     1265  minecraft:raw_gold_block
+     1244  create:asurine
+     1149  minecraft:raw_copper
+     1100  minecraft:diamond_block
+      704  create:crimsite
+      678  create:ochrum
+      603  create:veridium
+      543  minecraft:lapis_lazuli
+      424  minecraft:raw_iron
+      365  minecraft:redstone
+      239  create:scoria
+      191  createpropulsion:platinum_ore
+      161  minecraft:amethyst_block
+      156  minecraft:raw_gold
+      154  minecraft:diamond
+       99  minecraft:oak_fence
+       90  minecraft:rail
+       32  minecraft:grass_block
+       25  minecraft:infested_stone
+       16  minecraft:magma_block
+       16  minecraft:packed_ice
+       16  minecraft:wheat_seeds
+       10  minecraft:sculk
+        9  minecraft:infested_deepslate
+        8  minecraft:cave_vines
+        8  minecraft:emerald
+        7  minecraft:moss_carpet
+        6  minecraft:big_dripleaf_stem
+        6  minecraft:cave_vines_plant
+        6  minecraft:sculk_vein
+        3  minecraft:big_dripleaf
+        3  minecraft:mossy_cobblestone
+        1  minecraft:chain
+        1  minecraft:emerald_block
+        1  minecraft:obsidian
+        1  minecraft:vine
+
+In the start's chests:
+     2750  minecraft:cobblestone
+     2188  minecraft:coal_block
+      256  minecraft:cobbled_deepslate
+      179  minecraft:diorite
+       69  minecraft:gravel
+       64  minecraft:andesite
+       64  minecraft:granite
+       17  minecraft:chest
+       10  minecraft:oak_planks
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+        1  minecraft:crafting_table
+
+In the homes (253 chests):
+    47788  minecraft:cobblestone
+     6171  minecraft:andesite
+     4894  minecraft:diorite
+     4569  minecraft:granite
+     2956  minecraft:gravel
+     1604  minecraft:coal_block
+     1534  minecraft:cobbled_deepslate
+     1416  minecraft:coal
+     1123  minecraft:dirt
+      227  minecraft:tuff
+      121  minecraft:smooth_basalt
+       92  minecraft:sand
+       91  minecraft:dripstone_block
+       82  minecraft:calcite
+
+Aboard:
+
+Thrown away: 501150
+
+The last lines:
+  Built home 346 at z=12456.
+  Segment z=12457..12492 from home 346: 12 lanes, fuel 13824.
+  Inventory nearly full at (1,1,12458): back to home 346.
+  Inventory nearly full at (5,0,12467): back to home 346.
+  Burned a lava source at (-3,-97,12466) for fuel (fuel 14453).
+  Burned a lava source at (1,-17,12478) for fuel (fuel 15351).
+  Filled the tank from the lava by the shaft: 2 sources (fuel 15260).
+  Burned a lava source at (0,-96,12464) for fuel (fuel 16203).
+  Inventory nearly full at (5,-99,12474): back to home 346.
+  Inventory nearly full at (5,-99,12474): back to home 346.
+  Inventory nearly full at (5,-75,12474): back to home 346.
+  Inventory nearly full at (5,-73,12474): back to home 346.
+  Shaft at z=12474: 99 blocks down, 430 ore blocks.
+  Out of chests to build the next home: gathering wood from where it found some.
+  Gathering round z=12410 (3 wood, 0 rails, 3 openings seen there).
+  Gathering round z=3431 (8 wood, 1 rails, 4 openings seen there).
+  Gathering round z=3403 (8 wood, 4 rails, 4 openings seen there).
+  Gathered 89 blocks of wood.
+  Crafting 10 chests and 0 torches at home 346.
+  Crafted 10 chests and 0 torches.
+  Home 346's valuables chest is a single chest again (1 stacks); took the other back.
+  Home 347's valuables chest is a double chest now (z=12492 and 12491).
+  Built home 347 at z=12492.
+  Segment z=12493..12500 from home 347: 12 lanes, fuel 14422.
+  Inventory nearly full at (1,4,12498): back to home 347.
+  Wet ground: a bulk chest at home 347, a store of filler.
+  Couldn't put the torch back at (0,1,12491); carrying on.
+  Inventory nearly full at (5,-95,12496): back to home 347.
+  Inventory nearly full at (5,-98,12496): back to home 347.
+  Inventory nearly full at (5,-99,12496): back to home 347.
+  Shaft at z=12496: 99 blocks down, 312 ore blocks.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 3840 (fuel 25272).
+  Out to home 347 (z=12492) for the supplies.
+  Walking back to the start, collecting valuables.
+  Home 347's valuables chest is a single chest again (2 stacks); took the other back.
+  Fuel from the homes on the way: 24960 (fuel 25246).
+  The supplies are at the start.
+  Out to home 347 (z=12492) for the rest.
+  Walking back to the start, collecting valuables.
+  Done: 347 homes built, 2569 veins (220821 ore blocks), 46220 fluid blocks sealed, 4381 floor holes filled, 1133 torches placed (57 put back after digging knocked them off), 33782 deposits fetched from further out. Dug 899 blocks of wood for chests and torches. Burned 3338 lava sources for fuel. Dug 1 spurs (27 bulk blocks, fuel +0 net). Grew 314 home chests into double chests. Picked up 24 emptied ones. Made 289 double valuables chests single again on leaving their homes. Took back 181 emptied valuables chests. Went up to seal the water over 2226 blocks of the top row as it dug them (417 needed it then). Took back 217 wet-ground bulk chests once the work had moved on. Gathered 669 blocks of wood from places it had passed. Hauled to the start 125 times. Packed 39158 blocks of nine at the homes for the haul. Dug 348 shafts (32844 blocks down in all), with 132132 ore blocks from them. Threw away 500117 bulk blocks (no bulk chest at the home, or no room in it). Through open water: 8729 blocks of shell, 25448 filled in and dug out again, an end cap of 241. Traced water coming in to its source and filled it 15 times. Caught water falling in through the ceiling in 3 bowls (21 blocks).

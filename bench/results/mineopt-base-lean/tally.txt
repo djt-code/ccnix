@@ -1,0 +1,169 @@
+6x6, LENGTH 12500, start fuel 1000 + 32 coal, 16 chests, 0 torches; scanner true; settings mine.shaft=99
+the furthest home 40 (z=1440); ended at z=0, fuel 3056, job active; 227 s; moves 497864, turns 70368, digs 108100, scans 465
+waiting at the start: Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+    49249  minecraft:cobblestone
+    17988  minecraft:raw_copper
+    11658  minecraft:cobbled_deepslate
+     7392  minecraft:lapis_lazuli
+     6520  minecraft:redstone
+     6087  minecraft:coal
+     5338  minecraft:diorite
+     4637  minecraft:andesite
+     4344  minecraft:raw_iron
+     4185  minecraft:granite
+     2356  minecraft:gravel
+     2267  create:zinc_ore
+     1749  create:deepslate_zinc_ore
+     1264  minecraft:diamond
+     1252  createpropulsion:deepslate_platinum_ore
+     1176  minecraft:tuff
+     1112  minecraft:dirt
+     1110  minecraft:raw_gold
+      483  minecraft:oak_planks
+      319  create:asurine
+      139  minecraft:calcite
+       89  create:limestone
+       68  minecraft:clay_ball
+       62  create:crimsite
+       50  minecraft:smooth_basalt
+       48  create:ochrum
+       33  createpropulsion:platinum_ore
+       20  minecraft:oak_fence
+       18  minecraft:rail
+       17  minecraft:moss_block
+       12  minecraft:sand
+       10  minecraft:amethyst_block
+        7  minecraft:oak_log
+        4  minecraft:dripstone_block
+        4  minecraft:wheat_seeds
+        3  minecraft:cave_vines_plant
+        2  minecraft:torch
+        1  minecraft:big_dripleaf
+        1  minecraft:big_dripleaf_stem
+        1  minecraft:cave_vines
+        1  minecraft:raw_iron_block
+
+Burnt for fuel:
+     5499  minecraft:coal
+       60  minecraft:lava_bucket
+
+Crafted:
+      140  minecraft:torch
+       60  minecraft:chest
+       36  minecraft:stick
+       20  minecraft:oak_planks
+
+Swept out of the start's top chest:
+    17892  minecraft:raw_copper
+     7392  minecraft:lapis_lazuli
+     6520  minecraft:redstone
+     4344  minecraft:raw_iron
+     2244  create:zinc_ore
+     1749  create:deepslate_zinc_ore
+     1264  minecraft:diamond
+     1252  createpropulsion:deepslate_platinum_ore
+     1110  minecraft:raw_gold
+      319  create:asurine
+       79  create:limestone
+       63  minecraft:cobblestone
+       62  create:crimsite
+       48  create:ochrum
+       33  createpropulsion:platinum_ore
+       20  minecraft:oak_fence
+       18  minecraft:rail
+       10  minecraft:amethyst_block
+        4  minecraft:wheat_seeds
+        3  minecraft:cave_vines_plant
+        1  minecraft:big_dripleaf
+        1  minecraft:cave_vines
+        1  minecraft:cobbled_deepslate
+        1  minecraft:diamond_pickaxe
+        1  minecraft:raw_iron_block
+
+In the start's chests:
+      997  minecraft:cobblestone
+      504  minecraft:diorite
+      434  minecraft:cobbled_deepslate
+      158  minecraft:gravel
+      118  minecraft:granite
+      113  minecraft:andesite
+       32  minecraft:tuff
+       23  create:zinc_ore
+       11  minecraft:dirt
+        6  minecraft:torch
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+
+In the homes (51 chests):
+    33510  minecraft:cobblestone
+     8790  minecraft:cobbled_deepslate
+     3607  minecraft:andesite
+     3400  minecraft:diorite
+     2918  minecraft:granite
+     1685  minecraft:gravel
+     1021  minecraft:dirt
+     1004  minecraft:tuff
+      585  minecraft:coal
+      139  minecraft:calcite
+       96  minecraft:raw_copper
+       50  minecraft:smooth_basalt
+       44  minecraft:clay_ball
+       17  minecraft:moss_block
+       10  create:limestone
+        5  minecraft:oak_planks
+        4  minecraft:dripstone_block
+        4  minecraft:sand
+        2  minecraft:oak_log
+        1  minecraft:big_dripleaf_stem
+        1  minecraft:chest
+        1  minecraft:stick
+
+Aboard:
+        1  minecraft:crafting_table
+
+Thrown away: 11869
+
+The last lines:
+  Inventory nearly full at (0,4,1461): back to home 40.
+  Inventory nearly full at (-2,-3,1471): back to home 40.
+  Inventory nearly full at (7,8,1473): back to home 40.
+  Inventory nearly full at (9,-4,1449): back to home 40.
+  Inventory nearly full at (5,-21,1458): back to home 40.
+  Inventory nearly full at (9,-93,1460): back to home 40.
+  Inventory nearly full at (-2,-82,1465): back to home 40.
+  Inventory nearly full at (11,-60,1462): back to home 40.
+  The valuables chest at home 40 (z=1440) is full: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 2320 (fuel 3154).
+  Out to home 40 (z=1440) for the rest.
+  the map is over its cap (539959 bytes of 524288), and the 60 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Walking back to the start, collecting valuables.
+  the map is over its cap (544083 bytes of 524288), and the 60 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  Fuel from the homes on the way: 2880 (fuel 3154).
+  Back out to home 40 (z=1440).
+  the map is over its cap (539959 bytes of 524288), and the 60 cubes left are kept (protected areas, pinned boxes, home): T.map.unpin, or raise the setting map.maxBytes
+  4 homes are short of their fuel stock (8 each, 64 a stash): none left to put back.
+  Inventory nearly full at (-1,-67,1461): back to home 40.
+  Inventory nearly full at (7,-41,1462): back to home 40.
+  Inventory nearly full at (7,-36,1451): back to home 40.
+  Inventory nearly full at (1,-11,1450): back to home 40.
+  Inventory nearly full at (13,-35,1465): back to home 40.
+  Shaft at z=1458: 99 blocks down, 299 ore blocks.
+  Crafting 2 chests and 0 torches at home 40.
+  Not crafting: no room in the chest to work in: it needs 9 free slots (the inventory is 7 stacks, the products 1, and one spare), it has 4.
+  Crafted 0 chests and 0 torches.
+  Out of chests to build the next home: gathering wood from where it found some.
+  Gathering round z=1202 (8 wood, 4 rails, 4 openings seen there).
+  Gathering round z=1175 (1 wood, 0 rails, 4 openings seen there).
+  Gathering round z=555 (8 wood, 4 rails, 4 openings seen there).
+  Gathered 1 blocks of wood.
+  Crafting 2 chests and 0 torches at home 40.
+  Not crafting: no room in the chest to work in: it needs 9 free slots (the inventory is 7 stacks, the products 1, and one spare), it has 5.
+  Crafted 0 chests and 0 torches.
+  Out of chests to build the next home: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 2880 (fuel 3092).
+  No room on board for all of it: 1 homes' valuables stay in their homes for the next haul.
+  Out of chests to build the next home: it needs 1 more chests; put them in the start's top chest. Waiting at the start (it looks every minute).

@@ -17,6 +17,8 @@ python sim/run.py --check          # syntax-check the programs and these files
 python sim/run.py --fuel-limit 20000 mine_tunnel   # a tank of 20,000 (default 100,000, an advanced turtle's)
 ```
 
+For long runs of `mine` through terrain exported from a real world, measured, see [bench/](../bench/README.md).
+
 `--check` also counts locals as CC's Lua does (`locals.py`): no function
 may have more than 200 in scope, counting those of the functions around
 it, so a big program's top-level locals use up the allowance of every

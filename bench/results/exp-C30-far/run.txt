@@ -1,0 +1,13 @@
+profile far; project $SC/exp/wt-comb; a7a609b 
+STRIP_BUCKET=1
+STRIP_CHESTS=64
+STRIP_COAL=128
+STRIP_DIR=tall40dive-30k
+STRIP_FUEL=1000
+STRIP_LENGTH=30000
+STRIP_LIMIT=100000
+STRIP_SCANNER=1
+STRIP_SET=mine.shaft=99,mine.lavaFront=true,mine.seaShafts=true,mine.haulFar=5000
+STRIP_SIZE=6
+STRIP_TORCHES=128
+STRIP_WIDE=wide40dive-30k
