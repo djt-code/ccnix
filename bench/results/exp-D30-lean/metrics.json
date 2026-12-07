@@ -1,0 +1,129 @@
+{
+  "coal_dug": 53333,
+  "counts": {
+    "gathers": 4,
+    "hauls": 12,
+    "lowFuel": 6,
+    "noRoom": 0,
+    "walksBack": 266
+  },
+  "crafted_chests": 72,
+  "crafted_torches": 1476,
+  "delivered": {
+    "diamond": 85,
+    "emerald": 8,
+    "lapis": 201,
+    "platinum": 13092,
+    "raw_copper": 549,
+    "raw_gold": 81,
+    "raw_iron": 161,
+    "redstone": 145,
+    "valuables": 103831,
+    "zinc": 44676
+  },
+  "delivered_per_1000_moves": 17.2,
+  "digs": 1182547,
+  "dug": {
+    "diamond": 12379,
+    "emerald": 17,
+    "lapis": 79554,
+    "platinum": 13092,
+    "raw_copper": 167508,
+    "raw_gold": 14238,
+    "raw_iron": 47681,
+    "redstone": 69904,
+    "valuables": 450601,
+    "zinc": 44676
+  },
+  "finished": false,
+  "fuel_by_item": {
+    "coal": {
+      "calls": 5141,
+      "gained": 410936,
+      "items": 5141,
+      "wasted": 344
+    },
+    "coal_block": {
+      "calls": 3171,
+      "gained": 2442524,
+      "items": 3171,
+      "wasted": 94276
+    },
+    "lava_bucket": {
+      "calls": 3266,
+      "gained": 3266000,
+      "items": 3266,
+      "wasted": 0
+    }
+  },
+  "fuel_by_where": {
+    "face": {
+      "coal": 4800,
+      "coal_block": 3200
+    },
+    "home": {
+      "coal": 385896,
+      "coal_block": 2421724
+    },
+    "shaft": {
+      "coal": 7760,
+      "coal_block": 3200,
+      "lava_bucket": 3266000
+    },
+    "spur": {
+      "coal": 1680
+    },
+    "start": {
+      "coal": 2960
+    },
+    "tunnel": {
+      "coal": 7840,
+      "coal_block": 14400
+    }
+  },
+  "fuel_gained": 6119460,
+  "fuel_spent": 2862580,
+  "home_chests": 28,
+  "homes": 429,
+  "job": "stopped",
+  "kit": {
+    "chests": 16,
+    "coal": 32,
+    "fuel": 1000,
+    "torches": 0
+  },
+  "length_asked": 30000,
+  "moves": 6033960,
+  "net_drawn": {
+    "chests": 15,
+    "coal": -17617,
+    "torches": -45
+  },
+  "reach_z": 15444,
+  "scans": 6701,
+  "settings": "mine.shaft=99",
+  "sim_seconds": 3006,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "",
+  "stranded": {
+    "diamond": 0,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 0,
+    "raw_copper": 0,
+    "raw_gold": 0,
+    "raw_iron": 0,
+    "redstone": 0,
+    "valuables": 0,
+    "zinc": 0
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 56,
+    "coal": 1667,
+    "torches": 0
+  },
+  "thrown_away": 592370,
+  "timed_out": false,
+  "turns": 646750
+}
