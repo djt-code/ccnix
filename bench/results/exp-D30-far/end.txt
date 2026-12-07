@@ -1,0 +1,6 @@
+   Shaft at z=26262: 99 blocks down, 428 ore blocks.
+   A load of valuables is packed at home 729: back to the start with the valuables.
+   Walking back to the start, collecting valuables.
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,36) facing 2
+bench: 6x6, home 729 (z=26244), job active; delivered 176422 valuables (139 diamonds), stranded 1384; drew 64 chests, -1396 coal, 128 torches; moves 13420398
