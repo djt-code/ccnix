@@ -2175,25 +2175,44 @@ end
 -- (ADR-0035 D7) A lava well: a lake of 60 sources by the shaft, the tank nearly full (95,000 of 100,000) when the
 -- shaft is dug, so it takes a few and leaves the rest it saw.  Home 1 built, a haul (mine.haulEvery 1), the tank
 -- drained (as by a long walk) as it sets off back to the start: the walk goes down the shaft again, fills the tank
--- from the lake, and fills the shaft's top again.  mine.wells off: it walks past.
+-- from the lake, and fills the shaft's top again.  mine.wells off: it walks past.  (`again`) Two chests aboard and
+-- eight put in the start's top chest when it says it's out, no haul: out of chests for home 2, the walk back draws
+-- some of the lake (the tank 25,000 short), the way out (drained again) the rest, and home 2 is built straight after.
 do
-    local function wellRun(wellsOn)
-        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 8 }, { name = "minecraft:coal", count = 128 },
-                { name = "minecraft:bucket", count = 1 } })
+    local function wellRun(wellsOn, again)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = again and 2 or 8 },
+                { name = "minecraft:coal", count = 128 }, { name = "minecraft:bucket", count = 1 } })
         for x = 4, 7 do for y = -42, -40 do for z = 2, 6 do set(x, y, z, { name = "minecraft:lava", level = 0 }) end end end
         startAt(); Mine.inv, Mine.files = {}, {}
         local limit = turtle.getFuelLimit()
         FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
-        local drained, back = false, nil
+        local drained, back, wells = false, nil, 0
         ONPRINT = function(line)
-            if not drained and line:find("^Walking back to the start") then drained, FUEL = true, 3000 end
-            if drained and not back and line:find("^Back out to home") then back = FUEL end
+            if not drained and line:find("^Walking back to the start") then drained, FUEL = true, again and limit - 25000 or 3000 end
+            if drained and not back and line:find("^Back out to home") then
+                back = FUEL
+                -- (`again`: the walk back's well takes some, the tank 25,000 short; drained as it sets off back out, the
+                -- way out (viaStart's refillStocks) draws the rest, and home 2 is built after it)
+                if again then FUEL = 3000 end
+            end
+            if line:find("^Lava well at") then wells = wells + 1 end
+            -- (`again`: the player puts eight chests in the start's top chest when it says it's out)
+            if again and line:find("^Out of chests to build the next home") and not again.put then
+                again.put = true
+                table.insert(chestAt(0, 1, 0), { name = "minecraft:chest", count = 8 })
+            end
         end
-        withSettings({ ["mine.shaft"] = 50, ["mine.wells"] = wellsOn, ["mine.haulEvery"] = 1 },
-            function() runMine("3", "3", "16", "--spacing", "8") end)
+        withSettings({ ["mine.shaft"] = 50, ["mine.wells"] = wellsOn, ["mine.haulEvery"] = not again and 1 or nil },
+            function() runMine("3", "3", again and "24" or "16", "--spacing", "8") end)
         ONPRINT = nil
+        -- (the homes' chests stand in the walls, never in the tunnel's 3x3)
+        local inTunnel = 0
+        for x = 0, 2 do for y = 0, 2 do for z = 1, 24 do
+            local b = get(x, y, z)
+            if b and b.name == "minecraft:chest" then inTunnel = inTunnel + 1 end
+        end end end
         return { back = back or 0, dry = DRY, drained = drained, done = jobState() == "done" and atStart(),
-                 top = solid(get(2, -1, 4)) }
+                 top = solid(get(2, -1, 4)), wells = wells, inTunnel = inTunnel }
     end
     local on = wellRun(nil)
     check("(mine.wells, the default) the walk back, its tank drained, filled it again at the shaft's lake",
@@ -2203,4 +2222,11 @@ do
     local off = wellRun(false)
     check("(mine.wells off) the walk back passes it", off.drained and not logHas("^Lava well") and off.back < 5000
         and off.done, "fuel " .. off.back .. " back at the start")
+    -- (the 0.77.0 bench: a well drawn on the way out left it on the shaft's column, and the next home was built from
+    -- there: its chest in the tunnel, dug out by the next segment, "The chests at home 143 are missing")
+    local again = wellRun(nil, {})
+    check("(a well drawn on the way out) the next home's chests in the wall, not in the tunnel",
+        again.wells >= 2 and again.inTunnel == 0 and again.done and logHas("^Back out to home 1")
+            and not logHas("are missing"),
+        again.wells .. " well visits, " .. again.inTunnel .. " chests in the tunnel")
 end
