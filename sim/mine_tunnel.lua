@@ -2179,7 +2179,7 @@ end
 -- eight put in the start's top chest when it says it's out, no haul: out of chests for home 2, the walk back draws
 -- some of the lake (the tank 25,000 short), the way out (drained again) the rest, and home 2 is built straight after.
 do
-    local function wellRun(wellsOn, again)
+    local function wellRun(wellsOn, again, walkFuel)
         setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = again and 2 or 8 },
                 { name = "minecraft:coal", count = 128 }, { name = "minecraft:bucket", count = 1 } })
         for x = 4, 7 do for y = -42, -40 do for z = 2, 6 do set(x, y, z, { name = "minecraft:lava", level = 0 }) end end end
@@ -2188,17 +2188,30 @@ do
         FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
         local drained, back, wells = false, nil, 0
         -- (where the walk back set off from, and the furthest it went before its first well was drawn)
-        local lastZ, walkZ, furthest, walkWell = 0, nil, nil, false
+        local w = { lastZ = 0, walkWell = false }
         ONMOVE = function(x, y, z, nx, ny, nz)
-            lastZ = nz
-            if walkZ and not walkWell then furthest = math.max(furthest, nz) end
+            w.lastZ = nz
+            if w.walkZ and not w.walkWell then w.furthest = math.max(w.furthest, nz) end
         end
         ONPRINT = function(line)
             if not drained and line:find("^Walking back to the start") then
-                drained, FUEL = true, again and limit - 25000 or 3000
-                walkZ, furthest = lastZ, lastZ
+                drained, FUEL = true, again and limit - 25000 or walkFuel or 3000
+                w.walkZ, w.furthest = w.lastZ, w.lastZ
+                -- (`walkFuel`: no coal aboard or in the homes either)
+                if walkFuel then
+                    for s = 1, 16 do
+                        if Mine.inv[s] and Mine.inv[s].name == "minecraft:coal" then Mine.inv[s] = nil end
+                    end
+                    for _, c in ipairs(Mine.chests()) do
+                        if c.z > 0 then
+                            for s, it in pairs(c.inv) do
+                                if type(it) == "table" and it.name == "minecraft:coal" then c.inv[s] = nil end
+                            end
+                        end
+                    end
+                end
             end
-            if walkZ and not walkWell and line:find("^Lava well at") then walkWell = true end
+            if w.walkZ and not w.walkWell and line:find("^Lava well at") then w.walkWell = true end
             if drained and not back and line:find("^Back out to home") then
                 back = FUEL
                 -- (`again`: the walk back's well takes some, the tank 25,000 short; drained as it sets off back out, the
@@ -2212,9 +2225,16 @@ do
                 table.insert(chestAt(0, 1, 0), { name = "minecraft:chest", count = 8 })
             end
         end
+        -- (`walkFuel`: waiting at the start for fuel, the run is stopped there, as by Ctrl+T)
+        ONSLEEP = walkFuel and function()
+            if not logHas("Waiting at the start") then return end
+            ONSLEEP = nil
+            STOPPED_HERE = true
+            error("Terminated", 0)
+        end or nil
         withSettings({ ["mine.shaft"] = 50, ["mine.wells"] = wellsOn, ["mine.haulEvery"] = not again and 1 or nil },
             function() runMine("3", "3", again and "24" or "16", "--spacing", "8") end)
-        ONPRINT, ONMOVE = nil, nil
+        ONPRINT, ONMOVE, ONSLEEP = nil, nil, nil
         -- (the homes' chests stand in the walls, never in the tunnel's 3x3)
         local inTunnel = 0
         for x = 0, 2 do for y = 0, 2 do for z = 1, 24 do
@@ -2222,8 +2242,8 @@ do
             if b and b.name == "minecraft:chest" then inTunnel = inTunnel + 1 end
         end end end
         return { back = back or 0, dry = DRY, drained = drained, done = jobState() == "done" and atStart(),
-                 top = solid(get(2, -1, 4)), wells = wells, inTunnel = inTunnel, walkZ = walkZ or -1,
-                 furthest = furthest or -1, walkWell = walkWell }
+                 top = solid(get(2, -1, 4)), wells = wells, inTunnel = inTunnel, walkZ = w.walkZ or -1,
+                 furthest = w.furthest or -1, walkWell = w.walkWell, home = atStart() }
     end
     local on = wellRun(nil)
     check("(mine.wells, the default) the walk back, its tank drained, filled it again at the shaft's lake",
@@ -2245,4 +2265,97 @@ do
         again.wells >= 2 and again.inTunnel == 0 and again.done and logHas("^Back out to home 1")
             and not logHas("are missing"),
         again.wells .. " well visits, " .. again.inTunnel .. " chests in the tunnel")
+    -- (the sim of the nearest well, 2026-12-09: a walk back on 300 fuel went down a well 50 deep and ran dry in it)
+    local low = wellRun(nil, nil, 100)
+    check("(a walk back on 100 fuel, no coal behind) the well passed, short of the visit and the way back: it got to the"
+        .. " start (and waits there for fuel), never dry",
+        logHas("^Passing the lava well at z=4: the fuel %(%d+%) is short") and not logHas("^Lava well at")
+            and low.dry == 0 and low.home,
+        "tried " .. low.dry .. " moves dry, " .. (low.home and "at the start" or "not at the start"))
+end
+
+-- (ADR-0035 D7, the owner 2026-12-09: the work uses the well with lava nearest it; the wells nearer the start only on
+-- walks back for something else) The lake under the first shaft, the tank nearly full as it's dug, so it's kept as a
+-- well.  At home 2 the turtle is all but dry, with no coal aboard or in the homes: its trip for fuel goes down the
+-- nearest well with lava, not to the homes behind or the start.
+do
+    setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 16 },
+            { name = "minecraft:coal", count = 128 }, { name = "minecraft:bucket", count = 1 } })
+    for x = 4, 7 do for y = -42, -40 do for z = 2, 6 do set(x, y, z, { name = "minecraft:lava", level = 0 }) end end end
+    startAt(); Mine.inv, Mine.files = {}, {}
+    local limit = turtle.getFuelLimit()
+    FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
+    local dried, first = false, nil
+    ONPRINT = function(line)
+        if not dried and line:find("^Built home 2 ") then
+            dried = true
+            for s = 1, 16 do
+                if Mine.inv[s] and Mine.inv[s].name == "minecraft:coal" then Mine.inv[s] = nil end
+            end
+            for _, c in ipairs(Mine.chests()) do
+                if c.z > 0 then
+                    for s, it in pairs(c.inv) do if type(it) == "table" and it.name == "minecraft:coal" then c.inv[s] = nil end end
+                end
+            end
+            FUEL = 300
+        end
+        if dried and not first then
+            if line:find("^Low on fuel %(%d+%): to the lava well at z=%d+") then first = line
+            elseif line:find("^Fuel from the homes behind") or line:find("^Spur for fuel")
+                    or line:find("^Low on fuel: back to the start") then first = line end
+        end
+    end
+    withSettings({ ["mine.shaft"] = 50 }, function() runMine("3", "3", "48", "--spacing", "8") end)
+    ONPRINT = nil
+    check("(the work short of fuel) its trip for fuel went down the nearest well with lava first",
+        dried and first and first:find("^Low on fuel %(%d+%): to the lava well") and jobState() == "done" and DRY == 0,
+        tostring(first) .. "; " .. tostring(jobState()) .. ", " .. DRY .. " dry moves")
+end
+
+-- (the owner, 2026-12-09) The way out tops up at the well with lava nearest the work; one nearer the start only when
+-- it must.  Two lakes, one under each shaft (z=8 and z=24, out of each other's scans), both kept as wells while the
+-- tank is full; a haul after home 2, the walk back on a full tank; then, leaving the start, the tank drained: with
+-- room for the way, only the well at z=24 is drawn; on 120 fuel and no coal (short of the way to it and down), the
+-- one at z=8 first.
+do
+    local function twoWells(outFuel)
+        setup({ { name = SCANNER, count = 1 }, { name = "minecraft:chest", count = 16 },
+                { name = "minecraft:coal", count = 128 }, { name = "minecraft:bucket", count = 1 } })
+        for _, z0 in ipairs({ 6, 22 }) do
+            for x = 4, 7 do for y = -42, -40 do for z = z0, z0 + 4 do
+                set(x, y, z, { name = "minecraft:lava", level = 0 })
+            end end end
+        end
+        startAt(); Mine.inv, Mine.files = {}, {}
+        local limit = turtle.getFuelLimit()
+        FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
+        local out, drawn = false, {}
+        ONPRINT = function(line)
+            if line:find("^Walking back to the start") then FUEL = limit end
+            if not out and line:find("^Back out to home") then
+                out = true
+                FUEL = outFuel
+                for s = 1, 16 do
+                    if Mine.inv[s] and Mine.inv[s].name == "minecraft:coal" then Mine.inv[s] = nil end
+                end
+                for _, c in ipairs(Mine.chests()) do
+                    for s, it in pairs(c.inv) do
+                        if type(it) == "table" and it.name == "minecraft:coal" then c.inv[s] = nil end
+                    end
+                end
+            end
+            local z = out and #drawn < 2 and line:match("^Lava well at z=(%d+)")
+            if z then drawn[#drawn + 1] = tonumber(z) end
+        end
+        withSettings({ ["mine.shaft"] = 50, ["mine.haulEvery"] = 2 },
+            function() runMine("3", "3", "48", "--spacing", "16") end)
+        ONPRINT = nil
+        return { out = out, drawn = table.concat(drawn, " "), dry = DRY }
+    end
+    local roomy = twoWells(60000)
+    check("(the way out, room in the tank) topped up only at the well nearest the work (z=24), not the one at z=8",
+        roomy.out and roomy.drawn == "24" and roomy.dry == 0, "drawn: " .. roomy.drawn)
+    local short = twoWells(155)
+    check("(the way out on 155 fuel, no coal: short of the way to z=24 and down it) the well at z=8 first, as it must; never dry",
+        short.out and short.drawn:find("^8") ~= nil and short.dry == 0, "drawn: " .. short.drawn .. ", " .. short.dry .. " dry")
 end

@@ -3454,11 +3454,12 @@ function fuelFromBehind(need, paying)
     return ok and fuelToGoOn(need)
 end
 
--- (ADR-0033) Short of `need` at home `working`: the homes behind worth the walk, then spurs for fuel, then the homes
--- further back.  True with the fuel to go on; false, and the start is next.
+-- (ADR-0033) Short of `need` at home `working`: (ADR-0035 D7, the owner) the nearest well with lava first, then the
+-- homes behind worth the walk, then spurs for fuel, then the homes further back.  True with the fuel to go on; false,
+-- and the start is next.
 function fuelInTunnel(need, working)
     local function short() return not fuelToGoOn(need) end
-    if not short() or fuelFromBehind(need, true) then return true end
+    if not short() or fuelFromWell(need, working) or fuelFromBehind(need, true) then return true end
     if short() and home == working then fuelSpurs(need, working) end
     if short() and home == working then fuelFromBehind(need) end
     return not short()
@@ -4334,6 +4335,7 @@ function advance(tries)
     end
     home = next
     protectHome(home)
+    keepWellReserve()
     if exists then
         print(string.format("On to home %d at z=%d.", home.k, home.z))
     else
@@ -4868,6 +4870,7 @@ LAVA_DRY = 6         -- lava cells gone to in a row that gave nothing, and it st
 -- dozen, against the room it fills.)
 WELL_ROOM = tonumber(T.setting("mine.wellRoom", 20000, "Room in the tank (fuel; at most half the tank) for a walk to go down a lava well it passes and fill up")) or 20000
 WELL_MIN = tonumber(T.setting("mine.wellMin", 4, "Lava cells a shaft's scans saw and it had no room for, to keep it as a well")) or 4
+MARGIN0 = T.cfg.fuelMargin                 -- (the margin without the reserve for the nearest well: keepWellReserve)
 wells = {}
 function lavaRoom()
     local level, limit = turtle.getFuelLevel(), turtle.getFuelLimit()
@@ -6452,6 +6455,55 @@ function noteWell(z, lake)
         if lake(t) and not opened[k] then left = left + 1 end
     end
     wells[z] = left >= WELL_MIN and left or nil
+    keepWellReserve()
+end
+
+-- (the owner, 2026-12-09) The well with lava nearest z (the work), below `under` if given, and none in `skip`: its z.
+-- That's the one the work draws: a trip for fuel goes to it (fuelFromWell), and the way out tops up only there.  The
+-- wells nearer the start are drawn only on walks back that happen for something else, so they're kept for the way home.
+function nearestWell(z, under, skip)
+    local best
+    for wz in pairs(wells) do
+        if shaftsDug[wz] and (not under or wz < under) and not (skip and skip[wz])
+                and (not best or math.abs(wz - z) < math.abs(best - z)) then best = wz end
+    end
+    return best
+end
+
+-- Short of `need` at home `working` (the turtle there): the nearest well with lava, while the lava it expects there
+-- is more than the walk down to it and back, and it can make that walk; then back at the working home.  True with
+-- the fuel to go on.
+function fuelFromWell(need, working)
+    if not (wellsOn and lavaOn and SHAFT_DEPTH > 0 and T.countItem(BUCKET) > 0) then return false end
+    local tried = {}
+    while not fuelToGoOn(need) do
+        local wz = nearestWell(working.z, nil, tried)
+        if not wz then break end
+        tried[wz] = true
+        local level, limit = turtle.getFuelLevel(), turtle.getFuelLimit()
+        if type(level) ~= "number" or type(limit) ~= "number" then break end
+        local walk = 2 * (math.abs(wz - T.pos.z) + X1 + (Y0 - shaftsDug[wz]))
+        local expect = math.min(limit - level, wells[wz] * T.FUEL_VALUE[LAVA_BUCKET])
+        if expect > walk and T.hasFuel(walk + working.z + MARGIN0) then
+            print(string.format("Low on fuel (%d): to the lava well at z=%d, %d blocks %s.", level, wz,
+                math.abs(wz - working.z), wz < working.z and "back" or "on"))
+            drawWells(wz - 1, wz + 1, wz < T.pos.z)
+            alongAxis("y", 0); alongAxis("x", 0)
+            alongAxis("z", working.z)
+            if not T.at(working) then goRound(working) end
+            T.face(working.face)
+        end
+    end
+    return fuelToGoOn(need)
+end
+
+-- The fuel kept for a walk from the furthest home's segment to the nearest well with lava and back, on top of the way
+-- to the start (T.cfg.fuelMargin over MARGIN0, what every trip for fuel is measured with): so a trip for fuel can go
+-- to the well (fuelFromWell), and still get to the start if the well has run dry.
+function keepWellReserve()
+    local at = homeAt(math.max(lastHome or 0, home.k)).z
+    local wz = wellsOn and lavaOn and SHAFT_DEPTH > 0 and T.countItem(BUCKET) > 0 and nearestWell(at)
+    T.cfg.fuelMargin = MARGIN0 + (wz and 2 * (math.abs(wz - at) + SPACING + X1 + Y0 - shaftsDug[wz]) or 0)
 end
 
 -- Room in the tank for a well's visit: WELL_ROOM, or half the tank if that's less; and a bucket.
@@ -6477,7 +6529,13 @@ function drawWells(z1, z2, back)
         if not wellRoom() then return end
         local bottom = shaftsDug[sz]
         local sx = X1
+        -- (the sim of the nearest well: a walk back on 300 fuel went down a well 50 deep and ran dry in it) only with
+        -- the fuel for the visit and the way to the start after it, should the well be dry
+        local visit = bottom and math.abs(sz - T.pos.z) + 2 * (sx + Y0 - bottom) + sz + MARGIN0
         if not bottom then wells[sz] = nil
+        elseif not T.hasFuel(visit) then
+            print(string.format("Passing the lava well at z=%d: the fuel (%s) is short of the visit and the way back (%d).",
+                sz, tostring(turtle.getFuelLevel()), visit))
         else
             local top = { x = sx, y = Y0, z = sz }
             alongAxis("y", 0); alongAxis("x", 0)
@@ -7907,9 +7965,19 @@ function refillStocks(upTo, filler, fuelNeed)
     -- (ADR-0034) out to the wet front: the bulk the stores on the way can spare, to the depot there, in the room the
     -- supplies leave
     local front = not bulkHaul and wetFront(upTo)
+    -- (ADR-0035 D7, the owner) the tank topped up at the well with lava nearest the work (nearestWell); the ones nearer
+    -- the start are kept for the walks back, drawn on the way out only when it must: the fuel it has (the tank and
+    -- aboard) short of the way to the nearest and down it
+    local nearest = upTo > 0 and nearestWell(homeAt(upTo).z, homeAt(upTo).z)
+    local function drawNearest(z1, z2)
+        if not nearest then return end
+        if nearest > z1 and nearest < z2 then drawWells(nearest - 1, nearest + 1); return end
+        local toIt = (nearest - T.pos.z) + 2 * (X1 + Y0 - shaftsDug[nearest]) + MARGIN0
+        if nearest > z2 and T.totalFuelAvailable() < toIt then drawWells(z1, z2) end
+    end
     for k = 1, upTo - 1 do
         local h = homeAt(k)
-        drawWells(homeAt(k - 1).z, h.z)            -- (ADR-0035 D7)
+        drawNearest(homeAt(k - 1).z, h.z)
         local tookFuel = fuelOnTheWay(k, fuelNeed)
         -- (filler: bulk blocks wanted for a shell) from each bulk chest it passes, till it has them
         if filler and hasBulkStore(k) and T.countItem(isFiller) < filler then
@@ -7954,7 +8022,7 @@ function refillStocks(upTo, filler, fuelNeed)
             if have < stock then short = short + 1 else borrowed[k] = nil end
         end
     end
-    if upTo > 0 then drawWells(homeAt(math.max(0, upTo - 1)).z, homeAt(upTo).z) end
+    if upTo > 0 then drawNearest(homeAt(math.max(0, upTo - 1)).z, homeAt(upTo).z) end
     if short > 0 then
         print(string.format("%d homes are short of their fuel stock (%d each, %d a stash): none left to put back.", short,
             FUEL_STOCK, STASH_FUEL))
