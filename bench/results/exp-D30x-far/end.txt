@@ -1,0 +1,6 @@
+   Walking back to the start, collecting valuables.
+   Fuel from the homes on the way: 43040 (fuel 50192).
+   A load of valuables is packed at home 764: it needs 55138 fuel and has 50156; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+   (stopped, as if by Ctrl+T)
+   ends at (0,0,0) facing 0
+bench: 6x6, home 764 (z=27504), job active (waiting at the start); delivered 185974 valuables (139 diamonds), stranded 473; drew 60 chests, 128 coal, 124 torches; moves 14201104

@@ -84,7 +84,8 @@ evidence the ADRs quote. The names are the experiments' (2026-12, `doc/adr/0033`
 - `mineopt-base-*`: the baseline of ccnix 0.70.0, every profile;
 - `exp-B*`, `D*`, `L*`, `H*`, `C*`: base, dive, lava front and sea shafts, haul less, combined (12,500 blocks);
 - `exp-*30-*`: the 30,000-block runs: `M30` main 0.75.2, `F30` the fixed combined kit (the report of ADR-0035),
-  `D30` ADR-0035 D1;
+  `D30` ADR-0035 D1 (`D30x-far` the same, run on to its own stop), `G30b` 0.77.2 (the walk-back fix), `W30` 0.78.0
+  (the nearest well);
 - `report-out3`, `report-out5`: the data behind the two reports' charts.
 
 The traces themselves are too big for git.
