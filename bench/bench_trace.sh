@@ -26,7 +26,7 @@ mkdir -p "$OUT"
 export BENCH_OUT="$(cd "$OUT" && pwd -W 2>/dev/null || pwd)"
 # (lupa: on PYTHONPATH, or installed)
 cd "$PROJ" || exit 2
-{ echo "profile $PROFILE; project $PROJ; $(git -C "$PROJ" rev-parse --short HEAD 2>/dev/null) $(git -C "$PROJ" status --short turtle sim 2>/dev/null | tr '\n' ' ')"; env | grep '^STRIP_' | sort; } > "$OUT/run.txt"
+{ echo "profile $PROFILE; project $PROJ; $(git -C "$PROJ" rev-parse --short HEAD 2>/dev/null) $(git -C "$PROJ" status --short turtle sim 2>/dev/null | tr '\n' ' ')"; echo "BENCH_MAXSEC=${BENCH_MAXSEC:-6000}"; echo "LIMIT=$LIMIT"; env | grep '^STRIP_' | sort; } > "$OUT/run.txt"
 timeout "$LIMIT" python sim/run.py --one "$BENCH/run_trace.lua" > "$OUT/out.txt" 2>&1
 rc=$?
 if [ $rc -eq 124 ]; then echo "TIMEOUT after $LIMIT s" >> "$OUT/out.txt"; fi
