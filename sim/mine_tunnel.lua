@@ -2187,8 +2187,18 @@ do
         local limit = turtle.getFuelLimit()
         FUEL, LOWEST, DRY, SCANS = limit - 5000, limit - 5000, 0, 0
         local drained, back, wells = false, nil, 0
+        -- (where the walk back set off from, and the furthest it went before its first well was drawn)
+        local lastZ, walkZ, furthest, walkWell = 0, nil, nil, false
+        ONMOVE = function(x, y, z, nx, ny, nz)
+            lastZ = nz
+            if walkZ and not walkWell then furthest = math.max(furthest, nz) end
+        end
         ONPRINT = function(line)
-            if not drained and line:find("^Walking back to the start") then drained, FUEL = true, again and limit - 25000 or 3000 end
+            if not drained and line:find("^Walking back to the start") then
+                drained, FUEL = true, again and limit - 25000 or 3000
+                walkZ, furthest = lastZ, lastZ
+            end
+            if walkZ and not walkWell and line:find("^Lava well at") then walkWell = true end
             if drained and not back and line:find("^Back out to home") then
                 back = FUEL
                 -- (`again`: the walk back's well takes some, the tank 25,000 short; drained as it sets off back out, the
@@ -2204,7 +2214,7 @@ do
         end
         withSettings({ ["mine.shaft"] = 50, ["mine.wells"] = wellsOn, ["mine.haulEvery"] = not again and 1 or nil },
             function() runMine("3", "3", again and "24" or "16", "--spacing", "8") end)
-        ONPRINT = nil
+        ONPRINT, ONMOVE = nil, nil
         -- (the homes' chests stand in the walls, never in the tunnel's 3x3)
         local inTunnel = 0
         for x = 0, 2 do for y = 0, 2 do for z = 1, 24 do
@@ -2212,12 +2222,18 @@ do
             if b and b.name == "minecraft:chest" then inTunnel = inTunnel + 1 end
         end end end
         return { back = back or 0, dry = DRY, drained = drained, done = jobState() == "done" and atStart(),
-                 top = solid(get(2, -1, 4)), wells = wells, inTunnel = inTunnel }
+                 top = solid(get(2, -1, 4)), wells = wells, inTunnel = inTunnel, walkZ = walkZ or -1,
+                 furthest = furthest or -1, walkWell = walkWell }
     end
     local on = wellRun(nil)
     check("(mine.wells, the default) the walk back, its tank drained, filled it again at the shaft's lake",
         on.drained and logHas("^Lava well at z=4: %d+ sources") and on.back >= 40000 and on.done,
         "fuel " .. on.back .. " back at the start")
+    -- (the 0.77.1 bench: the walk back reached a well by way of the working home's segment, out at the front, 30,000
+    -- moves from a well near the start, and the tank ran dry)
+    check("...the walk back went down to the well, never out past where it set off",
+        on.walkWell and on.furthest <= on.walkZ,
+        "set off at z=" .. on.walkZ .. ", furthest z=" .. on.furthest .. " before the well")
     check("...the shaft's top filled again, never a move on an empty tank", on.top and on.dry == 0, "tried " .. on.dry)
     local off = wellRun(false)
     check("(mine.wells off) the walk back passes it", off.drained and not logHas("^Lava well") and off.back < 5000
