@@ -25,7 +25,13 @@ bash bench/bench_trace.sh <ccnix checkout> <out dir> <profile> [NAME=value ...] 
   - `STRIP_SET=mine.shaft=99,mine.wells=false` (mine's settings, comma-separated);
   - `STRIP_DIR=tall40-30k STRIP_WIDE=wide40-30k STRIP_LENGTH=30000` (the 30,000-block strips);
   - `STRIP_LIMIT=100000` (the tank; `python sim/run.py --fuel-limit N` sets the sims' the same way);
-  - `LIMIT=43200` (seconds before the run is cut off; a 30k run takes 1 to 2 hours).
+  - `BENCH_MAXSEC=86400` (the run's own cap: after that many seconds of CPU time it stops, as if by Ctrl+T, and is
+    tallied where it stands, `timed_out` in the metrics; default 6000, which ends a 30k run at about z=24,000 to
+    26,000, sooner with other runs beside it);
+  - `LIMIT=90000` (wall-clock seconds before `timeout` kills the run outright, with no tally: set it above
+    `BENCH_MAXSEC`).
+
+  `run.txt` records both.
 
 The out dir gets `run.txt` (the commit and the settings), `progress.txt` (a line a home), `tally.txt`,
 `metrics.json` (the numbers runs are compared on) and `out.txt` (mine's own output). `bench_trace.sh` adds
