@@ -186,6 +186,19 @@ the homes: the long walks between the shafts drained it. So the honing that pays
    `mine.wellRoom` (20,000, at most half the tank) free in the tank goes down it, scans at the bottom, fills the tank
    (fetchLava, as the shaft did) and fills the shaft's top again. With a well to draw, the bucket rides on the walks
    (D5: the scanner always does).
+   **Refined by the owner (2026-12-09):** "the turtle should keep track of the closest well with lava and use that;
+   it should only refuel from lava closer to the start when walking back for something else", and on the way out "it
+   may top up at previous wells containing lava if it must". The 0.77.1 bench had drawn every well a walk passed with
+   room in the tank, and reached them by way of the front (fixed in 0.77.2). Built in 0.78.0:
+   - **the nearest well** (`nearestWell`): of the wells with lava, the one nearest the furthest home;
+   - **a trip for fuel** from the work goes down it first, before the homes behind, spurs or the start, when the lava
+     it expects there is more than the walk;
+   - **the reserve:** the walk to it and back is kept in the tank on top of the way to the start (the margin every
+     trip for fuel is measured with), so the trip can reach it and still get home if the well is dry;
+   - **the way out** tops up only at it; a well nearer the start only when the fuel (the tank and aboard) is short of
+     the way to the nearest and down it;
+   - **the walks back** draw the wells they pass, as before, but only with the fuel for the visit and the way to the
+     start after it (a well whose count is stale is drawn dry, about one visit in seven on the bench).
 2. **Known lakes as fuel** for D2's reserve and D6a's way home: the wells.
 3. **Leads and spurs to the side** (every scan's lava kept as a lead, a 1x1 spur to it when the lava it expects is 3
    times the spur's moves): only if a run with wells still runs short. Wider scans (Advanced Peripherals charges fuel
