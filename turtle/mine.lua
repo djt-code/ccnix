@@ -6465,7 +6465,9 @@ end
 -- gone down while the tank has room, scanned at the bottom, its lava taken up (fetchLava) and the top filled.  The
 -- ore that scan shows is left: the walk isn't for that.  Each visit ends back on the tunnel's floor at x=0, where the
 -- walks go on from and the homes' chests are faced and built from (the 0.77.0 bench: left on the shaft's column, the
--- way out built home 143 from there, its chest in the tunnel, and the next segment dug it out).
+-- way out built home 143 from there, its chest in the tunnel, and the next segment dug it out).  It gets there along
+-- that floor, not by tunnelTo, which goes past the working home first: on a walk back that's the front (the 0.77.1
+-- bench: a well near the start reached by way of the front, 30,000 moves, and the tank ran dry).
 function drawWells(z1, z2, back)
     if not (wellsOn and lavaOn and SHAFT_DEPTH > 0 and next(wells)) then return end
     local zs = {}
@@ -6477,8 +6479,12 @@ function drawWells(z1, z2, back)
         local sx = X1
         if not bottom then wells[sz] = nil
         else
-            tunnelTo({ x = sx, y = Y0, z = sz })
-            if not T.at({ x = sx, y = Y0, z = sz }) then alongAxis("y", 0); alongAxis("x", 0); return end
+            local top = { x = sx, y = Y0, z = sz }
+            alongAxis("y", 0); alongAxis("x", 0)
+            alongAxis("z", sz)
+            alongAxis("x", sx); alongAxis("y", Y0)
+            if not T.at(top) then goRound(top) end
+            if not T.at(top) then alongAxis("y", 0); alongAxis("x", 0); return end
             local viaBefore, kept, before = via, targets, stats.lava
             via, targets = { x = sx, y = Y0 }, {}
             while T.pos.y > bottom and go("down") do end
