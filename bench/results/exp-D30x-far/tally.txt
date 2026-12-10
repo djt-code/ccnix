@@ -1,0 +1,275 @@
+6x6, LENGTH 30000, start fuel 1000 + 128 coal, 64 chests, 128 torches; scanner true; settings mine.shaft=99
+the furthest home 764 (z=27504); ended at z=0, fuel 50156, job active; 6909 s; moves 14201104, turns 1141298, digs 2101275, scans 11682
+waiting at the start: A load of valuables is packed at home 764: it needs 55138 fuel and has 50156; put fuel in the start's top chest. Waiting at the start (it looks every minute).
+
+Dug:
+   958882  minecraft:cobblestone
+   312702  minecraft:raw_copper
+   241029  minecraft:cobbled_deepslate
+   145026  minecraft:lapis_lazuli
+   125032  minecraft:redstone
+    98607  minecraft:andesite
+    98252  minecraft:coal
+    88293  minecraft:granite
+    86893  minecraft:diorite
+    85151  minecraft:raw_iron
+    49032  minecraft:gravel
+    40790  create:zinc_ore
+    39808  create:deepslate_zinc_ore
+    24747  minecraft:raw_gold
+    22941  minecraft:tuff
+    22476  createpropulsion:deepslate_platinum_ore
+    22358  minecraft:dirt
+    22287  minecraft:diamond
+    11297  minecraft:sand
+     6288  minecraft:clay_ball
+     4299  minecraft:sandstone
+     2319  create:veridium
+     2201  create:asurine
+     2026  create:crimsite
+     1592  minecraft:smooth_basalt
+     1323  minecraft:calcite
+     1314  create:limestone
+     1277  minecraft:dripstone_block
+      523  create:ochrum
+      506  create:scoria
+      486  minecraft:oak_planks
+      451  createpropulsion:platinum_ore
+      449  minecraft:pointed_dripstone
+      384  minecraft:prismarine_bricks
+      378  minecraft:moss_block
+      162  minecraft:amethyst_block
+      145  minecraft:wheat_seeds
+      133  minecraft:prismarine
+      121  minecraft:cave_vines_plant
+       99  minecraft:rail
+       90  minecraft:torch
+       84  minecraft:oak_fence
+       79  minecraft:magma_block
+       57  minecraft:oak_log
+       53  minecraft:cave_vines
+       40  minecraft:moss_carpet
+       32  minecraft:raw_copper_block
+       25  minecraft:infested_stone
+       22  minecraft:oak_stairs
+       21  minecraft:mossy_cobblestone
+       21  minecraft:sculk
+       19  minecraft:sea_lantern
+       17  minecraft:emerald
+       16  minecraft:sculk_vein
+       15  minecraft:chain
+       15  minecraft:raw_iron_block
+       14  minecraft:dark_prismarine
+       14  minecraft:tuff_bricks
+       13  minecraft:infested_deepslate
+       12  minecraft:mossy_stone_bricks
+       11  minecraft:big_dripleaf_stem
+       10  minecraft:stone_bricks
+        7  minecraft:grass_block
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:suspicious_gravel
+        5  minecraft:azalea
+        5  minecraft:big_dripleaf
+        5  minecraft:cut_sandstone
+        5  minecraft:vine
+        4  minecraft:obsidian
+        4  minecraft:small_dripleaf
+        3  minecraft:waxed_copper_block
+        2  minecraft:bone_block
+        2  minecraft:chiseled_tuff_bricks
+        2  minecraft:flowering_azalea
+        2  minecraft:spruce_planks
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:spore_blossom
+        1  minecraft:suspicious_sand
+
+Burnt for fuel:
+    15339  minecraft:coal
+     9161  minecraft:coal_block
+     5815  minecraft:lava_bucket
+
+Crafted:
+    34666  minecraft:raw_copper_block
+    16091  minecraft:lapis_block
+    13873  minecraft:redstone_block
+     9439  minecraft:raw_iron_block
+     9161  minecraft:coal_block
+     2740  minecraft:raw_gold_block
+     2460  minecraft:diamond_block
+     2368  minecraft:torch
+      592  minecraft:stick
+       15  minecraft:chest
+        4  minecraft:oak_planks
+        1  minecraft:emerald_block
+
+Swept out of the start's top chest:
+    40784  create:zinc_ore
+    39789  create:deepslate_zinc_ore
+    34652  minecraft:raw_copper_block
+    22250  createpropulsion:deepslate_platinum_ore
+    16049  minecraft:lapis_block
+    13871  minecraft:redstone_block
+     9447  minecraft:raw_iron_block
+     2733  minecraft:raw_gold_block
+     2408  minecraft:diamond_block
+     2305  create:veridium
+     2091  create:asurine
+     1981  create:crimsite
+     1314  create:limestone
+      702  minecraft:raw_copper
+      485  create:ochrum
+      470  create:scoria
+      426  createpropulsion:platinum_ore
+      380  minecraft:prismarine_bricks
+      207  minecraft:lapis_lazuli
+      196  minecraft:raw_iron
+      174  minecraft:redstone
+      162  minecraft:amethyst_block
+      140  minecraft:wheat_seeds
+      139  minecraft:diamond
+      132  minecraft:prismarine
+      120  minecraft:cave_vines_plant
+       99  minecraft:rail
+       87  minecraft:raw_gold
+       84  minecraft:oak_fence
+       68  minecraft:magma_block
+       53  minecraft:cave_vines
+       38  minecraft:moss_carpet
+       25  minecraft:infested_stone
+       22  minecraft:oak_stairs
+       19  minecraft:sea_lantern
+       18  minecraft:mossy_cobblestone
+       15  minecraft:chain
+       14  minecraft:dark_prismarine
+       14  minecraft:tuff_bricks
+       13  minecraft:infested_deepslate
+       13  minecraft:sculk
+       12  minecraft:mossy_stone_bricks
+       11  minecraft:sculk_vein
+       10  minecraft:stone_bricks
+        8  minecraft:emerald
+        6  minecraft:cracked_stone_bricks
+        6  minecraft:suspicious_gravel
+        5  minecraft:azalea
+        5  minecraft:big_dripleaf
+        5  minecraft:cut_sandstone
+        5  minecraft:vine
+        4  minecraft:obsidian
+        4  minecraft:small_dripleaf
+        3  minecraft:grass_block
+        3  minecraft:waxed_copper_block
+        2  minecraft:bone_block
+        2  minecraft:chiseled_tuff_bricks
+        2  minecraft:flowering_azalea
+        1  minecraft:emerald_block
+        1  minecraft:medium_amethyst_bud
+        1  minecraft:spore_blossom
+        1  minecraft:suspicious_sand
+
+In the start's chests:
+     1257  minecraft:cobblestone
+      323  minecraft:diorite
+      240  minecraft:andesite
+      144  minecraft:cobbled_deepslate
+      139  minecraft:granite
+       69  minecraft:gravel
+       64  createpropulsion:deepslate_platinum_ore
+        4  minecraft:chest
+        4  minecraft:torch
+        2  minecraft:sandstone
+        2  minecraft:tuff
+
+In the homes (31 chests):
+    12008  minecraft:cobblestone
+     2271  minecraft:andesite
+      612  minecraft:granite
+      578  minecraft:diorite
+      532  minecraft:cobbled_deepslate
+      428  minecraft:clay_ball
+      345  minecraft:gravel
+      162  createpropulsion:deepslate_platinum_ore
+      159  minecraft:dirt
+      110  create:asurine
+       75  minecraft:oak_planks
+       56  minecraft:oak_log
+       52  minecraft:diamond_block
+       46  minecraft:raw_copper_block
+       45  create:crimsite
+       42  minecraft:lapis_block
+       40  minecraft:chest
+       38  create:ochrum
+       36  create:scoria
+       25  createpropulsion:platinum_ore
+       25  minecraft:tuff
+       19  create:deepslate_zinc_ore
+       12  create:veridium
+       11  minecraft:big_dripleaf_stem
+       11  minecraft:magma_block
+        9  minecraft:sand
+        8  minecraft:diamond
+        8  minecraft:sculk
+        7  minecraft:raw_gold_block
+        7  minecraft:raw_iron_block
+        6  create:zinc_ore
+        6  minecraft:raw_copper
+        5  minecraft:sculk_vein
+        5  minecraft:wheat_seeds
+        4  minecraft:grass_block
+        4  minecraft:raw_iron
+        3  minecraft:mossy_cobblestone
+        3  minecraft:smooth_basalt
+        2  minecraft:moss_carpet
+        2  minecraft:redstone_block
+        1  advancedperipherals:geo_scanner
+        1  minecraft:bucket
+        1  minecraft:cave_vines_plant
+        1  minecraft:crafting_table
+        1  minecraft:redstone
+        1  minecraft:spruce_planks
+
+Aboard:
+
+Thrown away: 1093845
+
+The last lines:
+  Shaft at z=27450: 99 blocks down, 462 ore blocks.
+  Home 763's valuables chest is a double chest now (z=27468 and 27467).
+  Home 762's valuables chest is a single chest again (0 stacks); took the other back.
+  Built home 763 at z=27468.
+  Segment z=27469..27504 from home 763: 12 lanes, fuel 31656.
+  No bulkhead: 93 of the 288 cells ahead a scan saw are water or lava (32%: it takes more than half).
+  Open water at z=27469..27470: rows 0 to 5, the floor, the ceiling.
+  Open water at z=27471..27473: rows 0 to 5, the floor, the ceiling.
+  Open water at z=27474..27476: rows 0 to 5, the floor, the ceiling.
+  Open water at z=27477..27480: rows 0 to 5, the floor.
+  Open water at z=27481..27488: rows 0 to 3, the floor.
+  Inventory nearly full at (3,0,27485): back to home 763.
+  Wet ground: a bulk chest at home 763, a store of filler.
+  Inventory nearly full at (3,3,27481): back to home 763.
+  Inventory nearly full at (3,5,27483): back to home 763.
+  Inventory nearly full at (2,1,27495): back to home 763.
+  Inventory nearly full at (3,4,27498): back to home 763.
+  Inventory nearly full at (4,0,27499): back to home 763.
+  Inventory nearly full at (5,-86,27486): back to home 763.
+  Inventory nearly full at (5,-82,27486): back to home 763.
+  Inventory nearly full at (5,-78,27486): back to home 763.
+  Inventory nearly full at (5,-55,27486): back to home 763.
+  Shaft at z=27486: 99 blocks down, 381 ore blocks.
+  Home 764's valuables chest is a double chest now (z=27504 and 27503).
+  Built home 764 at z=27504.
+  Segment z=27505..27540 from home 764: 12 lanes, fuel 28888.
+  Water at z=27531: a scan from here sees 55% of the tunnel ahead and its sides wet (417 of 765): working it as open water.
+  No bulkhead: 0 of the 288 cells ahead a scan saw are water or lava (0%: it takes more than half).
+  Out of the water at z=27505: the lanes carry on from lane 1 of 12, where they had got to.
+  Water's flowing at (0,1,27539); no torch there for now.
+  Inventory nearly full at (3,1,27508): back to home 764.
+  Low on fuel (27966): going for the coal the scanner found first.
+  Inventory nearly full at (5,-99,27522): back to home 764.
+  Inventory nearly full at (5,-99,27522): back to home 764.
+  Inventory nearly full at (5,-87,27522): back to home 764.
+  Inventory nearly full at (5,-54,27522): back to home 764.
+  Shaft at z=27522: 99 blocks down, 346 ore blocks.
+  A load of valuables is packed at home 764: back to the start with the valuables.
+  Walking back to the start, collecting valuables.
+  Fuel from the homes on the way: 43040 (fuel 50192).
+  A load of valuables is packed at home 764: it needs 55138 fuel and has 50156; put fuel in the start's top chest. Waiting at the start (it looks every minute).

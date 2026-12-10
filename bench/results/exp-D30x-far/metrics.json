@@ -1,0 +1,131 @@
+{
+  "coal_dug": 98252,
+  "counts": {
+    "gathers": 0,
+    "hauls": 32,
+    "lowFuel": 30,
+    "noRoom": 0,
+    "walksBack": 490
+  },
+  "crafted_chests": 15,
+  "crafted_torches": 2368,
+  "delivered": {
+    "diamond": 139,
+    "emerald": 8,
+    "lapis": 207,
+    "platinum": 22740,
+    "raw_copper": 702,
+    "raw_gold": 87,
+    "raw_iron": 196,
+    "redstone": 174,
+    "valuables": 185974,
+    "zinc": 80573
+  },
+  "delivered_per_1000_moves": 13.0,
+  "digs": 2101275,
+  "dug": {
+    "diamond": 22287,
+    "emerald": 17,
+    "lapis": 145026,
+    "platinum": 22927,
+    "raw_copper": 312702,
+    "raw_gold": 24747,
+    "raw_iron": 85151,
+    "redstone": 125032,
+    "valuables": 821061,
+    "zinc": 80598
+  },
+  "finished": false,
+  "fuel_by_item": {
+    "coal": {
+      "calls": 15339,
+      "gained": 1226912,
+      "items": 15339,
+      "wasted": 208
+    },
+    "coal_block": {
+      "calls": 9161,
+      "gained": 7208348,
+      "items": 9161,
+      "wasted": 120452
+    },
+    "lava_bucket": {
+      "calls": 5815,
+      "gained": 5815000,
+      "items": 5815,
+      "wasted": 0
+    }
+  },
+  "fuel_by_where": {
+    "face": {
+      "coal": 10640,
+      "coal_block": 8000,
+      "lava_bucket": 33000
+    },
+    "home": {
+      "coal": 1163072,
+      "coal_block": 6758748
+    },
+    "shaft": {
+      "coal": 29200,
+      "coal_block": 4000,
+      "lava_bucket": 5782000
+    },
+    "spur": {
+      "coal": 7200
+    },
+    "start": {
+      "coal": 4000,
+      "coal_block": 408800
+    },
+    "tunnel": {
+      "coal": 12800,
+      "coal_block": 28800
+    }
+  },
+  "fuel_gained": 14250260,
+  "fuel_spent": 8506764,
+  "home_chests": 31,
+  "homes": 764,
+  "job": "active",
+  "kit": {
+    "chests": 64,
+    "coal": 128,
+    "fuel": 1000,
+    "torches": 128
+  },
+  "length_asked": 30000,
+  "moves": 14201104,
+  "net_drawn": {
+    "chests": 60,
+    "coal": 128,
+    "torches": 124
+  },
+  "reach_z": 27504,
+  "scans": 11682,
+  "settings": "mine.shaft=99",
+  "sim_seconds": 6908,
+  "size": "6x6",
+  "spacing": "",
+  "stopped_waiting": "A load of valuables is packed at home 764: it needs 55138 fuel and has 50156; put fuel in the start's top chest. Waiting at the start (it looks every minute).",
+  "stranded": {
+    "diamond": 8,
+    "emerald": 0,
+    "lapis": 0,
+    "platinum": 187,
+    "raw_copper": 6,
+    "raw_gold": 0,
+    "raw_iron": 4,
+    "redstone": 1,
+    "valuables": 473,
+    "zinc": 25
+  },
+  "supplies_left_in_tunnel": {
+    "chests": 40,
+    "coal": 0,
+    "torches": 0
+  },
+  "thrown_away": 1093845,
+  "timed_out": false,
+  "turns": 1141298
+}
